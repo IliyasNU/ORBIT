@@ -258,15 +258,52 @@ def test_replanning_without_changes_changes_nothing():
     assert all(b.existing_id for b in second.blocks)
 
 
-def test_new_event_moves_only_what_it_must():
+@pytest.mark.parametrize("index", range(8))
+def test_new_event_moves_only_what_it_hits(index):
     first = run(sample_work())
-    victim = first.blocks[2]
+    victim = first.blocks[index]
     busy = [Span(victim.start, victim.end)]
-    second = run(sample_work(), existing=existing_from(first), busy=busy)
+    second = plan(now=MON, days=14, rules=rules(), work=sample_work(), busy=busy, existing=existing_from(first), keep=True)
     before = {(b.item, b.start) for b in first.blocks}
     after = {(b.item, b.start) for b in second.blocks}
-    assert len(before - after) <= 2, "one new meeting should not reshuffle the plan"
+    assert before - after == {(victim.item, victim.start)}, "one new meeting must not reshuffle the plan"
     assert_valid(second, rules(), busy)
+
+
+def test_new_urgent_task_is_added_without_touching_the_rest():
+    first = run(sample_work())
+    work = [*sample_work(), Work("new", "Surprise quiz", 90, due=at(3, 9))]
+    second = plan(now=MON, days=14, rules=rules(), work=work, existing=existing_from(first), keep=True)
+    assert {(b.item, b.start) for b in first.blocks} <= {(b.item, b.start) for b in second.blocks}
+    assert total(second, "new") == 90
+    assert_valid(second, rules())
+
+
+def test_plan_is_reconsidered_when_keeping_it_would_miss_a_deadline():
+    r = rules(max_focus=120)
+    easy = [Work(f"e{i}", "Easy", 60, due=at(12, 23)) for i in range(8)]
+    first = plan(now=MON, days=14, rules=r, work=easy)
+    busy = [Span(at(d, 0), at(d, 23, 59)) for d in (2, 3)]
+    hard = Work("h", "Urgent", 240, due=at(1, 23))
+    second = plan(now=MON, days=14, rules=r, work=[*easy, hard], busy=busy, existing=existing_from(first), keep=True)
+    assert total(second, "h") >= 230
+
+
+def test_shrunk_estimate_releases_the_last_sessions():
+    first = run([Work("a", "Essay", 240, due=at(8, 23))])
+    second = plan(now=MON, days=14, rules=rules(), work=[Work("a", "Essay", 120, due=at(8, 23))], existing=existing_from(first), keep=True)
+    assert total(second, "a") == 120
+    assert {b.start for b in second.blocks} <= {b.start for b in first.blocks}
+
+
+def test_displaced_roadmap_step_keeps_the_order_of_steps():
+    steps = [Work(f"s{i}", f"Step {i}", 60, order=i, weekly="camp") for i in range(8)]
+    kw = {"now": MON, "days": 14, "rules": rules(weekly_budgets={"camp": 240})}
+    first = plan(**kw, work=steps)
+    busy = [Span(first.blocks[1].start, first.blocks[1].end)]
+    second = plan(**kw, work=steps, busy=busy, existing=existing_from(first), keep=True)
+    seq = [b.item for b in second.blocks]
+    assert seq == sorted(seq)
 
 
 # --- robustness ------------------------------------------------------------------------------------

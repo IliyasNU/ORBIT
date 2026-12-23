@@ -89,6 +89,7 @@ class Existing:
     item: str
     start: datetime
     end: datetime
+    reasons: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -164,7 +165,14 @@ class _Session:
 class Calendar:
     """Free time bookkeeping for the horizon."""
 
-    def __init__(self, start: datetime, days: int, rules: Rules, busy: Iterable[Span]):
+    def __init__(
+        self,
+        start: datetime,
+        days: int,
+        rules: Rules,
+        busy: Iterable[Span],
+        fixed_work: Iterable[tuple[Span, Work]] = (),
+    ):
         self.rules = rules
         self.now = start
         self.first = start.astimezone(rules.tz).date()
@@ -176,8 +184,15 @@ class Calendar:
         self.fixed: dict[date, int] = {
             d: sum(s.minutes for s in _merge(self.busy[d])) for d in self.days
         }
-        self._initial_free = {d: sum(s.minutes for s in self.free(d)) for d in self.days}
         self.work_blocks: dict[date, list[tuple[Span, Work]]] = {d: [] for d in self.days}
+        self._initial_free = {d: sum(s.minutes for s in self.free(d)) for d in self.days}
+        # Blocks pinned by the user are commitments, but they also use up the day's focus.
+        for span, w in fixed_work:
+            day = span.start.astimezone(rules.tz).date()
+            self._add_busy(span)
+            if day in self.focus:
+                self.focus[day] += span.minutes
+                self.work_blocks[day].append((span, w))
 
     def _add_busy(self, span: Span) -> None:
         tz = self.rules.tz
@@ -272,8 +287,42 @@ def plan(
     routines: list[Routine] = (),  # type: ignore[assignment]
     busy: list[Span] = (),  # type: ignore[assignment]
     existing: list[Existing] = (),  # type: ignore[assignment]
+    pinned: list[tuple[Span, Work]] = (),  # type: ignore[assignment]
+    keep: bool = False,
 ) -> Plan:
-    cal = Calendar(now, days, rules, busy)
+    """Build a plan. With `keep`, blocks that are still valid stay exactly where they are and only the
+    rest is planned; everything is reconsidered only if that would leave deadlines uncovered."""
+
+    def attempt(anchored: bool) -> Plan:
+        return _plan(now, days, rules, [replace(w) for w in work], routines, busy, existing, pinned, anchored)
+
+    if not keep or not existing:
+        return attempt(False)
+    result = attempt(True)
+    short = _shortage(result)
+    if short >= GRID:
+        fresh = attempt(False)
+        if short - _shortage(fresh) >= GRID:
+            return fresh
+    return result
+
+
+def _shortage(p: Plan) -> int:
+    return sum(u.minutes for u in p.unplaced if u.reason == "no_time_before_due")
+
+
+def _plan(
+    now: datetime,
+    days: int,
+    rules: Rules,
+    work: list[Work],
+    routines: Iterable[Routine],
+    busy: Iterable[Span],
+    existing: Iterable[Existing],
+    pinned: Iterable[tuple[Span, Work]],
+    anchored: bool,
+) -> Plan:
+    cal = Calendar(now, days, rules, busy, pinned)
     horizon_end = datetime.combine(cal.days[-1] + timedelta(days=1), time.min, rules.tz)
     old: dict[str, list[Existing]] = defaultdict(list)
     for e in sorted(existing, key=lambda e: e.start):
@@ -282,16 +331,19 @@ def plan(
     blocks: list[Placed] = []
     unplaced: list[Unplaced] = []
 
-    blocks += _place_routines(cal, routines, old)
-
     ready, blocked = _resolve_dependencies(work)
     for w in blocked:
         unplaced.append(Unplaced(w.id, w.title, w.minutes, "blocked", w.due))
 
+    finish: dict[str, datetime] = {}  # when the last session of a task ends
+    if anchored:
+        blocks += _anchor(cal, ready, list(routines), old, finish)
+        routines = [replace(r, done_days=r.done_days | _days_of(blocks, r.id, rules.tz)) for r in routines]
+    blocks += _place_routines(cal, routines, old)
+
     sessions, later = _sessions(cal, ready, horizon_end)
     unplaced += later
 
-    finish: dict[str, datetime] = {}  # when the last session of a task ends
     stream: dict[str, datetime] = {}  # roadmap steps follow each other inside a weekly budget
     parts: dict[str, int] = defaultdict(int)
     missing: dict[str, int] = defaultdict(int)
@@ -338,6 +390,7 @@ def plan(
             reason = "no_free_time"
         unplaced.append(Unplaced(w.id, w.title, minutes, reason, w.due))
 
+    _resequence(blocks, by_id)
     blocks.sort(key=lambda b: (b.start, b.title))
     _number_parts(blocks)
     _reuse_ids(blocks, old)
@@ -352,6 +405,81 @@ def plan(
         for d in cal.days
     ]
     return Plan(blocks, unplaced, loads)
+
+
+def _anchor(
+    cal: Calendar,
+    ready: list[Work],
+    routines: list[Routine],
+    old: dict[str, list[Existing]],
+    finish: dict[str, datetime],
+) -> list[Placed]:
+    """Keep existing blocks that still make sense and subtract them from the remaining work."""
+    tz = cal.rules.tz
+    out: list[Placed] = []
+    loose: set[str] = set()  # tasks that need new sessions; whatever depends on them must be replanned too
+
+    def fits(e: Existing) -> bool:
+        day = e.start.astimezone(tz).date()
+        if e.start < cal.now or day not in cal.busy:
+            return False
+        return all(e.end <= b.start or e.start >= b.end for b in cal.busy[day])
+
+    for r in routines:
+        for e in old.get(r.id, []):
+            day = e.start.astimezone(tz).date()
+            wrong_day = r.weekdays and day.isoweekday() not in r.weekdays
+            if day in r.done_days or wrong_day or Span(e.start, e.end).minutes != r.minutes or not fits(e):
+                continue
+            cal.occupy(day, Span(e.start, e.end))
+            out.append(Placed(r.id, "habit", r.title, e.start, e.end, [{"code": "habit", "window": r.window}]))
+
+    for w in ready:
+        left = w.minutes
+        after = max((finish[d] for d in w.depends_on if d in finish), default=cal.now)
+        if not loose.intersection(w.depends_on):
+            for e in old.get(w.id, []):
+                minutes = Span(e.start, e.end).minutes
+                late = w.due is not None and w.due > cal.now and e.end > w.due
+                early = w.not_before is not None and e.start < w.not_before
+                if minutes > left + 10 or late or early or e.start < after or not fits(e):
+                    continue
+                day = e.start.astimezone(tz).date()
+                span = Span(e.start, e.end)
+                cal.occupy(day, span)
+                cal.focus[day] += minutes
+                cal.work_blocks[day].append((span, w))
+                left -= minutes
+                finish[w.id] = max(finish.get(w.id, e.end), e.end)
+                reasons = [dict(x) for x in e.reasons] or [{"code": "kept"}]
+                for x in reasons:
+                    if "days" in x and w.due:
+                        x["days"] = max(0, (w.due.astimezone(tz).date() - cal.first).days)
+                out.append(Placed(w.id, "task", w.title, e.start, e.end, reasons))
+        # Rounding leftovers of a few minutes are not worth a session of their own.
+        w.minutes = left if left > 10 else 0
+        if w.minutes:
+            loose.add(w.id)
+    return out
+
+
+def _days_of(blocks: list[Placed], item: str, tz: tzinfo) -> frozenset[date]:
+    return frozenset(b.start.astimezone(tz).date() for b in blocks if b.item == item)
+
+
+def _resequence(blocks: list[Placed], by_id: dict[str, Work]) -> None:
+    """Protected time keeps its slots; if steps got out of order, the steps swap places, not the slots."""
+    lanes: dict[tuple[str, int], list[Placed]] = defaultdict(list)
+    for b in blocks:
+        w = by_id.get(b.item)
+        if w and w.weekly:
+            lanes[(w.weekly, int((b.end - b.start).total_seconds()))].append(b)
+    for rows in lanes.values():
+        rows.sort(key=lambda b: b.start)
+        wanted = sorted(rows, key=lambda b: (by_id[b.item].order, b.start))
+        contents = [(b.item, b.title, b.reasons) for b in wanted]
+        for b, (item, title, reasons) in zip(rows, contents, strict=True):
+            b.item, b.title, b.reasons = item, title, reasons
 
 
 # --------------------------------------------------------------------------------------------------
@@ -496,6 +624,11 @@ def _sessions(cal: Calendar, work: list[Work], horizon_end: datetime) -> tuple[l
         return (t - datetime.combine(cal.first, time.min, tz)).total_seconds() / 86400
 
     budgets: dict[str, dict[tuple[int, int], int]] = defaultdict(dict)
+    for d, rows in cal.work_blocks.items():  # time that is already reserved counts towards the weekly amount
+        for span, w in rows:
+            if w.weekly:
+                week = d.isocalendar()[:2]
+                budgets[w.weekly][week] = budgets[w.weekly].get(week, 0) + span.minutes
     undated_ideal = 0.0
     daily = max(60.0, rules.max_focus * 0.5)
 

@@ -1,0 +1,261 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+TZ = ZoneInfo("Asia/Almaty")
+
+
+def t(value: str) -> datetime:
+    return datetime.fromisoformat(value).astimezone(TZ)
+
+
+def workspace(api):
+    api.post_("/api/terms", {"name": "Весна 2027", "start_date": "2027-01-18", "end_date": "2027-05-14"})
+    c = api.post_("/api/courses", {"title": "Математический анализ", "code": "MATH 162"})
+    api.post_("/api/events", {"title": "Матан", "kind": "class", "course_id": c["id"], "start_at": "2027-01-18T10:00:00+05:00",
+                              "end_at": "2027-01-18T11:15:00+05:00", "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR"})  # fmt: skip
+    ids = {
+        "hw": api.post_("/api/tasks", {"title": "ДЗ 1", "kind": "assignment", "course_id": c["id"], "due_date": "2027-01-22", "estimate_min": 150})["id"],
+        "exam": api.post_("/api/tasks", {"title": "Коллоквиум", "kind": "exam", "course_id": c["id"], "due_date": "2027-01-29", "due_time": "14:00", "duration_min": 90, "estimate_min": 360})["id"],
+    }
+    p = api.post_("/api/projects", {"title": "Go backend", "kind": "roadmap", "weekly_min": 240})
+    for i in range(6):
+        ids[f"s{i}"] = api.post_("/api/tasks", {"title": f"Шаг {i}", "kind": "step", "project_id": p["id"], "estimate_min": 90})["id"]
+    return c, p, ids
+
+
+def planned(rows, task_id):
+    return sum((t(b["end_at"]) - t(b["start_at"])).seconds // 60 for b in rows if b["task_id"] == task_id)
+
+
+def all_blocks(api, start="2027-01-18", end="2027-03-01"):
+    return api.get_("/api/blocks", params={"start": f"{start}T00:00:00+05:00", "end": f"{end}T00:00:00+05:00"})
+
+
+def test_propose_apply_undo(api):
+    _, _, ids = workspace(api)
+    p = api.post_("/api/plan/propose", {})
+    assert p["status"] == "draft" and all_blocks(api) == [], "a proposal changes nothing"
+    assert planned(p["blocks"], ids["hw"]) == 150 and planned(p["blocks"], ids["exam"]) == 360
+    assert all(b["reasons"] for b in p["blocks"])
+    weekly = [b for b in p["blocks"] if b["reasons"][0]["code"] == "weekly"]
+    assert weekly and weekly[0]["reasons"][0]["name"] == "Go backend"
+    events = api.get_("/api/events", params={"start": "2027-01-18T00:00:00+05:00", "end": "2027-02-01T00:00:00+05:00"})
+    for b in p["blocks"]:
+        assert all(t(b["end_at"]) <= t(e["start_at"]) or t(b["start_at"]) >= t(e["end_at"]) for e in events)
+
+    out = api.post_(f"/api/plan/proposals/{p['id']}/apply")
+    assert out["summary"]["applied"] == len(p["blocks"]) and len(all_blocks(api)) == len(p["blocks"])
+    assert api.post(f"/api/plan/proposals/{p['id']}/apply").status_code == 409
+    api.post_(f"/api/plan/proposals/{p['id']}/undo")
+    assert all_blocks(api) == []
+
+
+def test_replanning_is_stable_and_respects_pins(api):
+    workspace(api)
+    p = api.post_("/api/plan/propose", {})
+    api.post_(f"/api/plan/proposals/{p['id']}/apply")
+    again = api.post_("/api/plan/propose", {})
+    assert again["summary"]["moved"] == 0 and again["summary"]["new"] == 0 and again["summary"]["removed"] == []
+
+    b = next(b for b in all_blocks(api) if t(b["start_at"]).date().isoformat() == "2027-01-21")
+    moved = api.patch_(f"/api/blocks/{b['id']}", {"start_at": "2027-01-21T21:00:00+05:00"})
+    assert moved["pinned"] is True
+    p2 = api.post_("/api/plan/propose", {})
+    api.post_(f"/api/plan/proposals/{p2['id']}/apply")
+    same = next(x for x in all_blocks(api) if x["id"] == b["id"])
+    assert t(same["start_at"]).hour == 21, "a block moved by hand stays where the user put it"
+
+
+def test_draft_can_be_edited_before_applying(api):
+    workspace(api)
+    p = api.post_("/api/plan/propose", {})
+    first, second = p["blocks"][0], p["blocks"][1]
+    p = api.patch_(f"/api/plan/proposals/{p['id']}/blocks/{first['key']}", {"remove": True})
+    p = api.patch_(f"/api/plan/proposals/{p['id']}/blocks/{second['key']}", {"start_at": "2027-01-23T20:00:00+05:00"})
+    out = api.post_(f"/api/plan/proposals/{p['id']}/apply")
+    rows = all_blocks(api)
+    assert len(rows) == out["summary"]["applied"] == len(p["blocks"])
+    hand = [b for b in rows if t(b["start_at"]).isoformat().startswith("2027-01-23T20:00")]
+    assert hand and hand[0]["pinned"]
+
+
+def test_applying_skips_what_became_impossible(api):
+    _, _, ids = workspace(api)
+    p = api.post_("/api/plan/propose", {})
+    api.post_(f"/api/tasks/{ids['hw']}/complete")
+    b = next(b for b in p["blocks"] if b["task_id"] == ids["exam"])
+    api.post_("/api/events", {"title": "Врач", "start_at": b["start_at"], "end_at": b["end_at"]})
+    out = api.post_(f"/api/plan/proposals/{p['id']}/apply")
+    assert out["summary"]["skipped"] >= 2
+    assert not any(x["task_id"] == ids["hw"] for x in all_blocks(api))
+
+
+def test_completion_frees_time_and_can_be_undone(api):
+    _, _, ids = workspace(api)
+    api.post_(f"/api/plan/proposals/{api.post_('/api/plan/propose', {})['id']}/apply")
+    before = len(all_blocks(api))
+    out = api.post_(f"/api/tasks/{ids['exam']}/complete")
+    assert out["released_min"] == 360
+    api.post_(f"/api/tasks/{ids['exam']}/reopen", {"restore": out["released"]})
+    assert len(all_blocks(api)) == before
+
+
+def test_block_done_logs_time_and_moves_progress(api):
+    _, _, ids = workspace(api)
+    api.post_(f"/api/plan/proposals/{api.post_('/api/plan/propose', {})['id']}/apply")
+    b = next(b for b in all_blocks(api) if b["task_id"] == ids["hw"])
+    api.at(b["end_at"])
+    api.post_(f"/api/blocks/{b['id']}/done", {"minutes": 50})
+    task = api.get_(f"/api/tasks/{ids['hw']}")
+    assert task["spent_min"] == 50 and task["status"] == "doing"
+    api.post_(f"/api/blocks/{b['id']}/reopen")
+    assert api.get_(f"/api/tasks/{ids['hw']}")["spent_min"] == 0
+
+
+def test_focus_session(api):
+    _, _, ids = workspace(api)
+    f = api.post_("/api/focus/start", {"task_id": ids["hw"]})
+    assert f["task"]["status"] == "doing"
+    api.at("2027-01-18T08:47:00+05:00")
+    assert api.get_("/api/focus")["entry"]["ended_at"] is None
+    e = api.post_("/api/focus/stop", {})
+    assert e["minutes"] == 47 and api.get_(f"/api/tasks/{ids['hw']}")["spent_min"] == 47
+    assert api.get_("/api/focus")["entry"] is None
+    api.post_("/api/focus/start", {"task_id": ids["hw"]})
+    api.at("2027-01-19T08:00:00+05:00")
+    assert api.post_("/api/focus/stop", {})["minutes"] <= 240, "a forgotten timer is capped"
+
+
+def test_status_reports_drift_quietly(api):
+    _, _, ids = workspace(api)
+    assert api.get_("/api/plan/status")["suggestion"] == "first"
+    api.post_(f"/api/plan/proposals/{api.post_('/api/plan/propose', {})['id']}/apply")
+    s = api.get_("/api/plan/status")
+    assert s["suggestion"] == "none" and s["issues"] == []
+    b = next(b for b in all_blocks(api) if t(b["start_at"]).date().isoformat() == "2027-01-21")
+    api.post_("/api/events", {"title": "Созвон", "start_at": b["start_at"], "end_at": b["end_at"]})
+    s = api.get_("/api/plan/status")
+    assert s["suggestion"] == "repair" and [i["code"] for i in s["issues"]] == ["conflict"]
+    p = api.post_("/api/plan/propose", {"trigger": "repair"})
+    assert p["summary"]["moved"] + p["summary"]["new"] == 1, "only the block that was hit moves"
+    api.post_(f"/api/plan/proposals/{p['id']}/apply")
+    assert api.get_("/api/plan/status")["suggestion"] == "none"
+
+    api.at("2027-01-20T08:00:00+05:00")
+    assert {i["code"] for i in api.get_("/api/plan/status")["issues"]} == {"missed"}
+    api.patch_("/api/me/preferences", {"planning": {"autopilot": "off"}})
+    assert api.get_("/api/plan/status")["suggestion"] == "none"
+    assert ids
+
+
+def test_paused_projects_are_not_planned(api):
+    _, p, ids = workspace(api)
+    api.patch_(f"/api/projects/{p['id']}", {"status": "paused"})
+    rows = api.post_("/api/plan/propose", {})["blocks"]
+    assert not any(b["project_id"] == p["id"] for b in rows) and any(b["task_id"] == ids["hw"] for b in rows)
+
+
+def test_project_deadline_paces_its_tasks(api):
+    p = api.post_("/api/projects", {"title": "Приложение", "due_date": "2027-01-31"})
+    for i in range(8):
+        api.post_("/api/tasks", {"title": f"T{i}", "project_id": p["id"], "estimate_min": 60})
+    rows = api.post_("/api/plan/propose", {})["blocks"]
+    days = {t(b["start_at"]).date() for b in rows}
+    assert len(rows) == 8 and len(days) >= 6, "work is spread, not piled up before the deadline"
+    assert [b["title"] for b in rows] == [f"T{i}" for i in range(8)]
+
+
+def test_someday_tasks_do_not_fill_the_calendar(api):
+    for i in range(60):
+        api.post_("/api/tasks", {"title": f"Когда-нибудь {i}", "estimate_min": 90})
+    p = api.post_("/api/plan/propose", {})
+    assert p["summary"]["focus_min"] <= 240 * 14 * 0.36
+    assert p["unplaced"] == []
+
+
+def test_habits_reach_the_plan(api):
+    h = api.post_("/api/habits", {"title": "Зал", "per_week": 3, "duration_min": 60, "window": "evening", "in_plan": True})
+    p = api.post_("/api/plan/propose", {"days": 7})
+    mine = [b for b in p["blocks"] if b["habit_id"] == h["id"]]
+    assert len(mine) == 3
+    api.post_(f"/api/plan/proposals/{p['id']}/apply")
+    b = min((b for b in all_blocks(api) if b["habit_id"] == h["id"]), key=lambda b: b["start_at"])
+    day = t(b["start_at"]).date().isoformat()
+    api.at(b["end_at"])
+    api.put_(f"/api/habits/{h['id']}/log", {"day": day, "status": "done"})
+    assert next(x for x in all_blocks(api) if x["id"] == b["id"])["status"] == "done"
+
+
+def test_today_view(api):
+    _, _, ids = workspace(api)
+    api.post_(f"/api/plan/proposals/{api.post_('/api/plan/propose', {})['id']}/apply")
+    d = api.get_("/api/today")
+    assert d["day"] == "2027-01-18" and len(d["events"]) == 1 and d["blocks"]
+    assert 0 < d["free_min"] < 600 and d["focus_planned"] > 0
+    api.at("2027-01-23T08:00:00+05:00")
+    assert [x["id"] for x in api.get_("/api/today")["decide"]] == [ids["hw"]]
+
+
+def test_forecast_shows_the_term(api):
+    workspace(api)
+    f = api.get_("/api/plan/forecast")
+    assert f["until"] == "2027-05-14" and len(f["weeks"]) == 17
+    assert f["weeks"][1]["demand"] > f["weeks"][5]["demand"] > 0
+    assert len(f["tasks"]) == 2
+
+
+def test_two_weeks_away(api):
+    c, _, ids = workspace(api)
+    late = api.post_("/api/tasks", {"title": "ДЗ 2", "kind": "assignment", "course_id": c["id"], "due_date": "2027-02-01", "estimate_min": 120})["id"]
+    own = api.post_("/api/tasks", {"title": "Обновить резюме", "due_date": "2027-01-25"})["id"]
+    ahead = api.post_("/api/tasks", {"title": "ДЗ 3", "kind": "assignment", "course_id": c["id"], "due_date": "2027-02-08", "estimate_min": 180})["id"]
+    api.post_(f"/api/plan/proposals/{api.post_('/api/plan/propose', {})['id']}/apply")
+    api.post_("/api/open")
+    api.at("2027-02-02T09:00:00+05:00")
+    api.post_("/api/open")
+
+    r = api.get_("/api/return")
+    assert r["active"] and r["days"] == 15 and r["missed_blocks"] > 5
+    hint = {i["task"]["id"]: i["suggestion"] for i in r["items"]}
+    assert hint == {ids["hw"]: "done", ids["exam"]: "done", late: "keep", own: "keep"}
+    assert ahead in [x["id"] for x in r["upcoming"]]
+
+    plan = api.post_("/api/return/resolve", {"decisions": [
+        {"task_id": i["task"]["id"], "action": i["suggestion"], "due_date": i["suggested_due"]} for i in r["items"]
+    ]})  # fmt: skip
+    assert plan["trigger"] == "return" and plan["status"] == "draft"
+    assert planned(plan["blocks"], ahead) == 180 and planned(plan["blocks"], late) == 120 and planned(plan["blocks"], own) > 0
+    assert plan["days"][0]["focus"] <= 120, "the first day back is light"
+    assert not [b for b in plan["blocks"] if t(b["start_at"]) < datetime(2027, 2, 2, 9, tzinfo=TZ)]
+    api.post_(f"/api/plan/proposals/{plan['id']}/apply")
+    assert api.get_("/api/return")["active"] is False
+    s = api.get_("/api/plan/status")
+    assert s["suggestion"] == "none" and s["issues"] == []
+    assert api.get_("/api/today")["decide"] == []
+
+
+def test_short_breaks_do_not_trigger_the_return_flow(api):
+    api.post_("/api/open")
+    api.at((datetime(2027, 1, 18, 8, tzinfo=TZ) + timedelta(days=3)).isoformat())
+    api.post_("/api/open")
+    assert api.get_("/api/return")["active"] is False
+
+
+def test_isolation(api, stranger):
+    _, _, ids = workspace(api)
+    p = api.post_("/api/plan/propose", {})
+    api.post_(f"/api/plan/proposals/{p['id']}/apply")
+    b = all_blocks(api)[0]
+    assert all_blocks(stranger) == []
+    for method, url, body in [
+        ("GET", f"/api/plan/proposals/{p['id']}", None),
+        ("POST", f"/api/plan/proposals/{p['id']}/undo", None),
+        ("PATCH", f"/api/blocks/{b['id']}", {"pinned": True}),
+        ("DELETE", f"/api/blocks/{b['id']}", None),
+        ("POST", f"/api/blocks/{b['id']}/done", {}),
+        ("POST", "/api/focus/start", {"task_id": ids["hw"]}),
+        ("POST", "/api/blocks", {"task_id": ids["hw"], "start_at": b["start_at"], "end_at": b["end_at"]}),
+    ]:
+        assert stranger.request(method, url, json=body).status_code == 404, url

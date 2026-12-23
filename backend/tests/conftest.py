@@ -19,14 +19,18 @@ os.environ.update(
 )
 
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
-from orbit.core import clock
+from orbit.core import clock, security
 from orbit.core.db import Base, SessionLocal, engine
 from orbit.main import app
 from orbit.modules import models  # noqa: F401
 from orbit.modules.accounts import router as accounts_router
+
+# Real password hashing is slow on purpose; tests only need it to work.
+security._hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
 
 SAMPLES = Path(__file__).resolve().parents[2] / "samples"
 # Monday 08:00 in Almaty, first teaching week of the sample semester.

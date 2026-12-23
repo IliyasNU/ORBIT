@@ -9,6 +9,21 @@ from sqlalchemy.orm import Mapped, mapped_column
 from orbit.core.db import Base, Entity, SoftDelete
 
 
+class CalendarSource(Entity, Base):
+    """A subscribed external calendar (Google, Outlook, Moodle… by private ICS address). Read-only."""
+
+    __tablename__ = "calendar_sources"
+
+    name: Mapped[str] = mapped_column(String(120))
+    url: Mapped[str] = mapped_column(Text)
+    color: Mapped[str] = mapped_column(String(20), default="slate")
+    busy: Mapped[bool] = mapped_column(default=True)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    etag: Mapped[str] = mapped_column(String(300), default="")
+    synced_at: Mapped[datetime | None]
+    error: Mapped[str] = mapped_column(String(60), default="")
+
+
 class Event(Entity, SoftDelete, Base):
     """A fixed commitment: class, meeting, shift. Recurrence follows wall-clock time in `timezone`."""
 
@@ -30,6 +45,9 @@ class Event(Entity, SoftDelete, Base):
     course_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
     project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"))
     area_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("areas.id", ondelete="SET NULL"))
+    source_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("calendar_sources.id", ondelete="CASCADE"), index=True
+    )
     external_uid: Mapped[str | None] = mapped_column(String(400), index=True)
     import_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("imports.id", ondelete="SET NULL"), index=True)
 

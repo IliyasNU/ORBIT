@@ -1,0 +1,517 @@
+from __future__ import annotations
+
+import uuid
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
+from datetime import datetime, time, timedelta
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from orbit.core import clock
+from orbit.core.db import check_ref, live, owned
+from orbit.core.errors import OrbitError
+from orbit.core.rrules import next_after
+from orbit.modules.accounts.models import User
+from orbit.modules.accounts.preferences import Preferences
+from orbit.modules.accounts.service import prefs as user_prefs
+from orbit.modules.areas.models import Area
+from orbit.modules.planner.models import PlanBlock, TimeEntry
+from orbit.modules.rhythm.models import Goal
+from orbit.modules.study.models import Course, GradeComponent
+
+from .models import Milestone, Project, Task, TaskDependency
+from .schemas import (
+    CompletionOut,
+    ProjectOut,
+    ReleasedBlock,
+    TaskOut,
+)
+
+OPEN = ("todo", "doing")
+
+COLUMNS = {
+    "ru": [("todo", "К работе", "todo"), ("doing", "В работе", "doing"), ("done", "Готово", "done")],
+    "en": [("todo", "To do", "todo"), ("doing", "In progress", "doing"), ("done", "Done", "done")],
+}
+
+
+def default_columns(locale: str) -> list[dict[str, str]]:
+    return [{"id": i, "name": n, "status": s} for i, n, s in COLUMNS.get(locale, COLUMNS["ru"])]
+
+
+def expected_minutes(task: Task, prefs: Preferences) -> int:
+    if task.estimate_min:
+        return task.estimate_min
+    return prefs.planning.estimates.get(task.kind) or prefs.planning.estimates.get("task", 45)
+
+
+def deadline(task: Task, tz_name: str) -> datetime | None:
+    """The moment a task is due; a date without a time means the end of that day."""
+    if task.due_date is None:
+        return None
+    return clock.at(task.due_date, task.due_time or time(23, 59), clock.zone(tz_name))
+
+
+# --- reading ---------------------------------------------------------------------------------------
+
+
+def tasks_out(db: Session, user: User, tasks: Sequence[Task]) -> list[TaskOut]:
+    """Serialise tasks together with derived facts, using a constant number of queries."""
+    if not tasks:
+        return []
+    prefs = user_prefs(user)
+    ids = [t.id for t in tasks]
+    now = clock.now()
+
+    planned: dict[uuid.UUID, tuple[int, datetime]] = {}
+    rows = db.execute(
+        select(
+            PlanBlock.task_id,
+            func.sum(func.extract("epoch", PlanBlock.end_at - PlanBlock.start_at) / 60),
+            func.min(PlanBlock.start_at),
+        )
+        .where(PlanBlock.task_id.in_(ids), PlanBlock.status == "planned", PlanBlock.end_at > now)
+        .group_by(PlanBlock.task_id)
+    )
+    for task_id, minutes, first in rows:
+        planned[task_id] = (int(minutes), first)
+
+    deps: dict[uuid.UUID, list[uuid.UUID]] = defaultdict(list)
+    blocked: set[uuid.UUID] = set()
+    rows = db.execute(
+        select(TaskDependency.task_id, TaskDependency.depends_on_id, Task.status)
+        .join(Task, Task.id == TaskDependency.depends_on_id)
+        .where(TaskDependency.task_id.in_(ids), Task.deleted_at.is_(None))
+        .order_by(Task.position)
+    )
+    for task_id, dep, status in rows:
+        deps[task_id].append(dep)
+        if status in OPEN:
+            blocked.add(task_id)
+
+    subs: dict[uuid.UUID, tuple[int, int]] = {}
+    rows = db.execute(
+        select(Task.parent_id, func.count(), func.count().filter(Task.status == "done"))
+        .where(Task.parent_id.in_(ids), Task.deleted_at.is_(None), Task.status != "dropped")
+        .group_by(Task.parent_id)
+    )
+    for parent, total, done in rows:
+        subs[parent] = (done, total)
+
+    out = []
+    for t in tasks:
+        minutes, first = planned.get(t.id, (0, None))
+        done, total = subs.get(t.id, (0, 0))
+        out.append(
+            TaskOut.model_validate(
+                {
+                    **{c.key: getattr(t, c.key) for c in Task.__table__.columns},
+                    "expected_min": expected_minutes(t, prefs),
+                    "planned_min": minutes,
+                    "next_block": first,
+                    "depends_on": deps.get(t.id, []),
+                    "blocked": t.id in blocked,
+                    "subtasks_done": done,
+                    "subtasks_total": total,
+                }
+            )
+        )
+    return out
+
+
+def task_out(db: Session, user: User, task: Task) -> TaskOut:
+    return tasks_out(db, user, [task])[0]
+
+
+def projects_out(db: Session, user: User, projects: Sequence[Project]) -> list[ProjectOut]:
+    if not projects:
+        return []
+    prefs = user_prefs(user)
+    ids = [p.id for p in projects]
+    stats: dict[uuid.UUID, dict] = {i: {"total": 0, "done": 0, "min": 0, "min_done": 0, "next": None} for i in ids}
+    rows = db.scalars(
+        live(Task, user.id)
+        .where(Task.project_id.in_(ids), Task.parent_id.is_(None), Task.status != "dropped")
+        .order_by(Task.position, Task.created_at)
+    ).all()
+    done_ids = {t.id for t in rows if t.status == "done"}
+    open_deps: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
+    if rows:
+        for a, b in db.execute(
+            select(TaskDependency.task_id, TaskDependency.depends_on_id).where(
+                TaskDependency.task_id.in_([t.id for t in rows])
+            )
+        ):
+            if b not in done_ids:
+                open_deps[a].add(b)
+    for t in rows:
+        s = stats[t.project_id]
+        minutes = expected_minutes(t, prefs)
+        s["total"] += 1
+        s["min"] += minutes
+        if t.status == "done":
+            s["done"] += 1
+            s["min_done"] += minutes
+        elif s["next"] is None and not open_deps.get(t.id):
+            s["next"] = t.title
+    return [
+        ProjectOut.model_validate(
+            {
+                **{c.key: getattr(p, c.key) for c in Project.__table__.columns},
+                "tasks_total": stats[p.id]["total"],
+                "tasks_done": stats[p.id]["done"],
+                "minutes_total": stats[p.id]["min"],
+                "minutes_done": stats[p.id]["min_done"],
+                "next_task": stats[p.id]["next"],
+            }
+        )
+        for p in projects
+    ]
+
+
+# --- writing ---------------------------------------------------------------------------------------
+
+_REFS = {
+    "area_id": Area,
+    "course_id": Course,
+    "component_id": GradeComponent,
+    "project_id": Project,
+    "milestone_id": Milestone,
+    "goal_id": Goal,
+    "parent_id": Task,
+}
+
+
+def check_refs(db: Session, user: User, data: dict) -> None:
+    for key, model in _REFS.items():
+        if data.get(key) is not None:
+            check_ref(db, model, data[key], user.id)
+
+
+def next_position(db: Session, user: User, model, **where) -> float:
+    stmt = select(func.max(model.position)).where(model.user_id == user.id)
+    for k, v in where.items():
+        stmt = stmt.where(getattr(model, k) == v)
+    return (db.scalar(stmt) or 0.0) + 1.0
+
+
+def _sync_context(db: Session, task: Task) -> None:
+    """Keep milestone, component and column consistent with the container the task lives in."""
+    if task.milestone_id and (m := db.get(Milestone, task.milestone_id)) and m.project_id != task.project_id:
+        task.milestone_id = None
+    if task.component_id and (c := db.get(GradeComponent, task.component_id)) and c.course_id != task.course_id:
+        task.component_id = None
+    if task.project_id is None:
+        task.column_id = None
+        return
+    project = db.get(Project, task.project_id)
+    if project is None:
+        return
+    columns = project.columns or []
+    current = next((c for c in columns if c["id"] == task.column_id), None)
+    status = "done" if task.status in ("done", "dropped") else task.status
+    if current is None or current["status"] != status:
+        match = next((c for c in columns if c["status"] == status), None)
+        task.column_id = match["id"] if match else None
+
+
+def create_task(db: Session, user: User, data: dict) -> Task:
+    depends_on = data.pop("depends_on", []) or []
+    check_refs(db, user, data)
+    if data.get("position") is None:
+        data["position"] = next_position(db, user, Task, project_id=data.get("project_id"))
+    if data.get("parent_id"):
+        parent = db.get(Task, data["parent_id"])
+        for key in ("course_id", "project_id", "area_id", "milestone_id"):
+            if data.get(key) is None:
+                data[key] = getattr(parent, key)
+        # Subtasks are steps of the parent; the parent is what gets scheduled.
+        data.setdefault("auto_plan", False)
+    task = Task(user_id=user.id, **data)
+    if task.status in ("done", "dropped"):
+        task.completed_at = clock.now()
+    db.add(task)
+    db.flush()
+    if task.project_id and task.column_id is None:
+        _sync_context(db, task)
+    if depends_on:
+        set_dependencies(db, user, task, depends_on)
+    return task
+
+
+def update_task(db: Session, user: User, task: Task, data: dict) -> Task:
+    depends_on = data.pop("depends_on", None)
+    check_refs(db, user, data)
+    if data.get("parent_id") == task.id:
+        raise OrbitError("dependency_cycle")
+    status = data.pop("status", None)
+    if "column_id" in data and data["column_id"] and "status" not in data and status is None:
+        project = db.get(Project, data.get("project_id") or task.project_id) if (data.get("project_id") or task.project_id) else None
+        column = next((c for c in (project.columns if project else []) if c["id"] == data["column_id"]), None)
+        if column and column["status"] != ("done" if task.status == "dropped" else task.status):
+            status = column["status"]
+    for k, v in data.items():
+        if k == "position" and v is None:
+            continue
+        setattr(task, k, v)
+    if status and status != task.status:
+        if status in ("done", "dropped"):
+            finish_task(db, user, task, status)
+        else:
+            task.status = status
+            task.completed_at = None
+    _sync_context(db, task)
+    if depends_on is not None:
+        set_dependencies(db, user, task, depends_on)
+    db.flush()
+    return task
+
+
+def finish_task(db: Session, user: User, task: Task, status: str = "done") -> tuple[Task | None, list[PlanBlock]]:
+    """Mark as done, log time from today's block, free future blocks, spawn the next occurrence."""
+    now = clock.now()
+    tz = clock.zone(user_prefs(user).timezone)
+    today_start, _ = clock.day_bounds(now.astimezone(tz).date(), tz)
+    task.status = status
+    task.completed_at = now
+    _sync_context(db, task)
+
+    released: list[PlanBlock] = []
+    blocks = db.scalars(
+        select(PlanBlock).where(
+            PlanBlock.task_id == task.id, PlanBlock.status == "planned", PlanBlock.end_at > today_start
+        )
+    ).all()
+    for b in blocks:
+        if b.start_at <= now and status == "done":
+            # The block was today and has begun: the work evidently happened.
+            end = min(b.end_at, now)
+            b.status = "done"
+            log_time(db, user, task_id=task.id, block_id=b.id, start=b.start_at, end=end, source="block")
+        else:
+            released.append(b)
+            db.delete(b)
+
+    for sub in db.scalars(live(Task, user.id).where(Task.parent_id == task.id, Task.status.in_(OPEN))):
+        sub.status = status
+        sub.completed_at = now
+
+    follow_up = _spawn_next(db, user, task) if task.rrule and status == "done" else None
+    db.flush()
+    return follow_up, released
+
+
+def _spawn_next(db: Session, user: User, task: Task) -> Task | None:
+    today = clock.today(user_prefs(user).timezone)
+    base = task.due_date or today
+    moment = next_after(
+        task.rrule or "",
+        datetime.combine(base, task.due_time or time(0)),
+        datetime.combine(max(base, today - timedelta(days=1)), time(23, 59, 59)),
+    )
+    if moment is None:
+        return None
+    # One open occurrence at a time: undoing and redoing completion must not multiply tasks.
+    twin = db.scalar(
+        live(Task, user.id).where(
+            Task.title == task.title, Task.rrule == task.rrule, Task.status.in_(OPEN), Task.due_date == moment.date()
+        )
+    )
+    if twin:
+        return twin
+    keep = {
+        "title", "notes", "kind", "priority", "due_time", "duration_min", "location", "estimate_min", "auto_plan",
+        "energy", "area_id", "course_id", "component_id", "project_id", "milestone_id", "goal_id", "rrule",
+        "position",
+    }  # fmt: skip
+    copy = Task(user_id=user.id, tags=list(task.tags), due_date=moment.date(), **{k: getattr(task, k) for k in keep})
+    db.add(copy)
+    db.flush()
+    _sync_context(db, copy)
+    return copy
+
+
+def complete(db: Session, user: User, task: Task) -> CompletionOut:
+    if task.status == "done":
+        return CompletionOut(task=task_out(db, user, task), released=[], released_min=0, unblocked=[])
+    follow_up, released = finish_task(db, user, task)
+    unblocked = _newly_available(db, user, task.id)
+    return CompletionOut(
+        task=task_out(db, user, task),
+        next_task=task_out(db, user, follow_up) if follow_up else None,
+        released=[ReleasedBlock(start_at=b.start_at, end_at=b.end_at, pinned=b.pinned) for b in released],
+        released_min=sum(int((b.end_at - b.start_at).total_seconds() // 60) for b in released),
+        unblocked=unblocked,
+    )
+
+
+def _newly_available(db: Session, user: User, done_id: uuid.UUID) -> list[uuid.UUID]:
+    children = db.scalars(select(TaskDependency.task_id).where(TaskDependency.depends_on_id == done_id)).all()
+    if not children:
+        return []
+    still = set(
+        db.scalars(
+            select(TaskDependency.task_id)
+            .join(Task, Task.id == TaskDependency.depends_on_id)
+            .where(TaskDependency.task_id.in_(children), Task.status.in_(OPEN), Task.deleted_at.is_(None))
+        )
+    )
+    return [c for c in children if c not in still]
+
+
+def reopen(
+    db: Session, user: User, task: Task, restore: Iterable[ReleasedBlock], remove_task_id: uuid.UUID | None
+) -> Task:
+    task.status = "todo"
+    task.completed_at = None
+    _sync_context(db, task)
+    for b in restore:
+        if b.end_at > b.start_at:
+            db.add(PlanBlock(user_id=user.id, task_id=task.id, start_at=b.start_at, end_at=b.end_at, pinned=b.pinned))
+    if remove_task_id:
+        extra = owned(db, Task, remove_task_id, user.id)
+        if extra.rrule and extra.title == task.title and extra.spent_min == 0:
+            db.delete(extra)
+    db.flush()
+    return task
+
+
+def delete_tasks(db: Session, user: User, tasks: Iterable[Task]) -> list[uuid.UUID]:
+    """Move tasks and their subtasks to the trash and free their planned time."""
+    now = clock.now()
+    ids: list[uuid.UUID] = []
+    queue = list(tasks)
+    while queue:
+        t = queue.pop()
+        if t.deleted_at is not None:
+            continue
+        t.deleted_at = now
+        ids.append(t.id)
+        queue += db.scalars(live(Task, user.id).where(Task.parent_id == t.id)).all()
+    if ids:
+        db.execute(
+            delete(PlanBlock).where(PlanBlock.task_id.in_(ids), PlanBlock.status == "planned", PlanBlock.end_at > now)
+        )
+    db.flush()
+    return ids
+
+
+def set_dependencies(db: Session, user: User, task: Task, depends_on: Iterable[uuid.UUID]) -> None:
+    wanted = list(dict.fromkeys(depends_on))
+    for dep in wanted:
+        check_ref(db, Task, dep, user.id)
+    if task.id in wanted or _reaches(db, wanted, task.id):
+        raise OrbitError("dependency_cycle")
+    db.execute(delete(TaskDependency).where(TaskDependency.task_id == task.id))
+    db.add_all(TaskDependency(task_id=task.id, depends_on_id=d) for d in wanted)
+    db.flush()
+
+
+def _reaches(db: Session, start: list[uuid.UUID], target: uuid.UUID) -> bool:
+    """Would following dependencies from `start` lead back to `target`?"""
+    seen: set[uuid.UUID] = set()
+    frontier = set(start)
+    while frontier:
+        if target in frontier:
+            return True
+        seen |= frontier
+        rows = db.scalars(select(TaskDependency.depends_on_id).where(TaskDependency.task_id.in_(frontier)))
+        frontier = set(rows) - seen
+    return False
+
+
+def log_time(
+    db: Session,
+    user: User,
+    *,
+    start: datetime,
+    end: datetime,
+    source: str,
+    task_id: uuid.UUID | None = None,
+    habit_id: uuid.UUID | None = None,
+    block_id: uuid.UUID | None = None,
+) -> TimeEntry | None:
+    minutes = round((end - start).total_seconds() / 60)
+    if minutes < 1:
+        return None
+    entry = TimeEntry(
+        user_id=user.id, task_id=task_id, habit_id=habit_id, block_id=block_id,
+        started_at=start, ended_at=end, minutes=minutes, source=source,
+    )  # fmt: skip
+    db.add(entry)
+    db.flush()
+    if task_id:
+        refresh_spent(db, task_id)
+    return entry
+
+
+def refresh_spent(db: Session, task_id: uuid.UUID) -> None:
+    task = db.get(Task, task_id)
+    if task:
+        task.spent_min = int(
+            db.scalar(select(func.coalesce(func.sum(TimeEntry.minutes), 0)).where(TimeEntry.task_id == task_id)) or 0
+        )
+
+
+# --- ordering --------------------------------------------------------------------------------------
+
+
+def place_between(db: Session, user: User, model, row, after: uuid.UUID | None, before: uuid.UUID | None) -> None:
+    """Fractional ordering: one write per move. Positions are respaced when precision runs out."""
+    prev = owned(db, model, after, user.id).position if after else None
+    nxt = owned(db, model, before, user.id).position if before else None
+    if prev is not None and nxt is not None:
+        row.position = (prev + nxt) / 2
+        if abs(nxt - prev) < 1e-6:
+            _respace(db, user, model, row)
+    elif prev is not None:
+        row.position = prev + 1
+    elif nxt is not None:
+        row.position = nxt - 1
+
+
+def _respace(db: Session, user: User, model, row) -> None:
+    stmt = select(model).where(model.user_id == user.id)
+    if isinstance(row, Task):
+        stmt = stmt.where(Task.project_id == row.project_id)
+    for i, r in enumerate(db.scalars(stmt.order_by(model.position, model.created_at)).all(), 1):
+        r.position = float(i)
+
+
+# --- projects --------------------------------------------------------------------------------------
+
+
+def create_project(db: Session, user: User, data: dict) -> Project:
+    from orbit.core.colors import pick_color
+
+    for key in ("area_id", "goal_id", "course_id"):
+        if data.get(key):
+            check_ref(db, _REFS[key], data[key], user.id)
+    used = list(db.scalars(live(Project, user.id).with_only_columns(Project.color)))
+    used += list(db.scalars(live(Course, user.id).with_only_columns(Course.color)))
+    data["color"] = data.get("color") or pick_color(used)
+    data["view"] = data.get("view") or ("map" if data["kind"] == "roadmap" else "board")
+    project = Project(
+        user_id=user.id,
+        columns=default_columns(user_prefs(user).locale),
+        position=next_position(db, user, Project),
+        **data,
+    )
+    db.add(project)
+    db.flush()
+    return project
+
+
+def update_columns(db: Session, project: Project, columns: list[dict]) -> None:
+    ids = [c["id"] for c in columns]
+    if len(set(ids)) != len(ids):
+        raise OrbitError("duplicate_column", status=422)
+    if {"todo", "done"} - {c["status"] for c in columns}:
+        # Without a starting and a finishing column tasks would have nowhere to go.
+        raise OrbitError("columns_incomplete", status=422)
+    project.columns = columns
+    for t in db.scalars(select(Task).where(Task.project_id == project.id)):
+        if t.column_id not in ids:
+            t.column_id = None
+        _sync_context(db, t)
