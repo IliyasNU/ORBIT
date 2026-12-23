@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import Depends, Request
+from sqlalchemy.orm import Session
+
+from orbit.modules.accounts.models import LoginSession, User
+from orbit.modules.accounts.service import resolve_session
+
+from .db import get_db
+from .errors import OrbitError
+
+COOKIE = "orbit_session"
+
+Db = Annotated[Session, Depends(get_db)]
+
+
+def current(request: Request, db: Db) -> tuple[User, LoginSession]:
+    token = request.cookies.get(COOKIE)
+    found = resolve_session(db, token) if token else None
+    if found is None:
+        raise OrbitError("unauthenticated", status=401)
+    return found
+
+
+def current_user(found: Annotated[tuple[User, LoginSession], Depends(current)]) -> User:
+    return found[0]
+
+
+Me = Annotated[User, Depends(current_user)]
+Auth = Annotated[tuple[User, LoginSession], Depends(current)]

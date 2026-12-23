@@ -1,0 +1,51 @@
+[project]
+name = "orbit"
+version = "1.0.0"
+description = "ORBIT — personal planning, learning and life management platform"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.168",
+  "uvicorn[standard]>=0.58",
+  "sqlalchemy>=2.1",
+  "psycopg[binary]>=3.3",
+  "alembic>=1.20",
+  "pydantic[email]>=2.14",
+  "pydantic-settings>=2.6",
+  "python-multipart>=0.0.20",
+  "argon2-cffi>=25.1",
+  "cryptography>=45",
+  "python-dateutil>=2.9",
+  "icalendar>=6.1",
+  "pdfplumber>=0.11",
+  "python-docx>=1.2",
+  "openpyxl>=3.1",
+  "httpx>=0.28",
+  "anthropic>=1.14",
+  "pywebpush>=2.0",
+  "tzdata>=2025.1",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=9",
+  "pytest-xdist>=3.6",
+  "ruff>=0.9",
+  "reportlab>=4.2",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["B008", "RUF001", "RUF002", "RUF003", "SIM108", "E501", "RUF012", "UP046", "UP047"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
