@@ -291,19 +291,25 @@ def plan(
     keep: bool = False,
 ) -> Plan:
     """Build a plan. With `keep`, blocks that are still valid stay exactly where they are and only the
-    rest is planned; everything is reconsidered only if that would leave deadlines uncovered."""
+    rest is planned. If a deadline then runs short, first only the less urgent blocks standing before that
+    deadline give way, and only as a last resort the whole plan is reconsidered."""
 
-    def attempt(anchored: bool) -> Plan:
-        return _plan(now, days, rules, [replace(w) for w in work], routines, busy, existing, pinned, anchored)
+    def attempt(anchored: bool, yield_to: datetime | None = None) -> Plan:
+        copies = [replace(w) for w in work]
+        return _plan(now, days, rules, copies, routines, busy, existing, pinned, anchored, yield_to)
 
     if not keep or not existing:
         return attempt(False)
     result = attempt(True)
-    short = _shortage(result)
-    if short >= GRID:
-        fresh = attempt(False)
-        if short - _shortage(fresh) >= GRID:
-            return fresh
+    short = [u for u in result.unplaced if u.reason == "no_time_before_due" and u.due]
+    if _shortage(result) >= GRID and short:
+        limit = max(u.due for u in short if u.due)
+        for other in (lambda: attempt(True, limit), lambda: attempt(False)):
+            candidate = other()
+            if _shortage(result) - _shortage(candidate) >= GRID:
+                result = candidate
+            if _shortage(result) < GRID:
+                break
     return result
 
 
@@ -321,6 +327,7 @@ def _plan(
     existing: Iterable[Existing],
     pinned: Iterable[tuple[Span, Work]],
     anchored: bool,
+    yield_to: datetime | None,
 ) -> Plan:
     cal = Calendar(now, days, rules, busy, pinned)
     horizon_end = datetime.combine(cal.days[-1] + timedelta(days=1), time.min, rules.tz)
@@ -337,7 +344,7 @@ def _plan(
 
     finish: dict[str, datetime] = {}  # when the last session of a task ends
     if anchored:
-        blocks += _anchor(cal, ready, list(routines), old, finish)
+        blocks += _anchor(cal, ready, list(routines), old, finish, yield_to)
         routines = [replace(r, done_days=r.done_days | _days_of(blocks, r.id, rules.tz)) for r in routines]
     blocks += _place_routines(cal, routines, old)
 
@@ -413,8 +420,11 @@ def _anchor(
     routines: list[Routine],
     old: dict[str, list[Existing]],
     finish: dict[str, datetime],
+    yield_to: datetime | None,
 ) -> list[Placed]:
-    """Keep existing blocks that still make sense and subtract them from the remaining work."""
+    """Keep existing blocks that still make sense and subtract them from the remaining work.
+
+    Blocks before `yield_to` are released when their own deadline is later than that."""
     tz = cal.rules.tz
     out: list[Placed] = []
     loose: set[str] = set()  # tasks that need new sessions; whatever depends on them must be replanned too
@@ -442,7 +452,8 @@ def _anchor(
                 minutes = Span(e.start, e.end).minutes
                 late = w.due is not None and w.due > cal.now and e.end > w.due
                 early = w.not_before is not None and e.start < w.not_before
-                if minutes > left + 10 or late or early or e.start < after or not fits(e):
+                gives_way = yield_to is not None and e.start < yield_to and (w.due is None or w.due > yield_to)
+                if minutes > left + 10 or late or early or gives_way or e.start < after or not fits(e):
                     continue
                 day = e.start.astimezone(tz).date()
                 span = Span(e.start, e.end)

@@ -289,6 +289,17 @@ def test_plan_is_reconsidered_when_keeping_it_would_miss_a_deadline():
     assert total(second, "h") >= 230
 
 
+def test_only_blocks_in_the_way_of_a_deadline_give_way():
+    r = rules(max_focus=120)
+    easy = [Work(f"e{i}", "Easy", 60, due=at(13, 23)) for i in range(16)]
+    first = plan(now=MON, days=14, rules=r, work=easy)
+    hard = Work("h", "Urgent", 240, due=at(2, 23))
+    second = plan(now=MON, days=14, rules=r, work=[*easy, hard], existing=existing_from(first), keep=True)
+    assert total(second, "h") == 240
+    kept = {(b.item, b.start) for b in second.blocks}
+    assert all((b.item, b.start) in kept for b in first.blocks if b.start > at(2, 23)), "later days stay untouched"
+
+
 def test_shrunk_estimate_releases_the_last_sessions():
     first = run([Work("a", "Essay", 240, due=at(8, 23))])
     second = plan(now=MON, days=14, rules=rules(), work=[Work("a", "Essay", 120, due=at(8, 23))], existing=existing_from(first), keep=True)

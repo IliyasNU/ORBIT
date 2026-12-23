@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, EmailStr, Field, ValidationError
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy import delete, select
 
 from orbit.core.config import settings
@@ -22,18 +22,22 @@ _by_ip = RateLimiter(limit=30, window_s=300)
 _by_email = RateLimiter(limit=8, window_s=300)
 
 
+# Self-hosted instances often use local domains, which strict validators reject.
+Email = Annotated[str, StringConstraints(strip_whitespace=True, max_length=320, pattern=r"^[^@\s]+@[^@\s]+$")]
+
+
 class SetupState(BaseModel):
     signup: bool
     first_run: bool
 
 
 class Credentials(BaseModel):
-    email: EmailStr
+    email: Email
     password: str = Field(min_length=1, max_length=200)
 
 
 class Registration(BaseModel):
-    email: EmailStr
+    email: Email
     password: str = Field(min_length=8, max_length=200)
     name: str = Field("", max_length=120)
     locale: str | None = None

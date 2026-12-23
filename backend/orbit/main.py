@@ -23,6 +23,7 @@ from .core import clock
 from .core.config import settings
 from .core.db import engine
 from .core.errors import OrbitError
+from .modules import models as _all_models  # noqa: F401  (foreign keys need every table to be known)
 
 log = logging.getLogger("orbit")
 

@@ -1,0 +1,139 @@
+import { CheckCircle, DotsThree, MapPin, Play, PushPin, X } from '@phosphor-icons/react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
+import { useFinishBlock, useFocusActions, useSkipBlock } from '@/api/planner'
+import { useToggleTask } from '@/api/tasks'
+import type { Block, EventItem } from '@/api/types'
+import { useContextOf } from '@/app/session'
+import { useOpenTask } from '@/features/tasks/TaskRow'
+import { useT } from '@/i18n'
+import { cx } from '@/lib/cx'
+import { isoDay, minutesBetween, useFormat } from '@/lib/format'
+import { useNow } from '@/lib/now'
+import { Button, DurationField, IconButton, Menu, Popover, TaskCheck } from '@/ui'
+
+export type Entry = { type: 'event'; start: Date; end: Date; event: EventItem } | { type: 'block'; start: Date; end: Date; block: Block }
+
+export function entries(events: EventItem[], blocks: Block[]): Entry[] {
+  return [
+    ...events.filter((e) => !e.all_day).map((event): Entry => ({ type: 'event', start: new Date(event.start_at), end: new Date(event.end_at), event })),
+    ...blocks.map((block): Entry => ({ type: 'block', start: new Date(block.start_at), end: new Date(block.end_at), block })),
+  ].sort((a, b) => +a.start - +b.start || +a.end - +b.end)
+}
+
+const GAP = 45
+
+export function Agenda({ rows }: { rows: Entry[] }) {
+  const t = useT()
+  const f = useFormat()
+  const now = useNow()
+  const [showPast, setShowPast] = useState(false)
+  const settled = (e: Entry) => e.end <= now && (e.type === 'event' || e.block.status !== 'planned')
+  const past = rows.filter(settled)
+  const rest = rows.filter((e) => !settled(e))
+  const next = rest.find((e) => e.start > now)
+  const listed = showPast ? [...past, ...rest] : rest
+  return (
+    <div>
+      {past.length > 0 && (
+        <button type="button" onClick={() => setShowPast(!showPast)} className="mb-1 flex h-7 items-center text-sm text-ink-3 hover:text-ink">
+          {showPast ? t.common.showLess : `${t.today.earlier} · ${past.length}`}
+        </button>
+      )}
+      {!rest.length && <p className="py-2 text-ink-2">{t.today.nothingLeft}</p>}
+      <ol>
+        {listed.map((e, i) => {
+          const before = listed[i - 1]
+          const from = before && before.end > now ? before.end : before ? (e.start > now && before.end < now ? now : before.end) : null
+          const gap = from ? minutesBetween(from, e.start) : 0
+          return (
+            <li key={e.type === 'event' ? e.event.id + e.event.occurrence : e.block.id}>
+              {gap >= GAP && e.start > now && (
+                <div className="flex h-8 items-center pl-29.75 text-sm text-ink-3">{t.today.free(f.duration(gap))}</div>
+              )}
+              <AgendaRow entry={e} now={now} next={e === next} />
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+function AgendaRow({ entry: e, now, next }: { entry: Entry; now: Date; next: boolean }) {
+  const t = useT()
+  const f = useFormat()
+  const nav = useNavigate()
+  const contextOf = useContextOf()
+  const { show } = useOpenTask()
+  const item = e.type === 'event' ? e.event : e.block
+  const context = contextOf(item)
+  const hue = context?.hue ?? item.color ?? 'slate'
+  const current = e.start <= now && e.end > now
+  const over = e.end <= now
+  const wait = next ? minutesBetween(now, e.start) : 0
+  const taskId = e.type === 'event' ? e.event.task_id : e.block.task_id
+  const sub = [
+    current ? t.today.until(f.time(e.end)) : next && wait < 180 ? t.today.inMinutes(f.duration(Math.max(1, wait))) : null,
+    context && context.title !== item.title ? context.title : e.type === 'event' && e.event.kind !== 'event' ? t.kinds[e.event.kind as 'class'] : null,
+  ].filter(Boolean)
+
+  return (
+    <div
+      data-hue={hue} onClick={() => (taskId ? show(taskId) : nav(`/plan?date=${isoDay(e.start)}${e.type === 'event' ? `&event=${e.event.id}` : ''}`))}
+      className={cx('group/row relative -mx-2 flex min-h-13 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-hover', over && e.type === 'event' && 'text-ink-3')}
+    >
+      <span className={cx('w-23 shrink-0 text-sm tabular-nums', current ? 'font-medium text-sun-ink' : 'text-ink-3')}>{f.range(e.start, e.end)}</span>
+      <span className={cx('h-8 w-0.75 shrink-0 rounded-full', e.type === 'event' ? 'bg-hue' : 'shadow-[inset_0_0_0_1px_var(--hue)]', over && 'opacity-40')} />
+      <div className="min-w-0 flex-1">
+        <div className={cx('truncate', current && 'font-medium')}>{item.title}</div>
+        <div className="flex min-w-0 items-center gap-1.5 text-sm text-ink-3">
+          <span className="truncate">{sub.join(' · ')}</span>
+          {e.type === 'event' && e.event.location && <span className="flex min-w-0 items-center gap-1 truncate">{sub.length > 0 && '·'}<MapPin size={12} className="shrink-0" />{e.event.location}</span>}
+          {e.type === 'block' && e.block.pinned && <PushPin size={11} className="shrink-0" aria-label={t.plan.pinned} />}
+        </div>
+      </div>
+      {e.type === 'block' && <BlockActions block={e.block} over={over} current={current} />}
+    </div>
+  )
+}
+
+function BlockActions({ block, over, current }: { block: Block; over: boolean; current: boolean }) {
+  const t = useT()
+  const focus = useFocusActions()
+  const finish = useFinishBlock()
+  const skip = useSkipBlock()
+  const toggle = useToggleTask()
+  if (block.status === 'done') return <TaskCheck done label={block.title} disabled />
+  if (block.status === 'skipped') return null
+  if (over) {
+    return (
+      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <span className="mr-1 text-sm text-ink-3 max-sm:hidden">{t.today.unconfirmed}</span>
+        <Button size="sm" onClick={() => finish.mutate({ id: block.id })}>{t.today.yes}</Button>
+        <Popover align="end" trigger={<Button size="sm" variant="ghost" className="max-sm:hidden">{t.today.partly}</Button>}>
+          <DurationField value={null} label={t.today.howLong} placeholder={t.tasks.estimateHint} onChange={(m) => m && finish.mutate({ id: block.id, minutes: m })} className="w-40" />
+        </Popover>
+        <Button size="sm" variant="ghost" onClick={() => skip.mutate(block.id)}>{t.today.no}</Button>
+      </div>
+    )
+  }
+  return (
+    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+      {block.task_id && (
+        <Button size="sm" variant={current ? 'primary' : 'ghost'} icon={Play} onClick={() => focus.start.mutate({ block_id: block.id })} className={cx(!current && 'hidden group-hover/row:inline-flex group-focus-within/row:inline-flex touch:hidden')}>
+          {t.today.startFocus}
+        </Button>
+      )}
+      <Menu
+        items={[
+          { icon: CheckCircle, label: t.today.markDone, onSelect: () => finish.mutate({ id: block.id }) },
+          block.task_id ? { icon: CheckCircle, label: `${t.today.markDone}: ${t.kinds.task.toLowerCase()}`, onSelect: () => toggle({ id: block.task_id! }, true) } : null,
+          { icon: X, label: t.today.skip, onSelect: () => skip.mutate(block.id) },
+        ]}
+      >
+        <IconButton icon={DotsThree} weight="bold" size="sm" label={t.common.more} className="hidden aria-expanded:grid group-hover/row:grid group-focus-within/row:grid touch:grid" />
+      </Menu>
+    </div>
+  )
+}

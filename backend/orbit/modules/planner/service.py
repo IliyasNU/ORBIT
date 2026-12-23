@@ -132,7 +132,8 @@ def propose(db: Session, user: User, body: ProposeIn, *, capacity: dict[date, fl
         for b in sorted(gone, key=lambda b: b.start_at)
     ]
     task_rows = [r for r in rows if r["task_id"]]
-    # Work that simply lies beyond the horizon is normal and not worth mentioning.
+    # Only missed promises are worth mentioning: deadlines that cannot be met and protected time that is too large.
+    # Work without a date that simply waits for a later week is normal.
     unplaced = [
         {
             "task_id": u.item, "title": u.title, "minutes": u.minutes, "reason": u.reason,
@@ -141,8 +142,18 @@ def propose(db: Session, user: User, body: ProposeIn, *, capacity: dict[date, fl
             "project_id": str(data.tasks[u.item].project_id) if data.tasks[u.item].project_id else None,
         }
         for u in result.unplaced
-        if u.reason != "horizon"
+        if u.reason == "no_time_before_due" and data.tasks[u.item].due_date
     ]  # fmt: skip
+    lanes = {w.id: w.weekly for w in data.work if w.weekly}
+    short: dict[str, int] = defaultdict(int)
+    for u in result.unplaced:
+        if u.reason == "no_free_time" and u.item in lanes:
+            short[lanes[u.item]] += u.minutes  # type: ignore[index]
+    unplaced += [
+        {"task_id": None, "project_id": pid, "course_id": None, "title": names.get(pid, ""), "minutes": m, "reason": "weekly", "due": None}
+        for pid, m in short.items()
+        if m >= 60
+    ]
     proposal = Proposal(
         user_id=user.id,
         trigger=body.trigger,
@@ -356,7 +367,7 @@ def plan_status(db: Session, user: User) -> PlanStatus:
             if any(b.start_at < e.end_at and b.end_at > e.start_at for e in events):
                 issues.append(Issue(code="conflict", title=names[b.id], task_id=b.task_id, block_id=b.id, minutes=_block_minutes(b)))
 
-    known = {u["task_id"] for u in (last.unplaced if last else [])}
+    known = {u["task_id"] for u in (last.unplaced if last else []) if u["task_id"]}
     known |= {str(i.task_id) for i in issues}  # already explained by a missed or conflicting block
     if future or last:
         near = live(Task, user.id).where(

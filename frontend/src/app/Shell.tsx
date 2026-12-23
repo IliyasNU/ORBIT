@@ -1,0 +1,101 @@
+import { CalendarDots, CheckCircle, List, Plus, SunHorizon } from '@phosphor-icons/react'
+import { AnimatePresence, motion } from 'motion/react'
+import { Dialog as D } from 'radix-ui'
+import { lazy, Suspense, useEffect } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { CaptureDialog } from '@/features/tasks/Capture'
+import { FocusPill } from '@/features/today/FocusPill'
+import { TaskPanel } from '@/features/tasks/TaskPanel'
+import { useT } from '@/i18n'
+import { cx } from '@/lib/cx'
+import { useHotkeys } from '@/lib/hotkeys'
+import { enter, leave } from '@/lib/motion'
+import { useCompact } from '@/ui'
+import { CommandPalette } from './CommandPalette'
+import { Shortcuts } from './Shortcuts'
+import { Sidebar } from './Sidebar'
+import { ui, useUi } from './ui-state'
+
+const AssistantPanel = lazy(() => import('@/features/assistant/Panel'))
+
+export function Shell() {
+  const t = useT()
+  const compact = useCompact()
+  const nav = useNavigate()
+  const sidebar = useUi((s) => s.sidebar)
+  const assistant = useUi((s) => s.assistant)
+  const [params] = useSearchParams()
+  const taskId = params.get('task')
+
+  useHotkeys({
+    'mod+k': () => ui().set({ palette: !ui().palette }),
+    '/': () => ui().set({ palette: true }),
+    'mod+j': () => ui().set({ assistant: !ui().assistant }),
+    q: () => ui().set({ capture: {} }),
+    'shift+/': () => ui().set({ shortcuts: true }),
+    '[': () => ui().set({ sidebar: !ui().sidebar }),
+    'g t': () => nav('/'), 'g p': () => nav('/plan'), 'g a': () => nav('/tasks'), 'g s': () => nav('/courses'), 'g b': () => nav('/projects'), 'g r': () => nav('/roadmaps'),
+    'g g': () => nav('/goals'), 'g i': () => nav('/insights'), 'g ,': () => nav('/settings'),
+  })
+
+  return (
+    <div className="flex h-dvh overflow-hidden bg-canvas">
+      <a href="#content" className="sr-only z-90 rounded-md bg-ink px-3 py-2 text-inverse focus:not-sr-only focus:fixed focus:left-2 focus:top-2">{t.nav.skip}</a>
+      {!compact && (
+        <AnimatePresence initial={false}>
+          {sidebar && (
+            <motion.aside
+              key="sidebar" initial={{ width: 0 }} animate={{ width: 248, transition: enter }} exit={{ width: 0, transition: leave }}
+              className="shrink-0 overflow-hidden border-r border-line bg-sunken"
+            >
+              <div className="h-full w-62"><Sidebar /></div>
+            </motion.aside>
+          )}
+        </AnimatePresence>
+      )}
+      <div className={cx('relative flex min-w-0 flex-1', compact && 'pb-[calc(56px+env(safe-area-inset-bottom))]')}>
+        <Outlet />
+        <FocusPill />
+      </div>
+      {taskId ? <TaskPanel key={taskId} id={taskId} /> : assistant && <Suspense><AssistantPanel /></Suspense>}
+      {compact && <Tabs />}
+      <CommandPalette />
+      <CaptureDialog />
+      <Shortcuts />
+    </div>
+  )
+}
+
+function Tabs() {
+  const t = useT()
+  const drawer = useUi((s) => s.drawer)
+  const { pathname } = useLocation()
+  // biome-ignore lint: close the menu whenever the page changes
+  useEffect(() => { ui().set({ drawer: false }) }, [pathname])
+  const tab = 'flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] leading-none text-ink-3 aria-[current=page]:text-ink'
+  return (
+    <>
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(56px+env(safe-area-inset-bottom))] border-t border-line bg-canvas/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg" aria-label={t.nav.menu}>
+        {([['/', SunHorizon, t.nav.today], ['/plan', CalendarDots, t.nav.plan]] as const).map(([to, I, label]) => (
+          <NavLink key={to} to={to} end={to === '/'} className={tab}>
+            {({ isActive }) => <><I size={22} weight={isActive ? 'fill' : 'regular'} />{label}</>}
+          </NavLink>
+        ))}
+        <button type="button" aria-label={t.nav.add} onClick={() => ui().set({ capture: {} })} className="flex w-16 items-center justify-center">
+          <span className="grid size-11 place-items-center rounded-full bg-ink text-inverse transition-transform active:scale-94"><Plus size={20} weight="bold" /></span>
+        </button>
+        <NavLink to="/tasks" className={tab}>{({ isActive }) => <><CheckCircle size={22} weight={isActive ? 'fill' : 'regular'} />{t.nav.tasks}</>}</NavLink>
+        <button type="button" className={tab} onClick={() => ui().set({ drawer: true })}><List size={22} />{t.nav.menu}</button>
+      </nav>
+      <D.Root open={drawer} onOpenChange={(o) => ui().set({ drawer: o })}>
+        <D.Portal>
+          <D.Overlay className="overlay fixed inset-0 z-50 bg-black/30" />
+          <D.Content aria-describedby={undefined} className="sheet fixed inset-x-0 bottom-0 top-10 z-60 overflow-hidden rounded-t-2xl bg-sunken pb-safe shadow-pop outline-none">
+            <D.Title className="sr-only">{t.nav.menu}</D.Title>
+            <Sidebar onNavigate={() => ui().set({ drawer: false })} />
+          </D.Content>
+        </D.Portal>
+      </D.Root>
+    </>
+  )
+}

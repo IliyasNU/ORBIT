@@ -92,7 +92,9 @@ class ProposedBlock(BaseModel):
 
 
 class UnplacedOut(BaseModel):
-    task_id: uuid.UUID
+    """A task that cannot be finished before its deadline, or a project whose weekly time does not fit."""
+
+    task_id: uuid.UUID | None
     title: str
     minutes: int
     reason: str
