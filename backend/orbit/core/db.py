@@ -55,6 +55,17 @@ def get_db() -> Iterator[Session]:
         yield db
 
 
+def one_at_a_time(db: Session, user_id: uuid.UUID) -> None:
+    """Let the changes of one person happen one after the other, until the transaction ends.
+
+    A double click, a second tab or the background worker would otherwise both see the state before the change and both
+    carry it out. What was read before the lock may be out of date, so it is read again.
+    """
+    db.flush()
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"user:{user_id}", 0))))
+    db.expire_all()
+
+
 M = TypeVar("M", bound=Base)
 
 

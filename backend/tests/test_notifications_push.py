@@ -23,7 +23,7 @@ from orbit.modules.accounts.models import LoginSession, User
 from orbit.modules.calendar import sources
 from orbit.modules.notifications import service, worker
 from orbit.modules.notifications.models import Notification, PushSubscription
-from orbit.modules.notifications.worker import Schedule, Worker, tick
+from orbit.modules.notifications.worker import Schedule, Worker, refresh_calendars, tick
 from orbit.modules.planner.models import Proposal
 
 MON = "2027-01-18"
@@ -281,13 +281,43 @@ def test_calendars_are_refreshed_every_hour(api, monkeypatch):
         api.post_("/api/calendar-sources", {"name": name, "url": f"https://example.com/{name}.ics"})
     calls.clear()
     calls += ["", ""]
-    run(f"{MON}T08:30")
+
+    def refresh(moment):
+        refresh_calendars(SessionLocal, datetime.fromisoformat(f"{MON}T{moment}:00+05:00"))
+
+    refresh("08:30")
     assert len(calls) == 2, "fresh enough"
-    run(f"{MON}T09:00")
-    run(f"{MON}T09:01")
+    refresh("09:00")
+    refresh("09:01")
     assert sorted(calls[2:]) == ["https://example.com/broken.ics", "https://example.com/good.ics"]
     states = {s["name"]: s["error"] for s in api.get_("/api/calendar-sources")}
     assert states == {"good": "", "broken": "not_a_calendar"}
+
+
+def test_a_slow_calendar_does_not_hold_up_reminders(api, monkeypatch):
+    waiting, let_go = threading.Event(), threading.Event()
+    with SessionLocal() as db:
+        db.add(sources.CalendarSource(user_id=db.scalar(select(User.id)), name="x", url="https://example.com/a.ics"))
+        db.commit()
+
+    def fetch(url, etag=""):
+        waiting.set()
+        let_go.wait(20)
+        return None, ""
+
+    rounds: list[float] = []
+    monkeypatch.setattr(sources, "fetch", fetch)
+    monkeypatch.setattr(worker, "tick", lambda *_: rounds.append(time.monotonic()))
+    w = Worker(interval=0.05)
+    w.start()
+    try:
+        assert waiting.wait(10)
+        before = len(rounds)
+        time.sleep(0.5)
+        assert len(rounds) - before >= 3, "the rounds go on while the download hangs"
+    finally:
+        let_go.set()
+        w.stop()
 
 
 def test_housekeeping_runs_daily(api):

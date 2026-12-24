@@ -11,14 +11,11 @@ internal service cannot present a certificate for itself.
 
 from __future__ import annotations
 
-import ipaddress
-import socket
 from urllib.parse import SplitResult, urlsplit
 
+from orbit.core import outbound
 from orbit.core.config import settings
 from orbit.core.errors import OrbitError
-
-LOCAL = ("localhost", "127.0.0.1", "::1")
 
 
 class AddressNotAllowed(OrbitError):
@@ -53,18 +50,16 @@ def check(url: str, *, trusted: bool) -> None:
     own = settings().llm_base_url
     if own and _origin(_split(own)) == _origin(parts):
         return
-    if parts.hostname in LOCAL and settings().env != "production":
+    if parts.hostname in outbound.LOCAL and settings().env != "production":
         return
     if parts.scheme != "https":
         raise AddressNotAllowed()
     try:
-        infos = socket.getaddrinfo(parts.hostname, parts.port or 443, type=socket.SOCK_STREAM)
+        outbound.resolve(parts.hostname or "", parts.port or 443)
+    except outbound.NotPublic as exc:
+        raise AddressNotAllowed() from exc
     except OSError as exc:
         raise OrbitError("ai_unavailable", status=502) from exc
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if not ip.is_global or ip.is_multicast:
-            raise AddressNotAllowed()
 
 
 def _origin(parts: SplitResult) -> tuple[str, str | None, int]:

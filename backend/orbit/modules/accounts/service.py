@@ -43,6 +43,8 @@ def create_user(db: Session, *, email: str, password: str, name: str, prefs: dic
 
 
 def register(db: Session, *, email: str, password: str, name: str, prefs: dict | None = None) -> User:
+    # Two people signing up at the same moment would otherwise both be the first.
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("signup", 0))))
     if not signup_allowed(db):
         raise Forbidden("signup_closed")
     return create_user(db, email=email, password=password, name=name, prefs=prefs)

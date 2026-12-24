@@ -8,7 +8,7 @@ from datetime import date
 from orbit.nlp.dates import Reference, find_dates, find_times, find_weekdays
 from orbit.nlp.lexicon import find_work
 
-from .document import Extracted
+from .document import Extracted, readable
 from .facts import CODE
 from .outline import _COLUMN, _STAGE_LINE, weekly_minutes
 from .schemas import ImportKind
@@ -52,6 +52,7 @@ def classify(doc: Extracted, name: str = "") -> tuple[ImportKind, float]:
     """Returns the kind and a confidence between 0 and 1."""
     if "events" in doc.meta:
         return "timetable", 0.99
+    doc = readable(doc)
     text = doc.text[:60_000]
     scores: dict[ImportKind, float] = dict.fromkeys(("syllabus", "timetable", "roadmap", "project"), 0.0)
     scores["notes"] = 1.6

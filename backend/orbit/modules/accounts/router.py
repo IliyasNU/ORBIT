@@ -19,6 +19,7 @@ from .preferences import Preferences
 
 router = APIRouter(prefix="/api", tags=["accounts"])
 _by_ip = RateLimiter(limit=30, window_s=300)
+# Counted for the account and the address together, so that a stranger who guesses cannot lock out the owner.
 _by_email = RateLimiter(limit=8, window_s=300)
 
 
@@ -128,7 +129,7 @@ def register(body: Registration, request: Request, response: Response, db: Db) -
 
 @router.post("/auth/login")
 def login(body: Credentials, request: Request, response: Response, db: Db) -> UserOut:
-    key = body.email.lower()
+    key = f"{body.email.lower()} {_ip(request)}"
     _by_ip.check(f"login:{_ip(request)}")
     _by_email.check(key)
     user = service.authenticate(db, body.email, body.password)
@@ -238,6 +239,7 @@ class AccountDeletion(BaseModel):
 
 @router.post("/me/delete", status_code=204)
 def delete_account(body: AccountDeletion, user: Me, response: Response, db: Db) -> None:
+    _by_email.check(f"pw:{user.id}")
     if not verify_password(body.password, user.password_hash):
         raise OrbitError("bad_credentials", status=400)
     from orbit.modules.files.service import purge_user_files

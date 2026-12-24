@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from orbit.modules.accounts.models import LoginSession, User
 from orbit.modules.accounts.service import resolve_session
 
-from .db import get_db
+from .db import get_db, one_at_a_time
 from .errors import OrbitError
 
 COOKIE = "orbit_session"
@@ -29,4 +29,13 @@ def current_user(found: Annotated[tuple[User, LoginSession], Depends(current)]) 
 
 
 Me = Annotated[User, Depends(current_user)]
+
+
+def current_user_in_turn(user: Me, db: Db) -> User:
+    one_at_a_time(db, user.id)
+    return user
+
+
+# For changes that depend on the state they find: finishing, applying, undoing, starting the clock.
+Turn = Annotated[User, Depends(current_user_in_turn)]
 Auth = Annotated[tuple[User, LoginSession], Depends(current)]

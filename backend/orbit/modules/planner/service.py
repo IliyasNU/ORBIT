@@ -314,8 +314,11 @@ def undo(db: Session, user: User, proposal: Proposal) -> Proposal:
     if proposal.status != "applied":
         raise Conflict("proposal_closed")
     open_tasks = set(db.scalars(live(Task, user.id).with_only_columns(Task.id).where(Task.status.in_(work.OPEN))))
+    live_habits = set(db.scalars(live(Habit, user.id).with_only_columns(Habit.id)))
     for r in proposal.previous:
         row = db.get(PlanBlock, uuid.UUID(r["id"]))
+        if row and row.user_id != user.id:
+            continue
         if r.get("created"):
             if row and row.status == "planned":
                 db.delete(row)
@@ -323,11 +326,11 @@ def undo(db: Session, user: User, proposal: Proposal) -> Proposal:
         if row and row.status in ("done", "skipped"):
             continue
         task_id = uuid.UUID(r["task_id"]) if r["task_id"] else None
-        if task_id and task_id not in open_tasks:
+        habit_id = uuid.UUID(r["habit_id"]) if r["habit_id"] else None
+        if (task_id and task_id not in open_tasks) or (habit_id and habit_id not in live_habits):
             continue
         if row is None:
-            row = PlanBlock(id=uuid.UUID(r["id"]), user_id=user.id, task_id=task_id,
-                            habit_id=uuid.UUID(r["habit_id"]) if r["habit_id"] else None)  # fmt: skip
+            row = PlanBlock(id=uuid.UUID(r["id"]), user_id=user.id, task_id=task_id, habit_id=habit_id)
             db.add(row)
         row.title, row.status, row.pinned, row.reasons = r["title"], r["status"], r["pinned"], r["reasons"]
         row.start_at, row.end_at = datetime.fromisoformat(r["start_at"]), datetime.fromisoformat(r["end_at"])

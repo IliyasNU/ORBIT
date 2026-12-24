@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from orbit.core import clock
 from orbit.core.db import live
-from orbit.core.rrules import occurrences, rule_until, with_until
+from orbit.core.rrules import occurrences, rule_until, split
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import prefs as user_prefs
 from orbit.modules.study.models import Course, Term
@@ -144,6 +144,22 @@ def save_rule(event: Event) -> None:
         event.until = last + (event.end_at - event.start_at) if last else None
 
 
+def shift_exceptions(db: Session, event: Event, by: timedelta) -> None:
+    """Changed and cancelled dates belong to an occurrence by its original time, so they move together with the series."""
+    tz = clock.zone(event.timezone)
+    rows = db.scalars(select(EventException).where(EventException.event_id == event.id)).all()
+    # Moved by a week, one date takes the place of the next: all have to leave before any can arrive.
+    for x in rows:
+        db.delete(x)
+    db.flush()
+    for x in rows:
+        original = (x.original_start.astimezone(tz).replace(tzinfo=None) + by).replace(tzinfo=tz)
+        db.add(EventException(
+            user_id=x.user_id, event_id=event.id, original_start=original, cancelled=x.cancelled,
+            start_at=x.start_at, end_at=x.end_at, title=x.title, location=x.location,
+        ))  # fmt: skip
+
+
 def split_series(db: Session, user: User, event: Event, occurrence: datetime) -> Event:
     """End the series before `occurrence` and return a copy that continues from it."""
     copy = Event(
@@ -158,7 +174,7 @@ def split_series(db: Session, user: User, event: Event, occurrence: datetime) ->
     copy.end_at = occurrence + (event.end_at - event.start_at)
     db.add(copy)
     db.flush()
-    event.rrule = with_until(event.rrule or "", occurrence - timedelta(seconds=1))
+    event.rrule, copy.rrule = split(event.rrule or "", event.start_at, event.timezone, occurrence)
     save_rule(event)
     save_rule(copy)
     for x in db.scalars(

@@ -19,10 +19,20 @@ export async function enablePush(): Promise<boolean> {
   if ((await Notification.requestPermission()) !== 'granted') return false
   const worker = await navigator.serviceWorker.ready
   const { key } = await data(http.GET('/api/push/key'))
-  const sub = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) })
+  await announce(await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) }))
+  return true
+}
+
+async function announce(sub: PushSubscription) {
   const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
   await data(http.POST('/api/push/subscribe', { body: { endpoint: json.endpoint, keys: json.keys } }))
-  return true
+}
+
+/** The server forgets a device when it is signed out, so the device introduces itself again when the app is opened. */
+export async function renewPush() {
+  if (!pushSupported() || Notification.permission !== 'granted') return
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()
+  if (sub) await announce(sub).catch(() => {})
 }
 
 export async function disablePush() {

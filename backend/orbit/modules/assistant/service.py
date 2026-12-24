@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from orbit.core import clock
+from orbit.core.db import one_at_a_time
 from orbit.core.errors import Conflict, NotFound, OrbitError
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import prefs as user_prefs
@@ -67,6 +68,7 @@ def propose(
 
 def apply(db: Session, user: User, action: Action) -> Action:
     """Carry out an action in one piece, or leave everything as it was and mark it as failed."""
+    one_at_a_time(db, user.id)
     tool = REGISTRY.get(action.tool)
     action.decided_at = clock.now()
     recorder = undo.Recorder(db)
@@ -129,6 +131,7 @@ def take_back(db: Session, user: User, action_id: uuid.UUID) -> Action:
     action = _locked(db, user, action_id)
     if action.status != "applied":
         raise Conflict("action_closed", status=409)
+    one_at_a_time(db, user.id)
     undo.revert(db, user, action.undo)
     action.status, action.decided_at = "undone", clock.now()
     db.flush()

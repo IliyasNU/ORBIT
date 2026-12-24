@@ -18,6 +18,10 @@ os.environ.update(
     ORBIT_LLM_PROVIDER="",
 )
 
+# Tests talk to servers on this machine only, never through a proxy.
+for name in [k for k in os.environ if k.lower() in ("http_proxy", "https_proxy", "all_proxy")]:
+    del os.environ[name]
+
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient

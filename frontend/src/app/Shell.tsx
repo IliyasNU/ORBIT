@@ -17,6 +17,7 @@ import { useHotkeys } from '@/lib/hotkeys'
 import { useNetwork } from '@/lib/network'
 import { useToday } from '@/lib/now'
 import { enter, leave } from '@/lib/motion'
+import { renewPush } from '@/lib/push'
 import { useCompact } from '@/ui'
 import { CommandPalette } from './CommandPalette'
 import { queryClient } from './query'
@@ -35,7 +36,9 @@ export function Shell() {
   const assistant = useUi((s) => s.assistant)
   const [params, setParams] = useSearchParams()
   const today = useToday()
-  const { week_start } = usePrefs()
+  const { week_start, notifications } = usePrefs()
+  const push = notifications.enabled && notifications.push
+  useEffect(() => { if (push) void renewPush() }, [push])
   // The current week is loaded in advance: the plan opens at once, and it is there on the bus without a connection.
   useEffect(() => {
     const first = startOfWeek(today, week_start)

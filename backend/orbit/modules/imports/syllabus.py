@@ -9,7 +9,7 @@ from orbit.nlp.dates import find_dates
 from orbit.nlp.text import is_cyrillic
 
 from .deadlines import Finder, Found, to_items
-from .document import Extracted
+from .document import Extracted, readable
 from .facts import (
     add_people,
     find_breaks,
@@ -33,6 +33,7 @@ def parse_syllabus(
     doc: Extracted, *, name: str = "", today: date, terms: Sequence[tuple[str, date, date]] = ()
 ) -> SyllabusDraft:
     """`terms` are the user's own terms (name, start, end): they date week numbers the document leaves open."""
+    doc = readable(doc)
     parts = annotate(doc)
     facts = read_facts(parts)
     term = find_term(parts, doc.text, today)

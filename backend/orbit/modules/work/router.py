@@ -9,7 +9,7 @@ from sqlalchemy import or_, select
 
 from orbit.core import clock
 from orbit.core.db import check_ref, live, owned
-from orbit.core.deps import Db, Me
+from orbit.core.deps import Db, Me, Turn
 from orbit.core.errors import NotFound, OrbitError
 from orbit.modules.pages.models import Page
 
@@ -78,7 +78,7 @@ def create_task(body: TaskCreate, user: Me, db: Db) -> TaskOut:
 
 
 @router.patch("/tasks/bulk")
-def bulk_update_tasks(body: BulkPatch, user: Me, db: Db) -> list[TaskOut]:
+def bulk_update_tasks(body: BulkPatch, user: Turn, db: Db) -> list[TaskOut]:
     rows = db.scalars(live(Task, user.id).where(Task.id.in_(body.ids))).all()
     for t in rows:
         service.update_task(db, user, t, body.patch.model_dump(exclude_unset=True))
@@ -109,7 +109,7 @@ def get_task(task_id: uuid.UUID, user: Me, db: Db) -> TaskOut:
 
 
 @router.patch("/tasks/{task_id}")
-def update_task(task_id: uuid.UUID, body: TaskPatch, user: Me, db: Db) -> TaskOut:
+def update_task(task_id: uuid.UUID, body: TaskPatch, user: Turn, db: Db) -> TaskOut:
     task = owned(db, Task, task_id, user.id)
     service.update_task(db, user, task, body.model_dump(exclude_unset=True))
     db.commit()
@@ -124,21 +124,21 @@ def delete_task(task_id: uuid.UUID, user: Me, db: Db) -> dict[str, list[uuid.UUI
 
 
 @router.post("/tasks/{task_id}/complete")
-def complete_task(task_id: uuid.UUID, user: Me, db: Db) -> CompletionOut:
+def complete_task(task_id: uuid.UUID, user: Turn, db: Db) -> CompletionOut:
     out = service.complete(db, user, owned(db, Task, task_id, user.id))
     db.commit()
     return out
 
 
 @router.post("/tasks/{task_id}/reopen")
-def reopen_task(task_id: uuid.UUID, body: ReopenIn, user: Me, db: Db) -> TaskOut:
+def reopen_task(task_id: uuid.UUID, body: ReopenIn, user: Turn, db: Db) -> TaskOut:
     task = service.reopen(db, user, owned(db, Task, task_id, user.id), body.restore, body.remove_task_id)
     db.commit()
     return service.task_out(db, user, task)
 
 
 @router.post("/tasks/reorder")
-def reorder_task(body: ReorderIn, user: Me, db: Db) -> TaskOut:
+def reorder_task(body: ReorderIn, user: Turn, db: Db) -> TaskOut:
     task = owned(db, Task, body.id, user.id)
     service.place_between(db, user, Task, task, body.after, body.before)
     patch: dict = {}

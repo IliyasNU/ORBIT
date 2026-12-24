@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from orbit.core import clock
 from orbit.core.db import check_ref, owned
-from orbit.core.deps import Db, Me
+from orbit.core.deps import Db, Me, Turn
 from orbit.core.errors import OrbitError
 from orbit.modules.rhythm.models import Habit
 from orbit.modules.work import service as work
@@ -75,14 +75,14 @@ def get_draft(user: Me, db: Db) -> ProposalOut | None:
 
 
 @router.patch("/plan/proposals/{proposal_id}/blocks/{key}")
-def edit_proposed_block(proposal_id: uuid.UUID, key: str, body: DraftBlockPatch, user: Me, db: Db) -> ProposalOut:
+def edit_proposed_block(proposal_id: uuid.UUID, key: str, body: DraftBlockPatch, user: Turn, db: Db) -> ProposalOut:
     p = service.edit_draft(db, user, owned(db, Proposal, proposal_id, user.id), key, body)
     db.commit()
     return service.proposal_out(p)
 
 
 @router.post("/plan/proposals/{proposal_id}/apply")
-def apply_proposal(proposal_id: uuid.UUID, user: Me, db: Db) -> ProposalOut:
+def apply_proposal(proposal_id: uuid.UUID, user: Turn, db: Db) -> ProposalOut:
     p = service.apply(db, user, owned(db, Proposal, proposal_id, user.id))
     db.commit()
     return service.proposal_out(p)
@@ -99,7 +99,7 @@ def discard_proposal(proposal_id: uuid.UUID, user: Me, db: Db) -> ProposalOut:
 
 
 @router.post("/plan/proposals/{proposal_id}/undo")
-def undo_proposal(proposal_id: uuid.UUID, user: Me, db: Db) -> ProposalOut:
+def undo_proposal(proposal_id: uuid.UUID, user: Turn, db: Db) -> ProposalOut:
     p = service.undo(db, user, owned(db, Proposal, proposal_id, user.id))
     db.commit()
     return service.proposal_out(p)
@@ -171,14 +171,14 @@ def delete_block(block_id: uuid.UUID, user: Me, db: Db) -> None:
 
 
 @router.post("/blocks/{block_id}/done")
-def finish_block(block_id: uuid.UUID, body: BlockDone, user: Me, db: Db) -> BlockOut:
+def finish_block(block_id: uuid.UUID, body: BlockDone, user: Turn, db: Db) -> BlockOut:
     row = service.complete_block(db, user, owned(db, PlanBlock, block_id, user.id), body.minutes, body.complete_task)
     db.commit()
     return service.blocks_out(db, user, [row])[0]
 
 
 @router.post("/blocks/{block_id}/skip")
-def skip_block(block_id: uuid.UUID, user: Me, db: Db) -> BlockOut:
+def skip_block(block_id: uuid.UUID, user: Turn, db: Db) -> BlockOut:
     """ "Did not happen" is information, not a failure: the work simply returns to the pool."""
     row = owned(db, PlanBlock, block_id, user.id)
     if row.status == "done":
@@ -189,7 +189,7 @@ def skip_block(block_id: uuid.UUID, user: Me, db: Db) -> BlockOut:
 
 
 @router.post("/blocks/{block_id}/reopen")
-def reopen_block(block_id: uuid.UUID, user: Me, db: Db) -> BlockOut:
+def reopen_block(block_id: uuid.UUID, user: Turn, db: Db) -> BlockOut:
     row = service.reopen_block(db, user, owned(db, PlanBlock, block_id, user.id))
     db.commit()
     return service.blocks_out(db, user, [row])[0]
@@ -204,14 +204,14 @@ def get_focus(user: Me, db: Db) -> FocusOut:
 
 
 @router.post("/focus/start")
-def start_focus(body: FocusStart, user: Me, db: Db) -> FocusOut:
+def start_focus(body: FocusStart, user: Turn, db: Db) -> FocusOut:
     out = service.start_focus(db, user, body.task_id, body.block_id)
     db.commit()
     return out
 
 
 @router.post("/focus/stop")
-def stop_focus(body: FocusStop, user: Me, db: Db) -> TimeEntryOut | None:
+def stop_focus(body: FocusStop, user: Turn, db: Db) -> TimeEntryOut | None:
     entry = service.stop_focus(db, user, body.minutes, body.complete_task)
     db.commit()
     return TimeEntryOut.model_validate(entry) if entry else None
@@ -253,7 +253,7 @@ def get_return(user: Me, db: Db) -> ReturnOut:
 
 
 @router.post("/return/resolve")
-def resolve_return(body: ReturnResolve, user: Me, db: Db) -> ProposalOut:
+def resolve_return(body: ReturnResolve, user: Turn, db: Db) -> ProposalOut:
     p = today.resolve_return(db, user, body)
     db.commit()
     return service.proposal_out(p)

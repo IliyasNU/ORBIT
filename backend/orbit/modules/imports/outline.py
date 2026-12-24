@@ -12,7 +12,7 @@ from orbit.nlp.dates import Reference, find_dates, find_durations
 from orbit.nlp.match import title_score
 from orbit.nlp.text import DASH, clip, fold, squash
 
-from .document import URL, Extracted, Line
+from .document import URL, Extracted, Line, readable
 from .literature import material_kind
 from .schemas import DraftWarning, OutlineDraft, ResourceDraft, StageDraft, StepDraft, web_url
 
@@ -198,6 +198,7 @@ def _inline_dependency(text: str) -> tuple[str, str]:
 
 def parse_outline(doc: Extracted, kind: Literal["roadmap", "project"], *, name: str = "", today: date) -> OutlineDraft:
     reader = _Reader(Reference(today=today))
+    doc = readable(doc)
     lines = doc.lines
     headings = [line.level for line in lines if line.kind == "heading"]
     top = min(headings, default=0)

@@ -237,13 +237,28 @@ def is_mixed(rows: Sequence[Sequence[str]], column: int) -> bool:
     return any(kind for row in rows for kind, _ in lessons(row[column]))
 
 
-_ONLY_NUMBERED = _i(r"(?:(?:[^\W\d_]+\.?\s*){1,3}(?:№|#)?\s*\d{1,2}(?:\s*,\s*|\s+(?:и|and)\s+)?\s*(?:[^\W\d_]+\s*){0,5})+")
+_TOKEN = re.compile(r"[^\W\d_]+|\d+|\S")
+
+
+def _only_numbered(text: str) -> bool:
+    """"Lab 2, HW 4 due": names of work with their numbers and hardly anything else."""
+    words, numbered = 0, False
+    for token in _TOKEN.findall(text):
+        if token.isalpha():
+            words += 1
+        elif token.isdigit():
+            if not words or words > (8 if numbered else 3) or len(token) > 2:
+                return False
+            words, numbered = 0, True
+        elif token not in ".,№#":
+            return False
+    return numbered and words <= 5
 
 
 def _topic_title(text: str) -> str:
     text = squash(re.sub(r"\s*\n\s*", ". ", text.strip()).replace("..", "."))
     # "Heaps. No class on March 8. HW 4" is about heaps.
-    kept = [s for s in sentences(text) if not BREAK.search(s) and not (find_work(s) and _ONLY_NUMBERED.fullmatch(s.strip(" .")))]
+    kept = [s for s in sentences(text) if not BREAK.search(s) and not (find_work(s) and _only_numbered(s.strip(" .")))]
     text = " ".join(kept) if kept else text
     text = _TOPIC_LABEL.sub("", text).strip(" ;,—–-")
     return clip(text.rstrip(".") if text.endswith(".") and not text.endswith("..") else text, 500)

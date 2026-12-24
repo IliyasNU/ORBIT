@@ -9,6 +9,7 @@ from sqlalchemy import select
 from orbit.core.db import owned
 from orbit.core.deps import Db, Me
 from orbit.core.errors import Conflict, OrbitError
+from orbit.core.security import Slots
 from orbit.modules.files.service import UploadRoute, upload_limit
 
 from . import ai, samples, service
@@ -16,6 +17,7 @@ from .models import Import
 from .schemas import ApplyAll, ImportKind, ImportOut, ImportPatch
 
 MAX_FILES = 20
+_reading = Slots(2)
 MAX_TEXT = 400_000
 
 
@@ -133,7 +135,10 @@ def improve_import(import_id: uuid.UUID, user: Me, db: Db) -> ImportOut:
         raise OrbitError("ai_key_missing", status=422)
     if row.status != "draft":
         raise Conflict("import_not_applicable", state=row.status)
-    service.ask_model(db, user, [row], strict=True)
+    with _reading.take(str(user.id)) as free:
+        if not free:
+            raise Conflict("assistant_busy")
+        service.ask_model(db, user, [row], strict=True)
     db.commit()
     return service.import_out(row)
 

@@ -14,7 +14,7 @@ _FAMILIES: tuple[tuple[str, str, str], ...] = (
     (
         "presentation",
         "presentation",
-        r"(?:(?:oral|final|group|poster|project|individual|team|student)\s+)*presentations?|(?:(?:final|group|team|course)\s+)*(?:project|poster|final)\s+(?:demos?|defen[cs]es?)"
+        r"(?:(?:oral|final|group|poster|project|individual|team|student)\s+){0,4}presentations?|(?:(?:final|group|team|course)\s+){0,4}(?:project|poster|final)\s+(?:demos?|defen[cs]es?)"
         r"|demo\s+day|poster\s+session|защит\w+\s+(?:(?:группов\w+|итогов\w+|курсов\w+|лаб\w+\.?|индивидуальн\w+|командн\w+)\s+)?(?:проект\w*|работ\w*|курсов\w+|реферат\w*|диплом\w*|отч[её]т\w*)"
         r"|(?:(?:итогов\w+|группов\w+|финальн\w+|устн\w+)\s+)?(?:презентаци\w+|доклад(?:а|у|ом|е|ы|ов|ам|ах)?|выступлени\w+)|жоба\w*\s+қорғау\w*",
     ),
@@ -28,7 +28,7 @@ _FAMILIES: tuple[tuple[str, str, str], ...] = (
     (
         "essay",
         "assignment",
-        r"(?:(?:argumentative|reflective|research|persuasive|analytical|comparative|critical|short|final|expository|source|in-class)\s+)*essays?(?:\s+(?:outline|draft|plan|proposal))?"
+        r"(?:(?:argumentative|reflective|research|persuasive|analytical|comparative|critical|short|final|expository|source|in-class)\s+){0,4}essays?(?:\s+(?:outline|draft|plan|proposal))?"
         r"|(?:(?:research|term|position|response|reaction|reflection|short|final|seminar|analysis)\s+)+papers?(?:\s+(?:outline|draft|proposal))?|papers?(?=\s*#?\d|\s*\([^()]*(?:pages?|words)|\s+(?:is|are)\s+due)|papers(?=\s*$)|(?:(?<=first )|(?<=second )|(?<=third )|(?<=fourth )|(?<=each )|(?<=two )|(?<=three ))papers?"
         r"|(?:(?:paper|reading|article|chapter|weekly)\s+)+summar(?:y|ies)|(?:(?:case|policy|response|briefing)\s+)+memos?|memos?(?=\s*#?\d)"
         r"|(?:weekly\s+|reading\s+)?(?:reflections?|responses?)(?=\s*(?:#?\d|$|[(:,;.—–-]|due|papers?))|annotated\s+bibliograph(?:y|ies)|literature\s+review|book\s+review"
@@ -39,9 +39,9 @@ _FAMILIES: tuple[tuple[str, str, str], ...] = (
         "project",
         "project",
         r"(?:(?:final|term|group|course|capstone|team|semester|research|individual|mini)[\s-]+)*projects?(?:\s+(?:proposals?|reports?|milestones?|checkpoints?|plans?|drafts?|outlines?|phases?|parts?|updates?|submissions?))?"
-        r"|(?:(?:группов\w+|итогов\w+|командн\w+|финальн\w+|индивидуальн\w+|исследовательск\w+|семестров\w+)\s+)*(?:курсов\w+\s+)?проект(?:а|у|ом|е|ы|ов|ам|ах)?"
+        r"|(?:(?:группов\w+|итогов\w+|командн\w+|финальн\w+|индивидуальн\w+|исследовательск\w+|семестров\w+)\s+){0,4}(?:курсов\w+\s+)?проект(?:а|у|ом|е|ы|ов|ам|ах)?"
         r"|курсов\w+\s+(?:работ\w+|проект\w*)|курсов(?:ая|ую|ой|ик|ика|ые)|чек-?по[ий]нт\w*(?:\s+проект\w*)?|checkpoints?(?=\s*#?\d)"
-        r"|курстық\s+(?:жұмыс|жоба)\w*|(?:(?:топтық|қорытынды|жеке)\s+)*жоба(?:сы|ны|сын|лар|лары)?",
+        r"|курстық\s+(?:жұмыс|жоба)\w*|(?:(?:топтық|қорытынды|жеке)\s+){0,4}жоба(?:сы|ны|сын|лар|лары)?",
     ),
     (
         "midterm",
@@ -68,7 +68,7 @@ _FAMILIES: tuple[tuple[str, str, str], ...] = (
     (
         "quiz",
         "quiz",
-        r"(?:(?:reading|pop|weekly|online|vocabulary|short|moodle|in-class|map)\s+)*quiz(?:zes)?|(?:(?:unit|chapter|class|in-class|progress|vocabulary|online)\s+)?tests?(?=\s*(?:#|№|\d|$|[|,:;.(—–-]|on\b|is\b|will\b|due\b|at\b))"
+        r"(?:(?:reading|pop|weekly|online|vocabulary|short|moodle|in-class|map)\s+){0,4}quiz(?:zes)?|(?:(?:unit|chapter|class|in-class|progress|vocabulary|online)\s+)?tests?(?=\s*(?:#|№|\d|$|[|,:;.(—–-]|on\b|is\b|will\b|due\b|at\b))"
         r"|(?:мини-?)?контрольн\w+\s+(?:работ\w*|раб\.)|контрольн(?:ая|ую|ые)(?!\s+(?:сумм|вопрос|точк|цифр|групп|закуп|мероприят|недел|лист|панел|срок|карт|задани|провер))|к/р|(?-i:КР)(?=\s*(?:№|-?\d|$|[|,:;(—–-]))|кр(?=\s*(?:№|-?\d)|\s+по\s)|квиз(?:а|у|ом|е|ы|ов)?"
         r"|(?:(?:мини|онлайн|экспресс)-?\s?|итогов\w+\s+)?тест(?:а|у|ом|е|ы|ов|ам|ах|ирование|ирования|ированию)?|диктант(?:а|у|ы|ов)?|бақылау\s+жұмыс\w*|(?-i:СОР|БЖБ|SAU)(?=\s*(?:№|-?\d|$|[|,:;.(—–-]))|суммативн\w+\s+оценивани\w+\s+за\s+раздел\w*",
     ),
@@ -93,11 +93,11 @@ _FAMILIES: tuple[tuple[str, str, str], ...] = (
     (
         "assignment",
         "assignment",
-        r"(?:(?:programming|written|individual|group|coding|weekly|graded|practical)\s+)*assignments?|coursework|worksheets?|case\s+stud(?:y|ies)|(?:graded\s+)?exercises?(?=\s*#?\d)"
+        r"(?:(?:programming|written|individual|group|coding|weekly|graded|practical)\s+){0,4}assignments?|coursework|worksheets?|case\s+stud(?:y|ies)|(?:graded\s+)?exercises?(?=\s*#?\d)"
         r"|(?-i:ИДЗ|РГР|ТР|РГЗ)(?=\b|\d)|(?:индивидуальн\w+|письменн\w+|практическ\w+|контрольн\w+|группов\w+|творческ\w+|расч[её]тн\w+)\s+(?:домашн\w+\s+)?задани\w+"
         r"|расч[её]тно-графическ\w+\s+(?:работ\w*|задани\w*)|типов\w+\s+расч[её]т\w*|практическ\w+\s+работ\w+|кейс(?:а|у|ом|е|ы|ов)?|задани(?:е|я|й|ю|ям|ях)|тапсырма(?:сы|ны|сын|лар|лары|ларды)?",
     ),
-    ("report", "assignment", r"(?:(?:progress|technical|final|field|written)\s+)*reports?(?=\s*(?:#?\d|$|[|,:;.(—–-]|(?:due|on|is|are|must|will|should)\b))|отч[её]т(?:а|у|ом|е|ы|ов)?"),
+    ("report", "assignment", r"(?:(?:progress|technical|final|field|written)\s+){0,4}reports?(?=\s*(?:#?\d|$|[|,:;.(—–-]|(?:due|on|is|are|must|will|should)\b))|отч[её]т(?:а|у|ом|е|ы|ов)?"),
     (
         "reading",
         "reading",

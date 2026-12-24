@@ -50,8 +50,10 @@ def build(db: Session, user: User) -> bytes:
             continue  # do not echo other calendars back
         uid = f"event-{e.id}-{e.occurrence:%Y%m%dT%H%M}"
         if e.all_day:
-            tz = clock.zone(prefs.timezone)
-            add(uid, e.title, e.start_at.astimezone(tz).date(), e.end_at.astimezone(tz).date(), location=e.location, busy=e.busy)
+            first = e.start_at.astimezone(clock.zone(prefs.timezone)).date()
+            # In whole days: the day of a clock change has 23 or 25 hours.
+            days = max(1, round((e.end_at - e.start_at) / timedelta(days=1)))
+            add(uid, e.title, first, first + timedelta(days=days), location=e.location, busy=e.busy)
         else:
             add(uid, e.title, e.start_at, e.end_at, location=e.location, busy=e.busy)
 

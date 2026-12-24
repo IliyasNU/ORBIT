@@ -378,8 +378,8 @@ _DEGREE = _i(
 )
 _NAME_RU = re.compile(r"[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]+(?:-[А-ЯЁ][а-яё]+)?\s+(?:[А-ЯЁӘҒҚҢӨҰҮҺІ]\.\s?(?:[А-ЯЁӘҒҚҢӨҰҮҺІ]\.)?|[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]+(?:\s+[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]+)?)")
 _NAME_INITIALS = re.compile(r"[А-ЯЁ]\.\s?(?:[А-ЯЁ]\.\s?)?[А-ЯЁ][а-яё]+")
-_NAME_EN = re.compile(r"(?:(?:Dr|Prof|Professor|Mr|Mrs|Ms|Mx)\.?\s+)*[A-Z][\w'’-]+(?:\s+(?:[A-Z]\.|[A-Z][\w'’-]+|de|van|von|der|bin|al-[A-Z]\w+)){1,3}")
-_TITLED = re.compile(r"(?:(?:Dr|Prof|Professor)\.?\s+)+(?!(?:Dr|Prof)\b)(?:[A-Z]\.\s?)*[A-Z][\w'’-]+(?:\s+(?:[A-Z]\.|[A-Z][\w'’-]+)){0,2}")
+_NAME_EN = re.compile(r"(?:(?:Dr|Prof|Professor|Mr|Mrs|Ms|Mx)\.?\s+){0,3}[A-Z][\w'’-]+(?:\s+(?:[A-Z]\.|[A-Z][\w'’-]+|de|van|von|der|bin|al-[A-Z]\w+)){1,3}")
+_TITLED = re.compile(r"(?:(?:Dr|Prof|Professor)\.?\s+){1,3}(?!(?:Dr|Prof)\b)(?:[A-Z]\.\s?){0,4}[A-Z][\w'’-]+(?:\s+(?:[A-Z]\.|[A-Z][\w'’-]+)){0,2}")
 
 
 _ASSISTANT = _i(r"[;,]?\s*(?:лаборант|ассистент|тьютор|teaching\s+assistant|\bTAs?\b|assistants?)\s*[:—–-].*$")
@@ -513,7 +513,7 @@ def sentences(text: str) -> list[str]:
     """Split prose into sentences without breaking at abbreviations and initials."""
     out: list[str] = []
     for piece in _SENTENCE.split(text):
-        if out and (_ABBREVIATION.search(out[-1]) or _NUMBERED_START.match(out[-1])):
+        if out and (_ABBREVIATION.search(out[-1][-60:]) or _NUMBERED_START.match(out[-1])):
             out[-1] = f"{out[-1]} {piece}"
         else:
             out.append(piece)

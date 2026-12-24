@@ -9,11 +9,11 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from typing import Any, Literal
 
-from orbit.nlp.text import DASH, clean, squash
+from orbit.nlp.text import DASHES, clean, squash
 
 LineKind = Literal["heading", "text", "bullet", "row"]
 
@@ -98,21 +98,63 @@ def row_text(cells: Sequence[str]) -> str:
     return " | ".join(out)
 
 
+# --- limits for the rules --------------------------------------------------------------------------
+
+LONGEST_LINE, LONGEST_CELL = 1000, 3000
+_DEBRIS = re.compile(r"(?<!\S)(?!(?:https?://|www\.)\S{0,600}(?:\s|$))\S{120,}|[\W_]{80,}")
+_STOP = re.compile(r"[.!?;]\s")
+
+
+def readable(doc: Extracted) -> Extracted:
+    """The document as the rules see it.
+
+    They look at one line at a time, and their work grows much faster than the line. Nobody writes words of a hundred
+    letters, so embedded pictures and other debris are cut short, and a paragraph of several pages is taken apart
+    between its sentences.
+    """
+    lines: list[Line] = []
+    for line in doc.lines:
+        if line.kind == "row":
+            cells = [_shortened(c)[:LONGEST_CELL] for c in line.cells]
+            lines.append(line if cells == line.cells else replace(line, text=row_text(cells), cells=cells))
+            continue
+        first, *rest = _pieces(_shortened(line.text))
+        lines.append(line if first == line.text else replace(line, text=first))
+        lines += [Line(text) for text in rest]
+    tables = [replace(t, rows=[[_shortened(c)[:LONGEST_CELL] for c in r] for r in t.rows]) for t in doc.tables]
+    return replace(doc, text=_shortened(doc.text), tables=tables, lines=lines)
+
+
+def _shortened(text: str) -> str:
+    return _DEBRIS.sub(lambda m: m[0][:120] if m[0][0].isalnum() else m[0][:80], text) if len(text) > 80 else text
+
+
+def _pieces(text: str) -> list[str]:
+    out, start = [], 0
+    while len(text) - start > LONGEST_LINE:
+        middle, end = start + LONGEST_LINE // 2, start + LONGEST_LINE
+        cut = max((m.end() for m in _STOP.finditer(text, middle, end)), default=0) or text.rfind(" ", middle, end) + 1 or end
+        out.append(text[start:cut].strip())
+        start = cut
+    return [*out, text[start:].strip()] if out else [text]
+
+
 # --- inline markup ---------------------------------------------------------------------------------
 
 URL = re.compile(r"(?:https?://|www\.)[^\s<>\"'«»|]+[^\s<>\"'«»|.,;:!?)\]]", re.IGNORECASE)
-_IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
+_IMAGE = re.compile(r"!\[([^\[\]]*)\]\([^()]*\)")
 _LINK = re.compile(r"\[([^\[\]]+)\]\(\s*<?([^\s()<>]+(?:\([^\s()]*\)[^\s()<>]*)?)>?(?:\s+[\"'][^\"']*[\"'])?\s*\)")
 _AUTOLINK = re.compile(r"<((?:https?://|mailto:)[^>\s]+)>")
 _TAG = re.compile(r"</?(?:b|i|u|em|strong|span|p|div|sup|sub|font|small|center|a|code|kbd|mark|h[1-6])(?:\s[^<>]*)?/?>", re.IGNORECASE)
 _BREAK = re.compile(r"\s*<br\s*/?>\s*", re.IGNORECASE)
+# Each of these stops at the next mark of its kind. Looking further would take minutes for a long line full of them.
 _MARKS = (
-    re.compile(r"(\*\*\*|___)(?=\S)(.+?)(?<=\S)\1"),
-    re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1"),
+    re.compile(r"(\*\*\*|___)(?=\S)((?:(?!\1).)+)(?<=\S)\1"),
+    re.compile(r"(\*\*|__)(?=\S)((?:(?!\1).)+)(?<=\S)\1"),
     re.compile(r"(?<![\w*])(\*)(?=[^\s*])([^*]+?)(?<=\S)\1(?![\w*])"),
     re.compile(r"(?<![\w_])(_)(?=[^\s_])([^_]+?)(?<=\S)\1(?![\w_])"),
-    re.compile(r"(~~)(?=\S)(.+?)(?<=\S)\1"),
-    re.compile(r"(`+)([^`]+?)\1"),
+    re.compile(r"(~~)(?=\S)((?:(?!\1).)+)(?<=\S)\1"),
+    re.compile(r"(?<!`)(`+)([^`]+)\1"),
 )
 _ESCAPE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!|~>])")
 
@@ -145,12 +187,12 @@ BULLET = re.compile(
 _CHECKBOX = re.compile(r"^(?:\[(?P<box>[ xXхХ✓✔vV]?)\]|(?P<sign>[☐☑☒✅✔✓]))\s*")
 _HEADING = re.compile(r"^\s{0,3}(#{1,6})\s*(\S.*?)\s*#*\s*$")
 _UNDERLINE = re.compile(r"^\s{0,3}(=+|-+)\s*$")
-_RULE = re.compile(rf"^\s*(?:[-*_=~─━]\s?|{DASH}){{3,}}\s*$")
+_RULE = re.compile(rf"^\s*(?:[{DASHES}*_=~─━]\s?){{3,}}\s*$")
 _DELIMITERS = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?\s*$")
 _GRID_BORDER = re.compile(r"^\s*\+(?:[-=]+\+)+\s*$")
 _FENCE = re.compile(r"^\s*(```+|~~~+)")
 LABEL = re.compile(r"^(?:[A-ZА-ЯЁ][^:|;.!?]{1,45}\.?|(?:e-?mail|tel|phone|office|тел|почта|кабинет|ауд)\w*\.?):(?:\s|$)")
-_GAP = re.compile(r"\S(?:.*?\S)?(?=\s{2,}|\t|$)")
+_CELL = re.compile(r"\S+(?:[^\S\t]\S+)*")  # words with single spaces between them
 STARTS_ITEM = re.compile(
     r"^(?:week|wk|неделя|нед|тема|topic|module|модуль|lecture|лекция|hw|дз|lab|лаб|quiz|рк|кр)\w*\.?\s*[№#]?\s*\d", re.IGNORECASE
 )
@@ -328,7 +370,7 @@ class _TextReader:
         while end < len(self.raw) and self.raw[end].strip():
             # Two spaces after a full stop are typing style, not a column.
             line = re.sub(r"(?<=[.!?])  (?=\S)", " ", self.raw[end].expandtabs(8))
-            pieces = [(m.start(), m.group()) for m in _GAP.finditer(line)]
+            pieces = [(m.start(), m.group()) for m in _CELL.finditer(line)]
             if len(pieces) < 2 and not (split and pieces and pieces[0][0] >= 8):
                 if _RULE.match(line) and split:
                     end += 1

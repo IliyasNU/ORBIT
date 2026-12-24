@@ -175,11 +175,11 @@ _YEAR = (
 _NOT_DAY = r"(?!\d|\s*[:.]\d|\s*%|\s*(?:am|pm|a\.m|p\.m|points?|pts|балл|hours?|hrs?|min|мин|час|pages?|стр)\b)"
 
 _DAY_MONTH = _i(
-    rf"(?<![\w.:/])(?P<pre>(?:{_DAY}{_ORD}{_JOIN})*)(?P<d>{_DAY}){_ORD}(?:\s*of\s+|\s+|-(?=[a-zа-я])|(?=[а-я]))"
+    rf"(?<![\w.:/])(?P<pre>(?:{_DAY}{_ORD}{_JOIN}){{0,12}})(?P<d>{_DAY}){_ORD}(?:\s*of\s+|\s+|-(?=[a-zа-я])|(?=[а-я]))"
     rf"(?P<m>{MONTHS_RU}|{MONTHS_EN})\b\.?{_YEAR}"
 )
 _MONTH_DAY = _i(
-    rf"\b(?P<m>{MONTHS_EN})\b\.?\s*(?P<d>{_DAY}){_ORD}{_NOT_DAY}(?P<post>(?:{_JOIN}{_DAY}{_ORD}{_NOT_DAY})*){_YEAR}"
+    rf"\b(?P<m>{MONTHS_EN})\b\.?\s*(?P<d>{_DAY}){_ORD}{_NOT_DAY}(?P<post>(?:{_JOIN}{_DAY}{_ORD}{_NOT_DAY}){{0,12}}){_YEAR}"
 )
 _ISO = re.compile(r"(?<![\d.\-/])(?P<y>20\d\d)(?P<s>[-./])(?P<m>\d{1,2})(?P=s)(?P<d>\d{1,2})(?!\d)")
 _DOTTED = _i(
@@ -289,7 +289,7 @@ def _expand(text: str, base: _Raw, listed: str, offset: int, before: bool) -> li
         if before:
             # "Лаба 3 – 15 сентября" is a numbered lab and its date, "3–15 сентября" is a range.
             tight = re.search(rf"\d{DASH}", listed)
-            if not tight and _NUMBERED_NOUN.search(text, 0, numbers[0][0]):
+            if not tight and _NUMBERED_NOUN.search(_before(text, numbers[0][0])):
                 return [base]
         if lo >= hi:
             return [base]
@@ -303,13 +303,18 @@ def _expand(text: str, base: _Raw, listed: str, offset: int, before: bool) -> li
     if not _increasing(order) or not (joined or len(order) > 2):
         return [base]
     if before:
-        head = text[: numbers[0][0]]
+        head = _before(text, numbers[0][0])
         if _NUMBER_CUE.search(head) or (_LABEL_WORD.search(head) and not _BEFORE_DATE.search(head) and not joined):
             return [base]
     extra = [replace(base, start=s, end=e, day=n) for s, e, n in numbers]
     if not before:
         base, extra[-1] = replace(base, end=offset), replace(extra[-1], end=base.end)
     return sorted([*extra, base], key=lambda r: r.start)
+
+
+def _before(text: str, end: int) -> str:
+    """What stands directly before a position. Cues are short, and a line can hold hundreds of dates."""
+    return text[max(0, end - 80) : end]
 
 
 def _raw_dates(text: str, ref: Reference, loose: bool) -> list[_Raw]:
@@ -321,7 +326,7 @@ def _raw_dates(text: str, ref: Reference, loose: bool) -> list[_Raw]:
             continue
         # "HW 3 March 5": the number belongs to the homework, the date follows.
         after = re.match(rf"\s+{_DAY}{_ORD}{_NOT_DAY}", text[m.end("m") :], re.IGNORECASE)
-        head = text[: m.start("d")]
+        head = _before(text, m.start("d"))
         if after and not m["y"] and _LABEL_WORD.search(head) and not _BEFORE_DATE.search(head):
             continue
         base = _Raw(m.start("d"), m.end(), _month(token), int(m["d"]), _year(m))
@@ -344,7 +349,7 @@ def _raw_dates(text: str, ref: Reference, loose: bool) -> list[_Raw]:
             continue
         month, day, year = int(m["m"]), int(m["d"]), _year(m)
         raw = _Raw(m.start("d"), m.end(), month, day, year)
-        head = text[: m.start()]
+        head = _before(text, m.start())
         labelled = m["gap"] and " " in m["gap"] and _NUMBERED_NOUN.search(head)
         if m["pre"] and int(m["pre"]) < day and not labelled:
             raw = replace(raw, start=m.start("pre"), day=int(m["pre"]), until=(month, day, year))
@@ -365,13 +370,13 @@ def _month_like(text: str, end: int) -> bool:
 def _part_of_time_range(text: str, m: re.Match[str]) -> bool:
     """`10.10` in `10.10-11.25`: the other half cannot be a date, so both are times."""
     after = _CLOCK_AFTER.match(text, m.end())
-    before = _CLOCK_BEFORE.search(text, 0, m.start("d"))
+    before = _CLOCK_BEFORE.search(_before(text, m.start("d")))
     other = after or before
     return other is not None and not (1 <= int(other[2]) <= 12 and 1 <= int(other[1]) <= 31)
 
 
 def _doubtful(text: str, raw: _Raw, month: str) -> bool:
-    head = text[: raw.start]
+    head = _before(text, raw.start)
     if _NUMBER_CUE.search(head):
         return True
     if _DATE_CUE.search(head) or _LEADING_WEEKDAY.search(head):
@@ -391,9 +396,10 @@ def _slashed(text: str, m: re.Match[str], ref: Reference) -> _Raw | None:
         return None
     use_month_first = month_first and (ref.month_first or not day_first)
     both = day_first and month_first and a != b
-    letter = _LETTER_WEEKDAY.search(text, 0, m.start())
+    head = _before(text, m.start())
+    letter = _LETTER_WEEKDAY.search(head)
     weekday = (
-        _weekday_of(_LEADING_WEEKDAY.search(text, 0, m.start()))
+        _weekday_of(_LEADING_WEEKDAY.search(head))
         or _weekday_of(_TRAILING_WEEKDAY.match(text, m.end()))
         or (_COMPACT_DAYS[letter[1].casefold()] if letter else None)
     )
@@ -402,7 +408,6 @@ def _slashed(text: str, m: re.Match[str], ref: Reference) -> _Raw | None:
         if fits[0] and fits[1] and (fits[0].isoweekday() == weekday) != (fits[1].isoweekday() == weekday):
             use_month_first, both = fits[1].isoweekday() == weekday, False
     month, day = (a, b) if use_month_first else (b, a)
-    head = text[: m.start()]
     weak = year is None and not weekday and not _DATE_CUE.search(head)
     if weak and re.search(r"(?:\d|№|#)\s*$", head):
         return None
@@ -717,7 +722,7 @@ def _join_weekdays(text: str, singles: list[WeekdayHit]) -> list[WeekdayHit]:
 # --- teaching weeks --------------------------------------------------------------------------------
 
 _ORDINAL_END = r"-?(?:й|я|ой|ая|ю|ую|ей|го)\b"  # "7-й, 11-й и 14-й недели"
-_WEEK_NUMBERS = rf"(\d{{1,2}}(?!\d|[.:]\d)(?:(?:{_ORDINAL_END})?\s*(?:{DASH}|,|&|\band\b|\bto\b|\bи\b|\bпо\b)\s*\d{{1,2}}(?!\d|[.:]\d))*)"
+_WEEK_NUMBERS = rf"(\d{{1,2}}(?!\d|[.:]\d)(?:(?:{_ORDINAL_END})?\s*(?:{DASH}|,|&|\band\b|\bto\b|\bи\b|\bпо\b)\s*\d{{1,2}}(?!\d|[.:]\d)){{0,20}})"
 _WEEKS = (
     _i(rf"\b(?:teaching\s+)?(?:weeks?|wks?)\.?\s*(?:#|№|no\.?\s)?\s*{_WEEK_NUMBERS}"),
     _i(rf"\b(?:учебн\w+\s+)?(?:недел[яиюеь]\w{{0,2}}|нед)\.?\s*(?:№\s*)?{_WEEK_NUMBERS}"),
@@ -740,7 +745,7 @@ def find_weeks(text: str) -> list[WeekHit]:
     for pattern in _WEEKS:
         for m in pattern.finditer(text):
             listed, start = m[1], m.start()
-            if start == m.start(1) and (spaced := _LABEL_THEN_WEEK.match(listed)) and _NUMBERED_NOUN.search(text, 0, start):
+            if start == m.start(1) and (spaced := _LABEL_THEN_WEEK.match(listed)) and _NUMBERED_NOUN.search(_before(text, start)):
                 # "Рубежный контроль 1 — 7 неделя": the first number belongs to the exam.
                 listed, start = listed[spaced.end() :], start + spaced.end()
             weeks = _week_numbers(listed)

@@ -11,6 +11,8 @@ from orbit.core.rrules import valid_rrule
 
 EventKind = Literal["class", "event", "work", "meeting", "personal", "workout"]
 Scope = Literal["this", "following", "all"]
+# Dates at the edge of the calendar cannot be shown in every timezone.
+YEARS = (1900, 2200)
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
 
@@ -40,6 +42,8 @@ class EventIn(BaseModel):
             raise ValueError("times must include a timezone offset")
         if self.end_at <= self.start_at:
             raise ValueError("event must end after it starts")
+        if not (YEARS[0] <= self.start_at.year and self.end_at.year <= YEARS[1]):
+            raise ValueError("this date is too far away")
         return self
 
 

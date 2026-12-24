@@ -298,7 +298,7 @@ def _tidy_name(text: str) -> str:
         "", text, flags=re.IGNORECASE,
     )  # fmt: skip
     text = re.sub(r"^\W*(?:two|three|four|five|six|две|два|три|четыре|пять|\d)\s+(?=[^\W\d_]{3})", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"^(?:\s*(?:and|и|а|а\s+также|each|plus|as\s+well\s+as|the|a|an)\s+)+", "", text.strip(_JOINERS + " "), flags=re.IGNORECASE)
+    text = re.sub(r"^\s*(?:(?:and|и|а|а\s+также|each|plus|as\s+well\s+as|the|a|an)\s+)+", "", text.strip(_JOINERS + " "), flags=re.IGNORECASE)
     text = re.sub(r"\s+(?:and|и|а\s+также|is|are|=|for|worth|counts?(?:\s+for)?|makes?\s+up|accounts?\s+for|составля\w+|вес\w*|weight|будет|да[её]т|дают|прин[ео]с\w+|оценива\w+\s+в)\s*$", "", text, flags=re.IGNORECASE)
     return squash(text).strip(_JOINERS + " ")
 

@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from orbit.nlp.dates import Reference, find_dates, find_times, find_weekdays, week_of
 from orbit.nlp.text import clip, fold, is_cyrillic, squash
 
-from .document import Extracted, Table
+from .document import Extracted, Table, readable
 from .facts import _code_text, _find_code, clean_person, find_breaks, find_term, season_name, season_of
 from .schedule import daytime, find_location
 from .schemas import BreakDraft, DraftWarning, EntryDraft, EntryKind, TermDraft, TimetableDraft
@@ -456,6 +456,7 @@ def _combine(slots: Sequence[Slot]) -> list[Slot]:
 
 def parse_timetable(doc: Extracted, *, name: str = "", today: date, tz: ZoneInfo) -> TimetableDraft:
     warnings: list[DraftWarning] = []
+    doc = readable(doc)
     parts = annotate(doc)
     facts = find_term(parts, doc.text if "events" not in doc.meta else "", today)
     term = facts.draft

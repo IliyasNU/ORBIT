@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import base64
 import binascii
-import ipaddress
 import json
 import logging
 import os
-import socket
 import time
 import uuid
 from collections.abc import Sequence
@@ -16,9 +14,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 from urllib.parse import urlsplit
 
-import requests
+import httpx
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from py_vapid import Vapid
@@ -27,10 +27,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from orbit.core import clock
+from orbit.core import clock, outbound
 from orbit.core.config import settings
 from orbit.core.errors import OrbitError
-from orbit.modules.accounts.models import User
+from orbit.modules.accounts.models import LoginSession, User
 from orbit.modules.accounts.service import prefs as user_prefs
 
 from .models import Notification, PushSubscription
@@ -97,18 +97,16 @@ def check_endpoint(url: str) -> None:
         port = parts.port or 443
     except ValueError as exc:
         raise OrbitError("invalid_push_endpoint", status=422) from exc
-    if settings().env == "test" and parts.hostname in ("127.0.0.1", "localhost"):
+    if outbound.is_tested(parts.hostname):
         return
     if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
         raise OrbitError("invalid_push_endpoint", status=422)
     try:
-        infos = socket.getaddrinfo(parts.hostname, port, type=socket.SOCK_STREAM)
+        outbound.resolve(parts.hostname, port)
+    except outbound.NotPublic as exc:
+        raise OrbitError("invalid_push_endpoint", status=422) from exc
     except OSError as exc:
         raise OrbitError("push_unreachable", status=422) from exc
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if not ip.is_global or ip.is_multicast:
-            raise OrbitError("invalid_push_endpoint", status=422)
 
 
 def _check_keys(keys: PushKeys) -> None:
@@ -122,17 +120,17 @@ def _check_keys(keys: PushKeys) -> None:
         raise OrbitError("invalid_push_keys", status=422)
 
 
-def subscribe(db: Session, user: User, endpoint: str, keys: PushKeys, user_agent: str) -> None:
+def subscribe(db: Session, session: LoginSession, endpoint: str, keys: PushKeys, user_agent: str) -> None:
     check_endpoint(endpoint)
     _check_keys(keys)
-    values = {"user_id": user.id, "p256dh": keys.p256dh, "auth": keys.auth, "user_agent": user_agent[:300]}
+    values = {"user_id": session.user_id, "session_id": session.id, "p256dh": keys.p256dh, "auth": keys.auth, "user_agent": user_agent[:300]}
     # A browser has one subscription per site; whoever signed in last on that device receives it.
     db.execute(
         insert(PushSubscription)
         .values(id=uuid.uuid4(), endpoint=endpoint, **values)
         .on_conflict_do_update(index_elements=["endpoint"], set_={**values, "updated_at": func.now()})
     )
-    rows = select(PushSubscription.id).where(PushSubscription.user_id == user.id)
+    rows = select(PushSubscription.id).where(PushSubscription.user_id == session.user_id)
     surplus = db.scalars(rows.order_by(PushSubscription.updated_at.desc(), PushSubscription.id).offset(MAX_SUBSCRIPTIONS)).all()
     if surplus:
         db.execute(delete(PushSubscription).where(PushSubscription.id.in_(surplus)))
@@ -158,41 +156,42 @@ class Outcome:
     removed: int = 0
 
 
-class _Direct(requests.Session):
-    """Follows no redirects: they could lead a checked address into the internal network."""
+class _Http:
+    """The one method of a session that the library uses. Redirects are not followed and answers are not read."""
 
-    def request(self, *args, **kwargs):  # type: ignore[override]
-        return super().request(*args, **{**kwargs, "allow_redirects": False})
+    def post(self, url: str, data: bytes | None = None, headers: Any = None, timeout: float = TIMEOUT) -> Any:
+        with outbound.client(timeout) as http, http.stream("POST", url, content=data, headers=headers) as r:
+            return SimpleNamespace(status_code=r.status_code, reason=r.reason_phrase, text="", headers=r.headers)
 
 
 def send(db: Session, targets: Sequence[PushSubscription], payload: dict[str, str], ttl: int = _TTL_DEFAULT) -> Outcome:
     """Encrypt and send one message to every device; subscriptions that no longer exist are removed."""
     out = Outcome()
     key = _vapid(settings().data_dir / "vapid.pem")
-    with _Direct() as http:
-        for sub in list(targets):
-            try:
-                check_endpoint(sub.endpoint)
-                webpush(
-                    {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                    data=json.dumps(payload, ensure_ascii=False),
-                    vapid_private_key=key,
-                    vapid_claims={"sub": _subject()},
-                    ttl=ttl,
-                    timeout=TIMEOUT,
-                    requests_session=http,
-                )
-                out.sent += 1
-            except WebPushException as exc:
-                if exc.status_code in GONE:
-                    db.delete(sub)
-                    out.removed += 1
-                else:
-                    out.failed += 1
-                    log.warning("push refused with status %s", exc.status_code)
-            except (requests.RequestException, OrbitError) as exc:
+    http = _Http()
+    for sub in list(targets):
+        try:
+            check_endpoint(sub.endpoint)
+            webpush(
+                {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
+                data=json.dumps(payload, ensure_ascii=False),
+                vapid_private_key=key,
+                vapid_claims={"sub": _subject()},
+                ttl=ttl,
+                timeout=TIMEOUT,
+                requests_session=http,  # type: ignore[arg-type]
+            )
+            out.sent += 1
+        except WebPushException as exc:
+            if exc.status_code in GONE:
+                db.delete(sub)
+                out.removed += 1
+            else:
                 out.failed += 1
-                log.warning("push not delivered: %s", type(exc).__name__)
+                log.warning("push refused with status %s", exc.status_code)
+        except (httpx.HTTPError, httpx.InvalidURL, outbound.NotPublic, OrbitError) as exc:
+            out.failed += 1
+            log.warning("push not delivered: %s", type(exc).__name__)
     db.flush()
     return out
 

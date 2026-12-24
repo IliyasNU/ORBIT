@@ -13,18 +13,19 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import event, inspect, select
+from sqlalchemy import ForeignKey, event, inspect, select
 from sqlalchemy.orm import Mapper, ORMExecuteState, Session
 from sqlalchemy.orm.attributes import PASSIVE_NO_INITIALIZE, get_history
 
 from orbit.core import clock
-from orbit.core.db import Base, SoftDelete
+from orbit.core.db import Base, SoftDelete, owned
 from orbit.modules.accounts.models import User
 from orbit.modules.notifications.models import Notification
 from orbit.modules.pages import service as pages
 from orbit.modules.pages.models import Page, PageVersion
 from orbit.modules.planner import service as planner
 from orbit.modules.planner.models import PlanBlock, Proposal, TimeEntry
+from orbit.modules.portability.service import KEPT
 from orbit.modules.work.models import Task
 from orbit.modules.work.service import delete_tasks, refresh_spent
 
@@ -112,43 +113,68 @@ class Recorder:
 
 
 def revert(db: Session, user: User, steps: list[Step]) -> None:
-    """Restore the state before an action, leaving alone what has been changed again since."""
+    """Restore the state before an action, leaving alone what has been changed again since.
+
+    The steps are stored data and can come from an archive that somebody has edited. They are followed only as far as
+    the user's own rows in the tables of the workspace; everything else is passed over.
+    """
     now = clock.now()
     logged: set[uuid.UUID] = set()
     order = {t.name: i for i, t in enumerate(Base.metadata.sorted_tables)}
+    steps = [s for s in steps if "table" not in s or _mapper(s["table"]) is not None]
     for step in sorted((s for s in steps if s["op"] == "deleted"), key=lambda s: order[s["table"]]):
-        _insert_again(db, step, now)
+        _insert_again(db, user, step, now)
     for step in steps:
         match step["op"]:
             case "changed":
-                _restore(db, step)
+                _restore(db, user, step)
             case "plan":
-                planner.undo(db, user, db.get_one(Proposal, uuid.UUID(step["id"])))
+                planner.undo(db, user, owned(db, Proposal, step["id"], user.id))
             case "page_created":
-                page = db.get(Page, uuid.UUID(step["id"]))
+                page = _mine(db, user, Page, step["id"])
                 if page and page.deleted_at is None:
                     pages.trash(db, [page.id])
             case "page_extended":
-                _remove_blocks(db, step)
+                _remove_blocks(db, user, step)
     db.flush()
     _remove_created(db, user, [s for s in steps if s["op"] == "created"], now, order, logged)
     db.flush()
     logged |= {uuid.UUID(s["row"]["task_id"]) for s in steps if s["op"] == "deleted" and s["table"] == TimeEntry.__tablename__ and s["row"]["task_id"]}
     for task_id in logged:
-        refresh_spent(db, task_id)
+        if _mine(db, user, Task, task_id):
+            refresh_spent(db, task_id)
     db.flush()
 
 
-def _insert_again(db: Session, step: Step, now: datetime) -> None:
+def _mine(db: Session, user: User, model: type[Any], key: Any) -> Any | None:
+    """A row that belongs to the user, itself or through everything it refers to."""
+    ids = key if isinstance(key, list | tuple) else [key]
+    row = db.get(model, tuple(i if isinstance(i, uuid.UUID) else uuid.UUID(str(i)) for i in ids))
+    if row is None:
+        return None
+    if hasattr(row, "user_id"):
+        return row if row.user_id == user.id else None
+    return row if all(_refers_to_own(db, user, fk, getattr(row, fk.parent.key)) for fk in model.__table__.foreign_keys) else None
+
+
+def _refers_to_own(db: Session, user: User, fk: ForeignKey, value: Any) -> bool:
+    if fk.column.table is User.__table__:
+        return value == user.id
+    return value is None or _mine(db, user, _class(fk.column.table.name), value) is not None
+
+
+def _insert_again(db: Session, user: User, step: Step, now: datetime) -> None:
     mapper = _mapper(step["table"])
-    values = {c: _load(mapper, c, v) for c, v in step["row"].items()}
+    values = {c: _load(mapper, c, v) for c, v in step["row"].items() if c in mapper.columns}
+    if "user_id" in mapper.columns:
+        values["user_id"] = user.id
     if mapper.class_ is PlanBlock and values["status"] == "planned" and values["end_at"] <= now:
         return  # planned time that has passed meanwhile
     if db.get(mapper.class_, tuple(values[c.key] for c in mapper.primary_key)) is not None:
         return
     for fk in mapper.local_table.foreign_keys:  # type: ignore[attr-defined]
-        column, target = fk.parent.key, _mapper(fk.column.table.name)
-        if values.get(column) is not None and db.get(target.class_, values[column]) is None:
+        column = fk.parent.key
+        if values.get(column) is not None and not _refers_to_own(db, user, fk, values[column]):
             if not fk.parent.nullable:
                 return
             values[column] = None
@@ -156,21 +182,27 @@ def _insert_again(db: Session, step: Step, now: datetime) -> None:
     db.flush()
 
 
-def _restore(db: Session, step: Step) -> None:
+def _restore(db: Session, user: User, step: Step) -> None:
     mapper = _mapper(step["table"])
-    row = _get(db, mapper, step["key"])
+    row = _mine(db, user, mapper.class_, step["key"])
     if row is None:
         return
+    references = {fk.parent.key: fk for fk in mapper.local_table.foreign_keys}  # type: ignore[attr-defined]
     for column, old in step["before"].items():
-        if _dump(getattr(row, column)) == step["after"].get(column):
-            setattr(row, column, _load(mapper, column, old))
+        if column == "user_id" or column not in mapper.columns or mapper.columns[column].primary_key:
+            continue
+        value = _load(mapper, column, old)
+        if _dump(getattr(row, column)) == step["after"].get(column) and (
+            column not in references or _refers_to_own(db, user, references[column], value)
+        ):
+            setattr(row, column, value)
 
 
 def _remove_created(
     db: Session, user: User, steps: list[Step], now: datetime, order: dict[str, int], logged: set[uuid.UUID]
 ) -> None:
     """Things people see go to the trash, where later additions to them are safe; the rest is deleted."""
-    rows = [(s["table"], _get(db, _mapper(s["table"]), s["key"])) for s in steps]
+    rows = [(s["table"], _mine(db, user, _class(s["table"]), s["key"])) for s in steps]
     rows = sorted(((t, r) for t, r in rows if r is not None), key=lambda r: -order[r[0]])
     # Parts of something that goes to the trash stay with it, so that it can be restored complete.
     containers = {r.id for _, r in rows if isinstance(r, SoftDelete)}
@@ -192,8 +224,8 @@ def _remove_created(
             db.delete(row)
 
 
-def _remove_blocks(db: Session, step: Step) -> None:
-    page = db.get(Page, uuid.UUID(step["id"]))
+def _remove_blocks(db: Session, user: User, step: Step) -> None:
+    page = _mine(db, user, Page, step["id"])
     if page is None or page.deleted_at is not None:
         return
     added = set(step["blocks"])
@@ -212,12 +244,14 @@ def _columns(row: Any) -> Iterable[str]:
     return (c.key for c in inspect(type(row)).column_attrs)
 
 
+def _class(table: str) -> type[Any]:
+    return next(m.class_ for m in Base.registry.mappers if m.local_table.name == table)  # type: ignore[attr-defined]
+
+
 def _mapper(table: str) -> Mapper[Any]:
-    return next(m for m in Base.registry.mappers if m.local_table.name == table)  # type: ignore[attr-defined]
-
-
-def _get(db: Session, mapper: Mapper[Any], key: list[str]) -> Any | None:
-    return db.get(mapper.class_, tuple(uuid.UUID(k) for k in key))
+    """The mapping of a table that actions change, None for any other: accounts and sign-ins have nothing to do here."""
+    model = next((m for m in Base.registry.mappers if m.local_table.name == table), None)  # type: ignore[attr-defined]
+    return None if model is None or table in KEPT or issubclass(model.class_, _IGNORED) else model  # type: ignore[return-value]
 
 
 def _dump(value: Any) -> Any:

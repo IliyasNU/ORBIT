@@ -6,7 +6,9 @@ import hmac
 import secrets
 import threading
 import time
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
@@ -58,6 +60,30 @@ def decrypt(value: str | None) -> str | None:
         return _fernet().decrypt(value.encode()).decode()
     except InvalidToken:
         return None
+
+
+class Slots:
+    """How many slow things may happen for one person at the same time. Each holds a thread and a database connection."""
+
+    def __init__(self, limit: int):
+        self.limit = limit
+        self._taken: Counter[str] = Counter()
+        self._lock = threading.Lock()
+
+    @contextmanager
+    def take(self, key: str) -> Iterator[bool]:
+        """Gives False when all are in use."""
+        with self._lock:
+            free = self._taken[key] < self.limit
+            self._taken[key] += free
+        try:
+            yield free
+        finally:
+            if free:
+                with self._lock:
+                    self._taken[key] -= 1
+                    if not self._taken[key]:
+                        del self._taken[key]
 
 
 class RateLimiter:

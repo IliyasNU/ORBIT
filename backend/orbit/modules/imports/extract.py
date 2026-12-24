@@ -22,7 +22,8 @@ from .pdf import read_pdf
 MAX_CHARS = 400_000
 MAX_ROWS = 3000
 MAX_COLUMNS = 80
-MAX_UNZIPPED = 150_000_000
+MAX_UNZIPPED = 300_000_000  # with pictures, which are not read
+MAX_XML = 25_000_000  # takes twenty times its size in memory
 MAX_RATIO = 250
 MAX_NODES = 3000
 
@@ -120,10 +121,11 @@ def _check_archive(data: bytes) -> None:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             infos = z.infolist()
             total = sum(i.file_size for i in infos)
+            xml = sum(i.file_size for i in infos if i.filename.lower().endswith((".xml", ".rels")))
             suspicious = any(i.file_size > 5_000_000 and i.file_size > MAX_RATIO * max(1, i.compress_size) for i in infos)
     except (zipfile.BadZipFile, OSError) as exc:
         raise OrbitError("unreadable_file", status=422, reason="damaged") from exc
-    if total > MAX_UNZIPPED or suspicious or len(infos) > 5000:
+    if total > MAX_UNZIPPED or xml > MAX_XML or suspicious or len(infos) > 5000:
         raise OrbitError("unreadable_file", status=422, reason="too_large")
 
 

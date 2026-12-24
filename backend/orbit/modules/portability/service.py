@@ -62,7 +62,8 @@ WITHHELD: dict[str, dict[str, Any]] = {
     "calendar_sources": {"url": "", "etag": "", "enabled": False, "synced_at": None},
 }
 
-MAX_DOCUMENT = 300 * 1024 * 1024
+MAX_DOCUMENT = 150 * 1024 * 1024
+MAX_VALUES = 5_000_000  # an empty list takes two characters in the file and sixty bytes in memory
 MAX_ENTRIES = 100_000
 MAX_RATIO = 200  # JSON shrinks ten to thirty times; a bomb shrinks a thousand times
 
@@ -219,8 +220,11 @@ def open_archive(source: IO[bytes]) -> zipfile.ZipFile:
 
 def read_plan(archive: zipfile.ZipFile, user_id: uuid.UUID) -> Plan:
     """Check the whole document and give every row a new id, together with all references to it."""
+    data = _read(archive, DOCUMENT, MAX_DOCUMENT)
+    if sum(map(data.count, (b",", b"[", b"{"))) > MAX_VALUES:
+        raise BadArchive("too_large", file=DOCUMENT)
     try:
-        document = json.loads(_read(archive, DOCUMENT, MAX_DOCUMENT))
+        document = json.loads(data)
     except (ValueError, RecursionError) as exc:
         raise BadArchive("malformed") from exc
     if not isinstance(document, dict) or document.get("format") != FORMAT:

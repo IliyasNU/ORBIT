@@ -25,6 +25,8 @@ services:
       ORBIT_DATABASE_URL: postgresql+psycopg://orbit:${ORBIT_DB_PASSWORD:-orbit}@db:5432/orbit
       ORBIT_PUBLIC_URL: ${ORBIT_PUBLIC_URL:-http://localhost:8000}
       ORBIT_SIGNUP: ${ORBIT_SIGNUP:-first}
+      # Address of the reverse proxy; without it all visitors look like one
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
       ORBIT_LLM_PROVIDER: ${ORBIT_LLM_PROVIDER:-}
       ORBIT_LLM_MODEL: ${ORBIT_LLM_MODEL:-}
       ORBIT_LLM_API_KEY: ${ORBIT_LLM_API_KEY:-}

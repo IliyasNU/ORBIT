@@ -15,6 +15,7 @@ from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable
 from itertools import batched
 from pathlib import Path, PurePosixPath
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from fastapi import Request, Response
@@ -22,11 +23,14 @@ from fastapi.routing import APIRoute
 from sqlalchemy import ARRAY, Text, cast, delete, event, func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, SessionTransaction
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from orbit.core.config import settings
 from orbit.core.db import Base, SessionLocal
+from orbit.core.deps import COOKIE
 from orbit.core.errors import OrbitError
+from orbit.modules.accounts.service import resolve_session
 from orbit.modules.pages.blocks import UUID_RE
 from orbit.modules.pages.models import Page
 
@@ -340,11 +344,29 @@ def upload_limit() -> int:
     return settings().max_upload_mb * 1024 * 1024
 
 
+def _signed_in(token: str | None) -> bool:
+    """The framework checks this as well, but only after it has received the file."""
+    if not token:
+        return False
+    with SessionLocal() as db:
+        return resolve_session(db, token) is not None
+
+
 class UploadRoute(APIRoute):
     """Route for multipart uploads: stops reading as soon as the body is larger than allowed.
 
     The framework buffers a multipart body before the endpoint runs, so checking there would be too late.
     """
+
+    _all: ClassVar[list[UploadRoute]] = []
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._all.append(self)
+
+    @classmethod
+    def serves(cls, path: str) -> bool:
+        return any(r.path_regex.match(path) for r in cls._all)
 
     def body_limit(self) -> int:
         return upload_limit()
@@ -355,6 +377,8 @@ class UploadRoute(APIRoute):
         async def limited(request: Request) -> Response:
             if not request.headers.get("content-type", "").startswith("multipart/form-data"):
                 return await handler(request)
+            if not await run_in_threadpool(_signed_in, request.cookies.get(COOKIE)):
+                raise OrbitError("unauthenticated", status=401)
             limit = self.body_limit()
             allowed = limit + 64 * 1024  # room for part headers
             received = 0

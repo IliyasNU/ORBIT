@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from orbit.core.db import engine
 from orbit.core.errors import OrbitError
+from orbit.core.security import Slots
 from orbit.modules.accounts.models import User
 from orbit.modules.notifications.language import Lang
 from orbit.modules.pages.blocks import clean_json
@@ -44,6 +45,7 @@ PING_S = 15
 LAST_STEP_NOTE = "\n(No more tools can be used for this message. Answer with what is known.)"
 
 Emit = Callable[[BaseModel], None]
+_answers = Slots(3)
 
 
 def lock_key(conversation_id: uuid.UUID):
@@ -99,6 +101,13 @@ class _Turn:
         self.proposed: dict[str, Action] = {}
 
     def run(self) -> None:
+        with _answers.take(str(self.user_id)) as free:
+            if free:
+                self._run()
+            else:
+                self.emit(ErrorEvent(code="assistant_busy"))
+
+    def _run(self) -> None:
         with engine.connect() as conn:
             taken = conn.scalar(select(func.pg_try_advisory_lock(lock_key(self.conversation_id))))
             conn.commit()

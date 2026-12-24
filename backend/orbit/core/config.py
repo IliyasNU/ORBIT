@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import secrets
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -58,16 +59,22 @@ def settings() -> Settings:
     return s
 
 
+def _read_secret(path: Path) -> str:
+    for _ in range(20):
+        if value := path.read_text().strip():
+            return value
+        time.sleep(0.05)  # another worker is still writing
+    raise RuntimeError(f"{path} is empty. Restore it from a backup, or delete it: stored API keys must then be entered again.")
+
+
 def _persistent_secret(path: Path) -> str:
-    try:
-        return path.read_text().strip()
-    except FileNotFoundError:
-        pass
+    if path.exists():
+        return _read_secret(path)
     value = secrets.token_urlsafe(48)
     try:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:  # another worker won the race
-        return path.read_text().strip()
+        return _read_secret(path)
     with os.fdopen(fd, "w") as fh:
         fh.write(value)
     return value

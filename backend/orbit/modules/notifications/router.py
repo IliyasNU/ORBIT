@@ -7,7 +7,7 @@ from fastapi import APIRouter, Query, Request
 from sqlalchemy.orm import Session
 
 from orbit.core.db import check_ref, owned
-from orbit.core.deps import Db, Me
+from orbit.core.deps import Auth, Db, Me
 from orbit.core.errors import Conflict
 from orbit.modules.accounts.service import prefs as user_prefs
 from orbit.modules.calendar.models import Event
@@ -101,8 +101,8 @@ def get_push_key(user: Me) -> PushKeyOut:
 
 
 @router.post("/push/subscribe", status_code=204)
-def subscribe_push(body: PushSubscriptionIn, request: Request, user: Me, db: Db) -> None:
-    push.subscribe(db, user, body.endpoint, body.keys, request.headers.get("user-agent", ""))
+def subscribe_push(body: PushSubscriptionIn, request: Request, auth: Auth, db: Db) -> None:
+    push.subscribe(db, auth[1], body.endpoint, body.keys, request.headers.get("user-agent", ""))
     db.commit()
 
 

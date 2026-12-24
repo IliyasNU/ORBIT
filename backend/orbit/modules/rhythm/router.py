@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 
 from orbit.core import clock
 from orbit.core.db import check_ref, live, owned
-from orbit.core.deps import Db, Me
+from orbit.core.deps import Db, Me, Turn
 from orbit.core.errors import OrbitError
 from orbit.modules.areas.models import Area
 from orbit.modules.planner.models import PlanBlock
@@ -130,7 +130,7 @@ def _release(db: Db, habit: Habit) -> None:
 
 
 @router.put("/habits/{habit_id}/log")
-def log_habit(habit_id: uuid.UUID, body: HabitLogIn, user: Me, db: Db) -> HabitOut:
+def log_habit(habit_id: uuid.UUID, body: HabitLogIn, user: Turn, db: Db) -> HabitOut:
     habit = owned(db, Habit, habit_id, user.id)
     set_habit_log(db, user, habit.id, body.day, body.status)
     # Ticking the habit also confirms the calendar block of that day, and the other way round.

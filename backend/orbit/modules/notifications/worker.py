@@ -22,7 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from orbit.core import clock
-from orbit.core.db import SessionLocal, engine
+from orbit.core.db import SessionLocal, engine, one_at_a_time
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import AWAY_AFTER
 from orbit.modules.accounts.service import prefs as user_prefs
@@ -38,9 +38,8 @@ INTERVAL_S = 30
 REPAIR_EVERY = timedelta(minutes=10)
 REFRESH_EVERY = timedelta(minutes=60)
 CLEAN_EVERY = timedelta(hours=24)
-# Slow push services and calendars may delay a round by this much; the rest is picked up by the next one.
+# Slow push services may delay a round by this much; the rest is picked up by the next one.
 PUSH_BUDGET_S = 20
-REFRESH_BUDGET_S = 15
 # Calendars of people who stopped using the app are left alone.
 DORMANT = timedelta(days=30)
 LOCK_ID = 0x4F52_4249_5457_4B52
@@ -73,7 +72,6 @@ def tick(db_factory: DbFactory, now: datetime, schedule: Schedule | None = None)
             schedule.repaired = now
             for user_id in users:
                 _for_user(db_factory, user_id, "plan repair", lambda db, user: _repair(db, user, now, schedule))
-        _refresh_calendars(db_factory, now)
         if _is_due(schedule.cleaned, now, CLEAN_EVERY):
             schedule.cleaned = now
             _guarded("cleanup", lambda: _clean(db_factory))
@@ -132,6 +130,7 @@ def _repair(db: Session, user: User, now: datetime, schedule: Schedule) -> None:
     status = planner.plan_status(db, user)
     if schedule.drift.get(user.id) == status.signature:
         return
+    one_at_a_time(db, user.id)
     proposal = planner.auto_repair(db, user)
     if proposal:
         service.plan_repaired(db, user, proposal, now)
@@ -140,24 +139,28 @@ def _repair(db: Session, user: User, now: datetime, schedule: Schedule) -> None:
     schedule.drift[user.id] = status.signature
 
 
-def _refresh_calendars(db_factory: DbFactory, now: datetime) -> None:
-    with db_factory() as db:
-        due = db.execute(
-            select(CalendarSource.id, CalendarSource.user_id)
-            .join(User, User.id == CalendarSource.user_id)
-            .where(
-                CalendarSource.enabled,
-                or_(CalendarSource.synced_at.is_(None), CalendarSource.synced_at <= now - REFRESH_EVERY),
-                or_(User.last_active_at.is_(None), User.last_active_at > now - DORMANT),
-            )
-            .order_by(CalendarSource.synced_at.nulls_first())
-        ).all()
-    stop = time.monotonic() + REFRESH_BUDGET_S
-    for source_id, user_id in due:
-        if time.monotonic() >= stop:
-            break
-        if not _guarded(f"calendar refresh for user {user_id}", lambda: _refresh(db_factory, source_id)):  # noqa: B023
-            _guarded(f"calendar bookkeeping for user {user_id}", lambda: _set_failed(db_factory, source_id, now))  # noqa: B023
+def refresh_calendars(db_factory: DbFactory, now: datetime, stopping: threading.Event | None = None) -> None:
+    """Download subscribed calendars that are due. The servers of others can be slow, so this runs beside the rounds."""
+    token = clock.set_now(now)
+    try:
+        with db_factory() as db:
+            due = db.execute(
+                select(CalendarSource.id, CalendarSource.user_id)
+                .join(User, User.id == CalendarSource.user_id)
+                .where(
+                    CalendarSource.enabled,
+                    or_(CalendarSource.synced_at.is_(None), CalendarSource.synced_at <= now - REFRESH_EVERY),
+                    or_(User.last_active_at.is_(None), User.last_active_at > now - DORMANT),
+                )
+                .order_by(CalendarSource.synced_at.nulls_first())
+            ).all()
+        for source_id, user_id in due:
+            if stopping and stopping.is_set():
+                break
+            if not _guarded(f"calendar refresh for user {user_id}", lambda: _refresh(db_factory, source_id)):  # noqa: B023
+                _guarded(f"calendar bookkeeping for user {user_id}", lambda: _set_failed(db_factory, source_id, now))  # noqa: B023
+    finally:
+        clock.reset_now(token)
 
 
 def _refresh(db_factory: DbFactory, source_id: uuid.UUID) -> None:
@@ -228,6 +231,7 @@ class Worker:
         self._db_factory = db_factory
         self._stopping = threading.Event()
         self._thread: threading.Thread | None = None
+        self._calendars: threading.Thread | None = None
 
     def start(self) -> None:
         if self._thread is None:
@@ -246,8 +250,19 @@ class Worker:
         while not self._stopping.is_set():
             started = time.monotonic()
             if lead.hold():
+                self._refresh()
                 _guarded("tick", lambda: tick(self._db_factory, clock.now(), schedule))  # noqa: B023
             else:
                 schedule = Schedule()
             self._stopping.wait(max(0.05, self._interval - (time.monotonic() - started)))
         lead.release()
+
+    def _refresh(self) -> None:
+        """At most one download at a time, however long it takes."""
+        if self._calendars is None or not self._calendars.is_alive():
+
+            def run() -> None:
+                _guarded("calendar refresh", lambda: refresh_calendars(self._db_factory, clock.now(), self._stopping))
+
+            self._calendars = threading.Thread(target=run, name="orbit-calendars", daemon=True)
+            self._calendars.start()

@@ -24,6 +24,7 @@ from .core.config import settings
 from .core.db import engine
 from .core.errors import OrbitError
 from .modules import models as _all_models  # noqa: F401  (foreign keys need every table to be known)
+from .modules.files.service import UploadRoute
 
 log = logging.getLogger("orbit")
 
@@ -34,8 +35,12 @@ CSP = (
 )
 
 
+# The largest request that is not an upload is a page with everything on it.
+MAX_BODY = 8 * 1024 * 1024
+
+
 class Guard:
-    """Security headers, same-origin check for writes, and a movable clock in test mode."""
+    """Security headers, same-origin check for writes, limited request bodies, and a movable clock in test mode."""
 
     def __init__(self, app: ASGIApp):
         self.app = app
@@ -47,9 +52,15 @@ class Guard:
         headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope["headers"]}
 
         if scope["method"] not in ("GET", "HEAD", "OPTIONS") and not _same_origin(headers):
-            response = JSONResponse({"error": {"code": "cross_origin", "params": {}}}, status_code=403)
-            await response(scope, receive, send)
+            await _refuse("cross_origin", 403)(scope, receive, send)
             return
+        # The framework reads a body to its end before it looks at who is asking.
+        if not (headers.get("content-type", "").startswith("multipart/form-data") and UploadRoute.serves(scope["path"])):
+            declared = headers.get("content-length", "")
+            if declared.isdecimal() and int(declared) > MAX_BODY:
+                await _refuse("request_too_large", 413)(scope, receive, send)
+                return
+            receive = _limited(receive)
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -79,11 +90,31 @@ class Guard:
                 clock.reset_now(token)
 
 
+def _refuse(code: str, status: int) -> JSONResponse:
+    return JSONResponse({"error": {"code": code, "params": {}}}, status_code=status)
+
+
+def _limited(receive: Receive) -> Receive:
+    received = 0
+
+    async def limited() -> Message:
+        nonlocal received
+        message = await receive()
+        received += len(message.get("body", b""))
+        if received > MAX_BODY:
+            raise OrbitError("request_too_large", status=413)
+        return message
+
+    return limited
+
+
 def _same_origin(headers: dict[str, str]) -> bool:
     origin = headers.get("origin")
-    if not origin or origin == "null":
+    if not origin:
         # Non-browser clients send no Origin; browsers always do for cross-site writes.
         return headers.get("sec-fetch-site", "same-origin") in ("same-origin", "none")
+    if origin == "null":  # a page that hides where it comes from
+        return headers.get("sec-fetch-site") == "same-origin"
     host = urlsplit(origin).netloc
     return host in (headers.get("host"), urlsplit(settings().public_url).netloc)
 

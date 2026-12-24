@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Response
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from orbit.core import clock
 from orbit.core.db import check_ref, live, owned
@@ -106,7 +106,7 @@ def update_event(
             if "rrule" not in data:
                 event.rrule = _shift_days(event.rrule, (new.date() - old.date()).days)
             event.start_at = base.replace(tzinfo=tz)
-            db.execute(delete(EventException).where(EventException.event_id == event.id))
+            service.shift_exceptions(db, event, new - old)
         elif start:
             length = (end - start) if end else length
             event.start_at = start
@@ -115,6 +115,9 @@ def update_event(
         if length <= timedelta(0):
             raise OrbitError("invalid_range", status=422)
         event.end_at = event.start_at + length
+    if "rrule" in data and data["rrule"] != event.rrule:
+        # With another rhythm the changed and cancelled dates have no occurrence to belong to.
+        db.execute(delete(EventException).where(EventException.event_id == event.id))
     for k, v in data.items():
         setattr(event, k, v)
     service.save_rule(event)
@@ -197,6 +200,8 @@ def list_calendar_sources(user: Me, db: Db) -> list[SourceOut]:
 
 @router.post("/calendar-sources", status_code=201)
 def add_calendar_source(body: SourceIn, user: Me, db: Db) -> SourceOut:
+    if db.scalar(select(func.count()).where(CalendarSource.user_id == user.id)) >= sources.MAX_SOURCES:
+        raise OrbitError("too_many_calendars", status=422, limit=sources.MAX_SOURCES)
     source = CalendarSource(user_id=user.id, **body.model_dump())
     source.url = sources.normalise_url(source.url)
     db.add(source)

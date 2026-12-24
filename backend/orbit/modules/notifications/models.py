@@ -45,6 +45,8 @@ class Notification(Entity, Base):
 class PushSubscription(Entity, Base):
     __tablename__ = "push_subscriptions"
 
+    # Signing out, being signed out from elsewhere and changing the password all end the messages to that device.
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("login_sessions.id", ondelete="CASCADE"), index=True)
     endpoint: Mapped[str] = mapped_column(Text, unique=True)
     p256dh: Mapped[str] = mapped_column(String(200))
     auth: Mapped[str] = mapped_column(String(100))

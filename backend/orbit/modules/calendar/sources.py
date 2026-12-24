@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import ipaddress
 import logging
-import socket
+import zlib
 from datetime import UTC, date, datetime, time, timedelta
 from urllib.parse import urljoin, urlsplit
 
@@ -13,19 +12,21 @@ from icalendar import Calendar
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from orbit.core import clock
-from orbit.core.config import settings
+from orbit.core import clock, outbound
 from orbit.core.errors import OrbitError
 from orbit.core.rrules import valid_rrule
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import prefs as user_prefs
 
 from .models import CalendarSource, Event, EventException
+from .schemas import YEARS
 from .service import save_rule
 
 log = logging.getLogger("orbit.calendar")
 MAX_BYTES = 5_000_000
 MAX_EVENTS = 5000
+MAX_SOURCES = 20
+FETCH_S = 20
 
 
 def normalise_url(url: str) -> str:
@@ -37,31 +38,14 @@ def normalise_url(url: str) -> str:
     return url
 
 
-def _assert_public(url: str) -> None:
-    """Refuse addresses inside the server's own network."""
-    parts = urlsplit(url)
-    if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise OrbitError("invalid_calendar_url", status=422)
-    if settings().env == "test" and parts.hostname in ("127.0.0.1", "localhost"):
-        return
-    try:
-        infos = socket.getaddrinfo(parts.hostname, parts.port or 443, type=socket.SOCK_STREAM)
-    except OSError as exc:
-        raise OrbitError("calendar_unreachable", status=422) from exc
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if not ip.is_global or ip.is_multicast:
-            raise OrbitError("invalid_calendar_url", status=422)
-
-
 def fetch(url: str, etag: str = "") -> tuple[bytes | None, str]:
-    """Download with a size limit, checking every redirect hop. Returns None when unchanged."""
-    headers = {"Accept": "text/calendar, */*;q=0.5", "User-Agent": "calendar-client/1.0"}
+    """Download with limits for size and time, checking every redirect hop. Returns None when unchanged."""
+    headers = {"Accept": "text/calendar, */*;q=0.5", "Accept-Encoding": "gzip", "User-Agent": "calendar-client/1.0"}
     if etag:
         headers["If-None-Match"] = etag
-    with httpx.Client(timeout=httpx.Timeout(20, connect=8), follow_redirects=False) as client:
+    with outbound.client(FETCH_S) as client:
         for _ in range(5):
-            _assert_public(url)
+            url = normalise_url(url)
             try:
                 with client.stream("GET", url, headers=headers) as r:
                     if r.is_redirect:
@@ -71,15 +55,30 @@ def fetch(url: str, etag: str = "") -> tuple[bytes | None, str]:
                         return None, etag
                     if r.status_code != 200:
                         raise OrbitError("calendar_unreachable", status=422, http=r.status_code)
-                    body = bytearray()
-                    for chunk in r.iter_bytes():
-                        body += chunk
-                        if len(body) > MAX_BYTES:
-                            raise OrbitError("calendar_too_large", status=422)
-                    return bytes(body), r.headers.get("etag", "")[:300]
-            except httpx.HTTPError as exc:
+                    return _body(r), r.headers.get("etag", "")[:300]
+            except outbound.NotPublic as exc:
+                raise OrbitError("invalid_calendar_url", status=422) from exc
+            except (httpx.HTTPError, httpx.InvalidURL) as exc:
                 raise OrbitError("calendar_unreachable", status=422) from exc
     raise OrbitError("calendar_unreachable", status=422)
+
+
+def _body(r: httpx.Response) -> bytes:
+    """Unpacked here and not by the client, which would first unpack a small file into gigabytes and then count them."""
+    raw = bytearray()
+    for chunk in r.iter_raw():
+        raw += chunk
+        if len(raw) > MAX_BYTES:
+            raise OrbitError("calendar_too_large", status=422)
+    if r.headers.get("content-encoding", "").lower() not in ("gzip", "x-gzip", "deflate"):
+        return bytes(raw)
+    try:
+        body = zlib.decompressobj(zlib.MAX_WBITS | 32).decompress(raw, MAX_BYTES + 1)
+    except zlib.error as exc:
+        raise OrbitError("not_a_calendar", status=422) from exc
+    if len(body) > MAX_BYTES:
+        raise OrbitError("calendar_too_large", status=422)
+    return body
 
 
 def sync(db: Session, user: User, source: CalendarSource, *, strict: bool = False) -> None:
@@ -129,6 +128,8 @@ def _replace_events(db: Session, user: User, source: CalendarSource, body: bytes
                 end = start + (timedelta(days=1) if all_day else timedelta(minutes=30))
         except Exception:
             continue
+        if not (YEARS[0] <= start.year and end.year <= YEARS[1]):
+            continue
         if end <= start:
             end = start + timedelta(minutes=30)
         uid = str(item.get("uid", ""))[:400]
@@ -160,10 +161,9 @@ def _replace_events(db: Session, user: User, source: CalendarSource, body: bytes
         if rule and "exdate" in item:
             db.flush()
             ex = item["exdate"]
-            for group in ex if isinstance(ex, list) else [ex]:
-                for d in group.dts:
-                    moment, _ = _moment(d.dt, tz)
-                    db.add(EventException(user_id=user.id, event_id=event.id, original_start=moment.astimezone(UTC), cancelled=True))
+            groups = ex if isinstance(ex, list) else [ex]
+            for moment in {_moment(d.dt, tz)[0].astimezone(UTC) for group in groups for d in group.dts}:
+                db.add(EventException(user_id=user.id, event_id=event.id, original_start=moment, cancelled=True))
     db.flush()
     for uid, item, start, end in overrides:
         master = masters.get(uid)

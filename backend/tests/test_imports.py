@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import time
 import uuid
 import zipfile
 from datetime import date, datetime
@@ -16,6 +17,8 @@ from import_snippets import ALL, EXPECTED, FORMULAS, KAZAKH_TIMETABLE, RU_FORMUL
 
 from orbit.modules.imports.classify import classify
 from orbit.modules.imports.extract import extract, read_source
+from orbit.modules.imports.outline import parse_outline
+from orbit.modules.imports.syllabus import parse_syllabus
 from orbit.modules.imports.timetable import parse_timetable
 
 TZ = ZoneInfo("Asia/Almaty")
@@ -431,3 +434,38 @@ def test_kazakh_timetable_keeps_types_and_odd_weeks():
         ([3], "12:00", "Физика", "seminar", 2, "even", "Серіков Б.А."),
         ([5], "09:00", "Ағылшын тілі", "seminar", 1, None, "Smith J."),
     ]
+
+
+# --- text that no person would write -----------------------------------------------------------------
+
+HOSTILE = {
+    "a ruled line with a page number": "-" * 60 + " 3",
+    "words of due dates": "due " * 40 + "x",
+    "numbered cells": "AB 12 " * 60 + "x!",
+    "spaces": "a \u00a0" * 60 + "§",
+    "bold that never ends": "**a " * 3000,
+    "pictures that never end": "![" * 6000,
+    "empty space": "a" + " " * 12_000 + "b",
+    "an embedded picture": "data:image/png;base64," + "iVBORw0KGgo" * 3000,
+    "one long line": "final " * 3000,
+    "many dates": "01.02 " * 2000,
+    "many initials": "A. " * 4000,
+    "many numbers": "1, " * 4000,
+}
+
+
+@pytest.mark.parametrize("text", HOSTILE.values(), ids=HOSTILE)
+def test_no_text_can_keep_the_server_busy(text):
+    """Every one of these took minutes or longer when a pattern looked at the same characters again and again."""
+    started = time.perf_counter()
+    doc = read_source(text)
+    classify(doc)
+    parse_syllabus(doc, today=date(2027, 1, 18))
+    parse_outline(doc, "roadmap", today=date(2027, 1, 18))
+    assert time.perf_counter() - started < 8
+
+
+def test_long_paragraphs_are_read_to_the_end():
+    filler = "Курс посвящён основам предмета и требует регулярной работы. "
+    got = summary(read_source(f"# Физика\n\n{filler * 40}ДЗ 1 сдать до 12.02.2027. {filler * 40}Экзамен 20.05.2027 в 10:00."))
+    assert [x.split(" → ")[0].replace("?", "") for x in got["items"]] == ["2027-02-12 assignment: ДЗ 1", "2027-05-20 10:00 exam: Экзамен"]

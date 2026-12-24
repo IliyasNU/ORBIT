@@ -30,8 +30,9 @@ Open http://localhost:8000 and create the first account; after that, sign-up is 
 Settings such as port, public address and an optional AI provider go into `.env`, see `.env.example`.
 
 For access from other devices put a reverse proxy with HTTPS in front and set `ORBIT_PUBLIC_URL=https://…`. HTTPS is also
-what browsers require for notifications and for installing ORBIT as an app. If the proxy runs on another machine or in
-another container, set `FORWARDED_ALLOW_IPS` to its address.
+what browsers require for notifications and for installing ORBIT as an app. Tell ORBIT which proxy to trust, otherwise all
+visitors look like one to the sign-in limits: `FORWARDED_ALLOW_IPS=172.16.0.0/12` for a proxy on the same machine as the
+container (that is how Docker presents it), or the address of the proxy.
 
 **Backups.** Settings → Data → Download everything gives a complete archive that can be restored on any ORBIT server. For the
 whole instance: `docker compose exec db pg_dump -U orbit orbit > orbit.sql` and a copy of the `data` volume (uploaded files and

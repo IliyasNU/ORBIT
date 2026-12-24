@@ -308,8 +308,8 @@ _DUE_WORDS = (
     r"|сдать|сдача|сда[её]тся|сдаются|сда[её]м|срок(?:\s+(?:сдачи|выполнения|представления))?|дедлайн|крайний\s+срок|не\s+позднее|не\s+позже|дата(?:\s+(?:сдачи|проведения))?|состоится|пройд[её]т|проводится|назначен\w?(?:\s+на)?|будет|проходит)"
 )
 _PREPOSITIONS = r"(?:between|между|by|on|at|before|until|till|in|during|for|of|до|к|ко|на|в|во|с|со|от|по|the)"
-_LEFT_TRIM = _i(rf"(?:[\s,;:(\[—–-]|\b{_PREPOSITIONS}\b|\b{_DUE_WORDS}\b|\b(?:week|class|session|lecture|занятии|лекции)\b(?=\s*$))+$")
-_RIGHT_TRIM = _i(rf"^(?:[\s,;:)\]—–.-]|\b{_DUE_WORDS}\b|\b(?:at|by|в|до|к)\b)+")
+_LEFT_TRIM = _i(rf"(?:[\s,;:(\[—–-]|\b{_PREPOSITIONS}\b|\b{_DUE_WORDS}\b|\b(?:week|class|session|lecture|занятии|лекции)\b(?=\s*$))++$")
+_RIGHT_TRIM = _i(rf"^(?:[\s,;:)\]—–.-]|\b{_DUE_WORDS}\b|\b(?:at|by|в|до|к)\b)++")
 _TAIL_DUE = _i(r"[\s,;:(—–-]+(?:is|are|will\s+be)?\s*(?:due(?:\s+date)?|deadline|submission|сдача|сдать|срок(?:\s+сдачи)?|дедлайн)(?:\s+(?:by|at|on|before|до|к|в))?\s*$")
 _TAIL_NOUN = _i(r"\s*[,(:—–-]\s*(?:отч[её]т|сдача|срок|сдать|защита|report|submission|due|deadline|дедлайн|in[\s-]class|на\s+(?:лекции|занятии|практике|семинаре)|письменно|written|lms|moodle|онлайн|online)\s*$|\s+(?:in\s+class|на\s+(?:лекции|занятии|практике|семинаре|паре)|в\s+период\s+сессии|во\s+время\s+сессии|during\s+the\s+exam\w*\s+period)\s*$")
 _SMALL_NOTE = _i(
@@ -1198,7 +1198,7 @@ _VAGUE = ("report", "assignment")
 _WE_WRITE = _i(r"\W*(?:пишем|сда[её]м|проводим|проводится|состоится|будет|we\s+(?:write|have|will\s+have)|there\s+(?:is|are|will\s+be)|у\s+нас)\s")
 _NUMBERED_HEAD = _i(r"\W*[^\W\d_]+\s*(?:№|#)?\s*\d{1,2}\s*[:.)—–-]\s*")  # "Assessment 3: Final examination"
 _VERSION = _i(r"(?:(?:the\s+)?(?:final|revised|full)\s+(?:version|draft)|финальн\w+\s+(?:верси|вариант)\w*|чистовик|исправленн\w+\s+(?:верси|вариант)\w*)")
-_LISTED_WORK = _i(r"(?:[^\W\d_]{3,}\s*){1,4}$")
+_LISTED_WORK = _i(r"(?:\b[^\W\d_]{3,}\b\s*){1,4}$")
 _LEAD_LABEL = re.compile(r"[^:]{3,70}:\s+")
 
 
