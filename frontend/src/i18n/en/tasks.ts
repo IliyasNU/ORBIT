@@ -20,6 +20,6 @@ export const tasks: Pick<Dictionary, 'tasks'> = {
     repeatOptions: { none: 'Does not repeat', daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week', biweekly: 'Every two weeks', monthly: 'Every month', custom: 'Custom rule' },
     remind: { none: 'None', atTime: 'At the time', hour: 'An hour before', day: 'A day before', twoDays: 'Two days before', custom: 'Pick a time' }, pickContext: 'Course or project', noOptions: 'Nothing found',
     estimateHint: '1h 30m', scoreOf: 'of', created: (d) => `Created ${d}`, understood: 'Understood', asEvent: 'Event', asTask: 'Task', capture: 'Capture', captured: (title) => `Added: ${title}`,
-    captureKeep: 'Add another', expand: 'Details',
+    notThis: 'These are just words', captureKeep: 'Add another', expand: 'Details',
   },
 }

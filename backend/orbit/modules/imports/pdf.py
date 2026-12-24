@@ -551,8 +551,9 @@ def _table_rows(rows: list[Row]) -> list[list[str]]:
             column = _column(anchors, span)
             column = column if column is not None else len(anchors) - 1
             cells[column] = squash(f"{cells[column]} {span.text}")
-        blank_start = not cells[0] and (len(cells) < 3 or not cells[1])
-        if out and blank_start:
+        filled = [i for i, c in enumerate(cells) if c]
+        wrapped = not cells[0] and len(filled) == 1 and bool(out) and bool(out[-1][filled[0]])
+        if wrapped or (out and not cells[0] and (len(cells) < 3 or not cells[1])):
             out[-1] = [join_wrapped([a, b]) if a and b else a or b for a, b in zip(out[-1], cells, strict=True)]
         else:
             out.append(cells)

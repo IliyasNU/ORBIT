@@ -1,8 +1,9 @@
-import { SidebarSimple } from '@phosphor-icons/react'
+import { SidebarSimple, Sparkle } from '@phosphor-icons/react'
 import { type ReactNode, useEffect } from 'react'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { IconButton, useCompact } from '@/ui'
+import { usePrefs } from './session'
 import { useUi } from './ui-state'
 
 /** Frame shared by every screen: a quiet sticky header and a content column that never jumps. */
@@ -16,6 +17,7 @@ export function Page({
   const compact = useCompact()
   const sidebar = useUi((s) => s.sidebar)
   const set = useUi((s) => s.set)
+  const assistant = usePrefs().assistant?.enabled !== false
   useEffect(() => { document.title = name ? `${name} · ORBIT` : 'ORBIT' }, [name])
 
   return (
@@ -25,7 +27,10 @@ export function Page({
           <IconButton icon={SidebarSimple} label={t.nav.expand} shortcut="[" onClick={() => set({ sidebar: true })} className="-ml-1.5" />
         )}
         <div className="flex min-w-0 flex-1 items-center gap-2">{title}</div>
-        <div className="flex shrink-0 items-center gap-1">{actions}</div>
+        <div className="flex shrink-0 items-center gap-1">
+          {actions}
+          {compact && assistant && <IconButton icon={Sparkle} label={t.nav.assistant} onClick={() => set({ assistant: true })} className="-mr-1.5" />}
+        </div>
       </header>
       <main id="content" tabIndex={-1} className={cx('page-in min-h-0 flex-1 outline-none', flush ? 'flex flex-col overflow-hidden' : 'scroll-area')}>
         {flush ? children : (

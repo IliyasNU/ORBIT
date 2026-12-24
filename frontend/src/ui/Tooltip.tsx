@@ -1,10 +1,13 @@
 import { Tooltip as T } from 'radix-ui'
-import type { ReactNode } from 'react'
+import type { FocusEvent, ReactNode } from 'react'
 import { Kbd } from './Kbd'
 
 export const TooltipProvider = ({ children }: { children: ReactNode }) => (
   <T.Provider delayDuration={450} skipDelayDuration={200}>{children}</T.Provider>
 )
+
+// Focus that returns to a button after a menu or dialog closes is no reason to explain the button.
+const onlyKeyboard = (e: FocusEvent<HTMLElement>) => { if (!e.target.matches(':focus-visible')) e.preventDefault() }
 
 export function Tooltip({
   label, shortcut, side = 'bottom', children,
@@ -12,7 +15,7 @@ export function Tooltip({
   if (!label) return children
   return (
     <T.Root>
-      <T.Trigger asChild>{children}</T.Trigger>
+      <T.Trigger asChild onFocus={onlyKeyboard}>{children}</T.Trigger>
       <T.Portal>
         <T.Content
           side={side} sideOffset={6} collisionPadding={8}

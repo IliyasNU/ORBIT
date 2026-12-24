@@ -1,4 +1,4 @@
-import { ArrowElbowDownLeft, CalendarBlank, Clock, Flag, FolderSimple, Hash, type Icon, Repeat, Shapes, Timer } from '@phosphor-icons/react'
+import { ArrowElbowDownLeft, CalendarBlank, Clock, Flag, FolderSimple, Hash, type Icon, Repeat, Shapes, Timer, X } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Dialog as D } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -10,7 +10,7 @@ import { ui, useUi } from '@/app/ui-state'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { isoDay, useFormat } from '@/lib/format'
-import { Button, Kbd, Switch, toast, useCompact } from '@/ui'
+import { Button, Kbd, Switch, toast, Tooltip, useCompact } from '@/ui'
 
 type Parsed = Schemas['CaptureOut']
 
@@ -19,15 +19,16 @@ const ICONS: Record<string, Icon> = {
   course_id: FolderSimple, project_id: FolderSimple, area_id: FolderSimple, rrule: Repeat, kind: Shapes,
 }
 
-export function useParsed(text: string) {
+/** `ignore` holds phrases the user has declared to be plain words. */
+export function useParsed(text: string, ignore: string[] = []) {
   const [settled, setSettled] = useState(text)
   useEffect(() => {
     const timer = setTimeout(() => setSettled(text), 90)
     return () => clearTimeout(timer)
   }, [text])
   const query = useQuery({
-    queryKey: ['capture', settled], enabled: settled.trim().length > 1, staleTime: 60_000, gcTime: 60_000, placeholderData: (old) => old,
-    queryFn: () => data(http.POST('/api/capture/parse', { body: { text: settled } })),
+    queryKey: ['capture', settled, ignore], enabled: settled.trim().length > 1, staleTime: 60_000, gcTime: 60_000, placeholderData: (old) => old,
+    queryFn: () => data(http.POST('/api/capture/parse', { body: { text: settled, ignore } })),
   })
   return { parsed: text.trim().length > 1 ? query.data : undefined, fresh: settled === text && !query.isPlaceholderData }
 }
@@ -64,8 +65,8 @@ export function useCapture() {
   const t = useT()
   const nav = useNavigate()
 
-  return async (text: string, defaults: { due?: string; course_id?: string; project_id?: string }, known?: Parsed) => {
-    const p = known ?? (await data(http.POST('/api/capture/parse', { body: { text } })))
+  return async (text: string, defaults: { due?: string; course_id?: string; project_id?: string }, known?: Parsed, ignore: string[] = []) => {
+    const p = known ?? (await data(http.POST('/api/capture/parse', { body: { text, ignore } })))
     if (p.type === 'event' && p.start && p.end) {
       const kinds = ['class', 'work', 'meeting', 'personal', 'workout']
       const e = await saveEvent.mutateAsync({
@@ -103,7 +104,8 @@ function CaptureForm({ initial }: { initial: NonNullable<ReturnType<typeof ui>['
   const [text, setText] = useState(initial.text ?? '')
   const [keep, setKeep] = useState(false)
   const [busy, setBusy] = useState(false)
-  const { parsed, fresh } = useParsed(text)
+  const [ignore, setIgnore] = useState<string[]>([])
+  const { parsed, fresh } = useParsed(text, ignore)
   const capture = useCapture()
   const input = useRef<HTMLTextAreaElement>(null)
 
@@ -111,8 +113,8 @@ function CaptureForm({ initial }: { initial: NonNullable<ReturnType<typeof ui>['
     if (!text.trim() || busy) return
     setBusy(true)
     try {
-      await capture(text, initial, fresh ? parsed : undefined)
-      if (keep) { setText(''); input.current?.focus() } else ui().set({ capture: null })
+      await capture(text, initial, fresh ? parsed : undefined, ignore)
+      if (keep) { setText(''); setIgnore([]); input.current?.focus() } else ui().set({ capture: null })
     } catch {
       // The error toast is already visible; the text stays in the field.
     } finally {
@@ -142,7 +144,16 @@ function CaptureForm({ initial }: { initial: NonNullable<ReturnType<typeof ui>['
         {parsed?.type === 'event' && <span className="text-sun-ink">{t.tasks.asEvent}</span>}
         {chips.map((c) => {
           const I = ICONS[c.field] ?? Hash
-          return <span key={c.field + c.label} className="inline-flex items-center gap-1.5"><I size={14} className="text-ink-3" />{c.label}</span>
+          return (
+            <Tooltip key={c.field + c.label} label={t.tasks.notThis}>
+              <button
+                type="button" onClick={() => { setIgnore([...ignore, text.slice(c.start, c.end)]); input.current?.focus() }}
+                className="group/chip -mx-1.5 inline-flex h-6 items-center gap-1.5 rounded-md px-1.5 transition-colors hover:bg-hover hover:text-ink touch:h-8"
+              >
+                <I size={14} className="text-ink-3 group-hover/chip:hidden group-focus-visible/chip:hidden" /><X size={14} className="hidden text-ink-3 group-hover/chip:block group-focus-visible/chip:block" />{c.label}
+              </button>
+            </Tooltip>
+          )
         })}
       </div>
       <div className="mt-1 flex items-center justify-between border-t border-line px-5 py-3">

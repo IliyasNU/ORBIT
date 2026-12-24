@@ -11,8 +11,10 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, time, timedelta
+from itertools import pairwise
 
 from orbit.nlp.dates import (
+    ORDINALS,
     DateHit,
     Reference,
     TimeHit,
@@ -27,7 +29,7 @@ from orbit.nlp.lexicon import KIND_OF, Work, find_work, is_presence
 from orbit.nlp.match import title_score
 from orbit.nlp.text import DASH, clip, fold, is_cyrillic, squash
 
-from .facts import BREAK, sentences
+from .facts import BREAK, calm, sentences
 from .schedule import Moment, Weeks, _week_cell, find_location
 from .schemas import BreakDraft, ClassDraft, ComponentDraft, ItemDraft
 from .sections import Part, Topic, View
@@ -72,7 +74,9 @@ class Found:
     section: int = 0
     order: int = 0
     include: bool = True
-    hint: str = ""  # name of the row or section, used to find the grading component
+    loose: bool = False  # only the week is known, not the day
+    hint: str = ""  # the phrase or row it was named by, used to find the grading component
+    heading: str = ""
 
 
 @dataclass(slots=True)
@@ -103,6 +107,7 @@ class Finder:
         for view in self.views:
             _TableReader(self, view).read()
         _TextReader(self).read()
+        self._apply_class_times()
         self._apply_rules()
         return _merge(self.found)
 
@@ -119,7 +124,7 @@ class Finder:
             return when.first, 1.0
         if when.week is not None:
             if when.weekday:
-                return self.weeks.day(when.week, when.weekday), 0.75
+                return self.weeks.day(when.week, when.weekday), 0.85
             monday = self.weeks.monday(when.week)
             if monday is None:
                 return None, 0.5
@@ -142,6 +147,15 @@ class Finder:
         span = [d for d in span if not any(b.start <= d <= b.end for b in self.breaks)] or [first]
         return next((d for d in span if d.isoweekday() in days), span[0])
 
+    def _apply_class_times(self) -> None:
+        """Quizzes are written in class, and "before class" is a time once the timetable is known."""
+        for item in self.found:
+            if item.at or item.day is None or not (item.kind == "quiz" or _IN_CLASS.search(item.source)):
+                continue
+            starts = sorted(c.start for c in self.classes if item.day.isoweekday() in c.weekdays)
+            if starts and not (item.kind == "quiz" and len(starts) > 1):
+                item.at = starts[0]
+
     # -- general rules --
 
     def _collect_rules(self) -> None:
@@ -157,29 +171,32 @@ class Finder:
         for item in self.found:
             if item.kind in EVENTS or item.kind == "reading":
                 continue
-            rules = [r for r in self.rules if item.family in r.families or (r.section == item.section and not r.families)]
+            rules = [r for r in self.rules if item.family in r.families or (r.section is not None and r.section == item.section)]
             rules += [r for r in self.rules if not r.families and r.section is None]
             for rule in rules:
                 if item.at is None and rule.at:
                     item.at = rule.at
-                if rule.weekday and not item.exact and item.day and item.confidence <= 0.6:
+                if rule.weekday and item.loose and item.day:
                     item.day += timedelta(days=rule.weekday - item.day.isoweekday())
-                    item.confidence = min(0.7, item.confidence + 0.1)
+                    item.confidence, item.loose = min(0.8, item.confidence + 0.1), False
                     break
 
 
 # --- recognising phrases ---------------------------------------------------------------------------
 
+_IN_CLASS = _i(
+    r"\bin[\s-]class\b|before\s+(?:the\s+)?(?:class|lecture|seminar)|(?:at\s+the\s+)?(?:start|beginning)\s+of\s+(?:the\s+)?(?:class|lecture)|(?:на|к|перед|до)\s+(?:начал\w+\s+)?(?:лекци\w+|семинар\w+|заняти\w+|пар\w+|практическ\w+\s+заняти\w+)"
+)
 _IGNORED = _i(
     r"add\s*/?\s*(?:and\s+)?drop|\bdrop\s+(?:the|a|this|deadline|date|period|without)|last\s+day\s+to|withdraw|\bregist(?:er|ration)\b(?!\s+for\s+(?:presentation|project))|tuition|refund|регистраци|отказ\w*\s+от"
     r"|снят\w+\s+с\s+дисциплин|academic\s+calendar|accommodat|course\s+evaluation|утвержд[её]н|протокол\s*№|approved\s+(?:on|by)|revised|last\s+updated|updated\s+on|обновлен\w*|дата\s+(?:обращения|утверждения|составления)|accessed|верси\w+\s+от"
-    r"|version|office\s+hours|консультаци\w+\s+(?:по|каждый|в)\s|\borientation\b|classes\s+(?:begin|start|end)|(?:занятия|лекции)\s+(?:начина|заканчива)|начало\s+занятий|первое\s+занятие|first\s+(?:day|class)|last\s+(?:day|class)|пересдач|apelляц|апелляц|appeal|regrad"
+    r"|version\s+\d|office\s+hours|консультаци\w+\s+(?:по|каждый|в)\s|\borientation\b|classes\s+(?:begin|start|end)|(?:занятия|лекции)\s+(?:начина|заканчива)|начало\s+занятий|первое\s+занятие|first\s+(?:day|class)|last\s+(?:day|class)|пересдач|апелляц|appeal|regrad|^\W*(?:covers?|covering|material\s+covered|темы|охватыва\w+)\b"
 )
 _RELEASED = _i(r"\b(?:released?|assigned|handed\s+out|out|posted|opens?|available|published|distributed|issued)\b|выда[её]\w*|выдач\w+|выдан\w*|публику\w+|откр(?:ыва|о)\w+|получ(?:ить|ение)\s+задан")
 _DUE = _i(
     r"\bdue\b|deadline|submit|submission|hand(?:ed)?[\s-]+in|turn(?:ed)?[\s-]+in|no\s+later\s+than|upload|\bsend\b|сда[тчёеюв]\w*|срок\w*|дедлайн\w*|не\s+поздн\w+|не\s+позже|прислать|отправить|загрузить|принести|подготовить|представить|выложить|выбрать|\bдо\s"
 )
-_REVIEW = _i(r"\breview\b|\brevision\b|\bprep(?:aration|are)?\b|\bpractice\b|\bmock\b|\bsample\b|\bresults?\b|\bfeedback\b|\bmake-?up\b|\bsolutions?\b|discussion\s+of|разбор|подготовк|повторени|анализ\s+(?:результатов|контрольн|рубежн)|консультаци|пробн\w+|обсужден\w+\s+результат|results\s+of|пересдач")
+_REVIEW = _i(r"\breview\b|\bretake\b|\bresit\b|\brevision\b|\bprep(?:aration|are)?\b|\bpractice\b|\bmock\b|\bsample\b|\bresults?\b|\bfeedback\b|\bmake-?up\b|\bsolutions?\b|discussion\s+of|разбор|подготовк|повторени|анализ\s+(?:результатов|контрольн|рубежн)|консультаци|пробн\w+|обсужден\w+\s+результат|results\s+of|пересдач")
 _TBA = _i(r"\btba\b|\btbd\b|to\s+be\s+(?:announced|determined|confirmed|scheduled)|will\s+be\s+(?:announced|scheduled)|by\s+the\s+registrar|registrar|будет\s+объявлен\w*|уточня\w+|по\s+расписани\w+|объяв\w+\s+позже|in\s+finals\s+week|во\s+время\s+сессии|в\s+период\s+сессии")
 _NOTHING = re.compile(r"^[\s—–\-./*_]*$|^\s*(?:n/?a|нет|none|no\s+class.*)\s*$", re.IGNORECASE)
 _VERB = _i(
@@ -207,7 +224,7 @@ def _when(text: str, ref: Reference, *, lenient: bool) -> list[When]:
         return out
     weekdays = find_weekdays(text)
     for hit in find_weeks(text):
-        near = [d for d in weekdays if len(d.days) == 1 and -28 <= d.start - hit.end <= 14 or 0 <= hit.start - d.end <= 28]
+        near = [d for d in weekdays if len(d.days) == 1 and (-28 <= d.start - hit.end <= 14 or 0 <= hit.start - d.end <= 28)]
         weekday = near[0].days[0] if near else None
         written = text[hit.start : hit.end]
         if len(hit.weeks) > 1 and re.search(rf"\d\s*{DASH}\s*\d", written) and "," not in written:
@@ -215,6 +232,10 @@ def _when(text: str, ref: Reference, *, lenient: bool) -> list[When]:
         else:
             out += [When(hit.start, hit.end, week=w, exact=False, weekday=weekday) for w in hit.weeks]
     return out
+
+
+def _loose(when: When) -> bool:
+    return when.weekday is None and (when.week is not None or when.last not in (None, when.first))
 
 
 def _weekday_near(text: str, hit: DateHit) -> int | None:
@@ -227,7 +248,7 @@ def _weekday_near(text: str, hit: DateHit) -> int | None:
 
 def _rule(sentence: str, part: Part, ref: Reference) -> Rule | None:
     times, days = find_times(sentence), find_weekdays(sentence)
-    if not times and not days or find_weeks(sentence) or any(not h.weak for h in find_dates(sentence, ref)):
+    if (not times and not days) or find_weeks(sentence) or any(not h.weak for h in find_dates(sentence, ref)):
         return None
     if not _DUE.search(sentence) or re.search(r"office\s+hours|консультац|lecture\s+time|per\s+(?:day|week)|опозд\w+\s+(?:на|более)", sentence, re.IGNORECASE):
         return None
@@ -246,7 +267,7 @@ def _rule(sentence: str, part: Part, ref: Reference) -> Rule | None:
         times[-1].until or times[-1].time if times else None,
         days[0].days[0] if days else None,
         families or (frozenset(heading) if scoped else frozenset()),
-        part.section if part.topic == "deadlines" and heading and not families else None,
+        part.section if part.topic == "deadlines" and heading and not general else None,
     )
 
 
@@ -259,8 +280,11 @@ _DUE_WORDS = (
 _PREPOSITIONS = r"(?:by|on|at|before|until|till|in|during|for|of|до|к|ко|на|в|во|с|со|от|по|the)"
 _LEFT_TRIM = _i(rf"(?:[\s,;:(\[—–-]|\b{_PREPOSITIONS}\b|\b{_DUE_WORDS}\b|\b(?:week|class|session|lecture|занятии|лекции)\b(?=\s*$))+$")
 _RIGHT_TRIM = _i(rf"^(?:[\s,;:)\]—–.-]|\b{_DUE_WORDS}\b|\b(?:at|by|в|до|к)\b)+")
-_TAIL_NOUN = _i(r"\s*[,(:—–-]\s*(?:отч[её]т|сдача|срок|сдать|защита|report|submission|due|deadline|дедлайн|in[\s-]class|на\s+(?:лекции|занятии|практике|семинаре)|письменно|written|lms|moodle|онлайн|online)\s*$")
-_SMALL_NOTE = _i(r"\s*\((?:[^()]*(?:words?|слов|pages?|стр|%|points?|pts|балл|minutes|мин|hours?|час|each|кажд|mon|tue|wed|thu|fri|sat|sun|пн|вт|ср|чт|пт|сб|вс|понедельник|вторник|среда|четверг|пятница|week|недел|in\s+class|due)[^()]*)\)")
+_TAIL_NOUN = _i(r"\s*[,(:—–-]\s*(?:отч[её]т|сдача|срок|сдать|защита|report|submission|due|deadline|дедлайн|in[\s-]class|на\s+(?:лекции|занятии|практике|семинаре)|письменно|written|lms|moodle|онлайн|online)\s*$|\s+(?:in\s+class|на\s+(?:лекции|занятии|практике|семинаре|паре))\s*$")
+_SMALL_NOTE = _i(
+    r"\s*\([^()]*(?:%|\b(?:words?|слов|pages?|стр\w*|points?|pts|балл\w*|minutes?|мин\w*|hours?|час\w*|sources?|источник\w*|each|кажд\w+|mon|tue|wed|thu|fri|sat|sun|пн|вт|ср|чт|пт|сб|вс"
+    r"|понедельник|вторник|среда|четверг|пятница|weeks?|недел\w+|in\s+class|due)\b)[^()]*\)"
+)
 _PERCENT = re.compile(r"\s*[,(—–-]?\s*\d{1,3}(?:[.,]\d+)?\s*%\)?")
 
 
@@ -306,6 +330,9 @@ def _subject(text: str) -> list[Work]:
     return group
 
 
+_ORDINAL = _i(rf"(?P<word>(?:{'|'.join(ORDINALS)})\w{{0,3}})\s+")
+_ONLY_ORDINAL = _i(rf"^\W*(?:а\s+|и\s+|the\s+|and\s+)?(?P<word>(?:{'|'.join(ORDINALS)})\w{{0,3}})(?:\s+(?:one|из\s+них))?\W*$")
+_REQUEST = _i(r"^\W*(?:please\s+|пожалуйста,?\s+)?(?:send|submit|upload|e-?mail|hand\s+in|turn\s+in|bring|прислать|пришлите|сдайте|загрузите|отправьте)\s+(?:me\s+|us\s+|мне\s+)?(?:an?\s+|the\s+|your\s+)?")
 _QUOTED = re.compile(r"^\s*[:—–-]?\s*(?:«(?P<a>[^»]{3,120})»|“(?P<b>[^”]{3,120})”|\"(?P<c>[^\"]{3,120})\"|\((?P<d>[^()]{4,120})\))")
 
 
@@ -313,6 +340,10 @@ def _title(text: str, work: Work | None, *, prose: bool) -> str:
     """Readable name: the words of the document without dates, rooms and service words."""
     if work is None:
         return _tidy(text)
+    if work.number and (ordinal := _ORDINAL.match(work.text)) and not re.search(r"\d|[IVX]+$", work.text):
+        # "Первая лабораторная работа" → "Лабораторная работа 1"
+        name = f"{base_form(work.text[ordinal.end() :], plural=False)} {work.number}"
+        return name if prose or not _WORDS.search(_tidy(text[: work.start] + text[work.end :])) else _tidy(name + text[work.end :])
     name = base_form(work.text) if prose or re.match(r"[а-яё]", work.text) else work.text
     if work.numbers and prose:
         name = base_form(re.sub(r"\s*(?:№|#|-)?\s*(?:\d+|[IVX]+)\s*$", "", work.text), plural=False) + _number_suffix(work)
@@ -340,7 +371,7 @@ def _family(works: Sequence[Work], text: str, topic: Topic) -> tuple[str, str]:
 
 
 def _capital(text: str) -> str:
-    return text[:1].upper() + text[1:]
+    return calm(text[:1].upper() + text[1:])
 
 
 # --- tables ----------------------------------------------------------------------------------------
@@ -364,7 +395,7 @@ class _TableReader:
         activities = [c for c in view.columns("due", "homework", "control", "work") if c != when and not (c == due and self._dated(c))]
         name = self._name_column(when, week)
         keyed = name is not None and (when is not None or week is not None or view.has("time"))
-        if keyed and (self.topic in ("deadlines", "exams", "grading") or not view.has("topic") or due == when and due is not None):
+        if keyed and (self.topic in ("deadlines", "exams", "grading") or not view.has("topic") or (due is not None and due == when)):
             self._read_rows(name, when, week)
         elif when is not None or week is not None:
             self._read_schedule(when, week, activities)
@@ -403,6 +434,8 @@ class _TableReader:
             if not label or len(filled) < 2 or (BREAK.search(label) and not find_work(label)) or _IGNORED.search(label) or re.match(r"(?:total|итого|всего)\b", label, re.IGNORECASE):
                 continue
             works = _subject(label)
+            if (not works and self.topic not in ("deadlines", "exams")) or (works and _REVIEW.search(label) and works[0].kind in EVENTS):
+                continue
             family, kind = _family(works or heading, label, self.topic)
             whens = self._row_moments(row, when, week)
             if not whens:
@@ -423,6 +456,8 @@ class _TableReader:
                         day=day, at=details.at, minutes=details.minutes if kind in EVENTS else None, location=details.location if kind in EVENTS else "",
                         max_score=details.max_score, estimate=details.estimate, source=source,
                         confidence=0.95 * sure if day else 0.4, exact=moment.exact and day is not None, section=self.section, hint=label,
+                        loose=_loose(moment),
+                        heading=view.heading,
                     )
                 )  # fmt: skip
 
@@ -460,7 +495,9 @@ class _TableReader:
 
     def _row_title(self, row: list[str], name: int, works: list[Work], heading: list[Work]) -> str:
         label = squash(row[name])
-        topic_column = next((c for c in self.view.columns("topic", "notes", "work") if c != name and self.view.roles.get(c) != "notes"), None)
+        topic_column = next((c for c in self.view.columns("topic", "work") if c != name), None)
+        if topic_column is None:
+            topic_column = next((c for c in range(name + 1, len(row)) if c not in self.view.roles and _WORDS.search(row[c])), None)
         topic = squash(row[topic_column]).rstrip(".") if topic_column is not None else ""
         title = _tidy(label) or label
         number_column = self.view.column("number")
@@ -559,7 +596,7 @@ class _TableReader:
                     day=day, at=details.at, minutes=details.minutes if kind in EVENTS else None, location=details.location if kind in EVENTS else "",
                     max_score=details.max_score, estimate=details.estimate,
                     source=clip(" | ".join(dict.fromkeys(squash(c) for c in row if c.strip())), 200),
-                    confidence=base * sure, exact=bool(own), section=self.section, hint=text,
+                    confidence=base * sure, exact=bool(own), section=self.section, hint=text, loose=_loose(moment),
                 )
             )  # fmt: skip
 
@@ -586,10 +623,10 @@ def _activities(cell: str) -> list[str]:
     for line in re.split(r"\n|;|•|\s\+\s", cell):
         works = find_work(line)
         cuts = [0]
-        for a, b in zip(works, works[1:], strict=False):
+        for a, b in pairwise(works):
             gap = line[a.end : b.start]
             m = re.search(r",\s*(?:and\s+|и\s+)?|\s+(?:and|и)\s+|\.\s+", gap)
-            if m and not _COORDINATED.fullmatch(gap):
+            if m and (not _COORDINATED.fullmatch(gap) or a.family != b.family):
                 cuts.append(a.end + m.end())
         out += [line[a:b].strip(" ,.") for a, b in zip(cuts, [*cuts[1:], len(line)], strict=True)]
     return [x for x in out if x]
@@ -634,6 +671,8 @@ _LENIENT: tuple[Topic, ...] = ("deadlines", "exams", "schedule")
 class _TextReader:
     def __init__(self, finder: Finder):
         self.f = finder
+        self.previous: Work | None = None  # subject of the phrase before, for "…, вторая — до 20 октября"
+        self.announced = ""  # "Coursework 1 (20%): sockets." with its deadline in the next sentence
 
     def read(self) -> None:
         parents: list[tuple[int, str]] = []
@@ -651,10 +690,49 @@ class _TextReader:
                 parents.pop()
             context = parents[-1][1] if parents and line.kind == "bullet" else ""
             before = len(self.f.found)
+            self.previous, self.announced = None, ""
+            own = self._own_week(part)
             for sentence in _clauses(line.text):
+                count = len(self.f.found)
+                if own and not _when(sentence, self.f.ref, lenient=False):
+                    for piece in _activities(sentence):
+                        self._scheduled(piece, own, part)
+                    continue
                 self._sentence(sentence, part, context)
+                if len(self.f.found) == count:
+                    self._add_details(sentence, self.f.found[before:])
             if len(self.f.found) == before and line.kind == "bullet":
                 parents.append((level, _title(line.text, next(iter(_subject(line.text)), None), prose=False)))
+
+    def _own_week(self, part: Part) -> Moment | None:
+        """"Неделя 4 (1–7 марта). Хеш-таблицы. ДЗ 4": the line is a row of the schedule."""
+        hits = find_weeks(part.text)
+        if part.topic not in ("schedule", "") or not hits or hits[0].start > 3 or len(hits[0].weeks) != 1:
+            return None
+        dates = [h for h in find_dates(part.text, self.f.ref) if not h.weak]
+        return Moment(hits[0].weeks[0], dates[0] if dates and dates[0].start - hits[0].end < 6 else None)
+
+    def _scheduled(self, text: str, moment: Moment, part: Part) -> None:
+        works = _subject(text)
+        numbered = bool(works) and (bool(works[0].numbers) or works[0].kind in EVENTS)
+        if not numbered or _REVIEW.search(text) or (_RELEASED.search(text) and not _DUE.search(text)):
+            return
+        for when in self._from_heading(text, moment, bare=True):
+            self._phrase(text, text, [when], "", part, "", chained=True)
+
+    def _add_details(self, text: str, items: list[Found]) -> None:
+        """"The midterm is on March 10. It lasts 75 minutes, room 7.210.\""""
+        if not items or _subject(text):
+            return
+        details = _describe(text)
+        for item in items if details.estimate else []:
+            item.estimate = item.estimate or details.estimate
+        if not (_DURATION_CUE.search(text) or find_location(text, codes=False)):
+            return
+        for item in items:
+            if item.kind in EVENTS:
+                item.minutes = item.minutes or details.minutes
+                item.location = item.location or details.location
 
     def _sentence(self, text: str, part: Part, context: str) -> None:
         f = self.f
@@ -666,14 +744,20 @@ class _TextReader:
         if not whens and moment is not None:
             whens = self._from_heading(text, moment)
         if not whens:
+            works = _subject(text)
+            if works and works[0].start <= 3:
+                self.previous, self.announced = works[0], _title(text, works[0], prose=_VERB.search(text) is not None)
             self._pending(text, part)
             return
+        accepted = False
         for label, group, tail in _phrases(text, whens):
-            self._phrase(text, label, group, tail, part, context)
+            count = len(f.found)
+            self._phrase(text, label, group, tail, part, context, chained=accepted)
+            accepted = accepted or len(f.found) > count
 
-    def _from_heading(self, text: str, moment: Moment) -> list[When]:
+    def _from_heading(self, text: str, moment: Moment, *, bare: bool = False) -> list[When]:
         """"HW1 due Friday" below the heading "Week 3 (Feb 1–5)"."""
-        if not find_work(text) or not (_DUE.search(text) or _subject(text)[0].kind in EVENTS):
+        if not find_work(text) or not (bare or _DUE.search(text) or _subject(text)[0].kind in EVENTS):
             return []
         days = [d for d in find_weekdays(text) if len(d.days) == 1]
         weekday = days[0].days[0] if days else None
@@ -696,17 +780,26 @@ class _TextReader:
             )
         )  # fmt: skip
 
-    def _phrase(self, text: str, label: str, group: list[When], tail: str, part: Part, context: str) -> None:
+    def _phrase(self, text: str, label: str, group: list[When], tail: str, part: Part, context: str, *, chained: bool) -> None:
         f = self.f
-        works = _subject(label)
-        cued = _DUE.search(label) is not None or _DUE.search(tail[:40]) is not None
+        works, written = _subject(label), label
+        # "Paper 1 is due on February 16 and paper 2 on March 30": the second half shares the verb.
+        cued = chained or _DUE.search(label) is not None or _DUE.search(tail[:40]) is not None
         heading = _subject(part.heading) if part.topic in ("deadlines", "exams") else []
         parent = _subject(context)
+        if not works and self.previous is not None and self.announced and not _WORDS.search(_tidy(_strip_times(label))):
+            works, label = [replace(self.previous, start=0)], self.announced
+            cued = True
+        self.announced = ""
+        if not works and group[0].week is not None and not cued:
+            return
         if works and _REVIEW.search(label) and works[0].kind in EVENTS and not cued:
             return
         if _RELEASED.search(label) and not re.search(r"\bdue\b|сда[тчё]|срок|deadline", label, re.IGNORECASE):
             return
-        if not works:
+        if not works and self.previous is not None and (_ONLY_ORDINAL.match(_tidy(label)) or _REQUEST.match(label)):
+            pass  # continues the sentence before
+        elif not works:
             meaningful = _WORDS.search(_tidy(label)) is not None
             if part.topic not in ("deadlines", "exams") or not meaningful:
                 return
@@ -714,11 +807,24 @@ class _TextReader:
                 return
         elif part.topic not in _LENIENT and not (cued or _VERB.search(label) or works[0].start <= 3 or part.topic == "exams"):
             return
+        if not works and (ordinal := _ONLY_ORDINAL.match(_tidy(label))) and self.previous is not None:
+            number = next(n for stem, n in ORDINALS.items() if fold(ordinal["word"]).startswith(stem))
+            works = [replace(self.previous, numbers=(number,), text=f"{re.sub(r'\s*\d+$', '', _ORDINAL.sub('', self.previous.text))} {number}", start=0, end=len(label))]
+            label = works[0].text
         subject = works[0] if works else None
-        source = subject or (parent[0] if parent else heading[0] if heading else None)
+        if subject is not None:
+            self.previous = subject
+        elif _REQUEST.match(label) and self.previous is not None:
+            parent = [self.previous]  # "The final paper is due May 11; please send me an outline by April 20"
+            context = base_form(self.previous.text)
+            label = _REQUEST.sub("", label)
+        above = parent[0] if parent else heading[0] if heading else None
+        source = above if above and (subject is None or _is_stage(subject) or (subject.family in _VAGUE and above.family not in _VAGUE)) else subject
         family, kind = (source.family, source.kind) if source else _family([], label, part.topic)
-        details = self._describe(label, tail, kind)
+        details = self._describe(written, tail, kind)
         numbers = self._numbers(works, group, part, heading)
+        if source is not subject and source is not None and source.numbers and len(group) == 1:
+            numbers = [source.numbers]
         titles = self._titles(label, tail, subject, group, numbers, part, context, heading)
         targets = [(w.text, w.family, w.numbers) for w in works] if len(works) > 1 and len(group) == 1 and all(w.numbers for w in works) else None
         for i, when in enumerate(group):
@@ -730,7 +836,7 @@ class _TextReader:
             shared = dict(
                 kind=kind, day=day, at=details.at, minutes=details.minutes if kind in EVENTS else None, location=details.location if kind in EVENTS else "",
                 max_score=details.max_score, estimate=details.estimate, source=clip(text, 200), confidence=base * sure,
-                exact=when.exact and (when.last is None or bool(when.weekday)), section=part.section,
+                exact=when.exact and (when.last is None or bool(when.weekday)), section=part.section, loose=_loose(when),
             )  # fmt: skip
             if targets:
                 for name, own_family, own_numbers in targets:
@@ -771,23 +877,42 @@ class _TextReader:
         if spot := find_location(label, codes=False):
             spans.append((spot[0], spot[1]))
         spans += [(d.start, d.end) for d in find_weekdays(label) if len(d.days) == 1]
+        if work is not None and work.kind in EVENTS:
+            spans += [(d.start, d.end) for d in find_durations(label)]
         cut = _cut(label, spans) if spans else label
         prose = work is not None and _VERB.search(label[work.end :]) is not None
+        lead = label[: work.start].strip() if prose and work is not None else ""
+        if work is not None and lead and len(lead.split()) <= 3 and lead[0].isupper() and not _VERB.search(lead) and not re.search(r"[.,;:]", lead) and not _ARTICLE.fullmatch(lead):
+            return [_capital(squash(f"{lead} {work.text}"))]  # "Team case presentations take place on …"
         if prose and work is not None and work.start > 0 and not _WORDS.search(label[: work.start]):
             work = replace(work, start=0)
         title = _title(cut if not prose else label, work, prose=prose)
-        if work is None or (part.line.kind == "bullet" and context):
+        vague = work is not None and work.family in _VAGUE and heading and heading[0].family not in _VAGUE
+        if work is None or vague or context:
             prefix = context
-            if not prefix and heading:
+            if not prefix and heading and heading[0].family not in _VAGUE:
                 one = base_form(heading[0].text, plural=False)
                 prefix = f"{one} {part.line.number}" if part.line.number and heading[0].number is None else one
             if prefix and title and fold(prefix) not in fold(title):
                 if work is not None and work.numbers:
                     return [title]
-                lowered = title[:1].lower() + title[1:] if not title[:2].isupper() else title
                 separator = ": " if ":" not in prefix else " — "
-                return [f"{prefix}{separator}{lowered if separator == ' — ' or work is None and is_cyrillic(title) and not part.line.number else title}"]
+                continues = separator == " — " or ((work is None or vague) and is_cyrillic(title) and not part.line.number)
+                if continues and not title[:2].isupper():
+                    title = title[:1].lower() + title[1:]
+                return [f"{prefix}{separator}{title}"]
         return [title]
+
+
+_VAGUE = ("report", "assignment")
+
+
+def _is_stage(work: Work) -> bool:
+    """"Full draft", "peer review": a step of the paper named above."""
+    return re.match(r"(?:\w+\s+)?(?:drafts?|peer\s+reviews?|outline)\b", work.text, re.IGNORECASE) is not None
+
+
+_ARTICLE = _i(r"(?:the|a|an|your|our|each|every|all|this|both|ваш\w*|наш\w*|все|кажд\w+|эт\w+)")
 
 
 def _clauses(text: str) -> list[str]:
@@ -866,10 +991,10 @@ def _identity(item: Found) -> str:
 def _same_work(a: Found, b: Found) -> bool:
     if a.kind == "reading" or b.kind == "reading":
         return a.kind == b.kind and a.title == b.title and a.day == b.day
+    if _part_of(a.title) != _part_of(b.title):
+        return False
     if a.numbers and b.numbers:
-        if a.numbers != b.numbers or _identity(a) != _identity(b):
-            return False
-        return _part_of(a.title) == _part_of(b.title)
+        return a.numbers == b.numbers and _identity(a) == _identity(b)
     close = a.day is None or b.day is None or abs((a.day - b.day).days) <= (0 if a.exact and b.exact else 7)
     if not close:
         return False
@@ -923,6 +1048,8 @@ _RELATED = {
 def component_for(item: Found, components: Sequence[ComponentDraft]) -> str | None:
     best: tuple[float, str] | None = None
     text = f"{item.hint} {item.title}"
+    if item.kind == "reading":
+        return next((c.key for c in components if any(w.family == "reading" for w in find_work(c.name))), None)
     for c in components:
         works = find_work(c.name)
         families = {w.family for w in works}
@@ -943,6 +1070,9 @@ def component_for(item: Found, components: Sequence[ComponentDraft]) -> str | No
             continue
         if best is None or score > best[0]:
             best = (score, c.key)
+    if best is None and item.heading:
+        families = {w.family for w in find_work(item.heading)}
+        return next((c.key for c in components if {w.family for w in find_work(c.name)} & families), None)
     return best[1] if best else None
 
 

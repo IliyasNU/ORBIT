@@ -27,7 +27,7 @@ from .dates import (
     weekdays_in,
 )
 from .lexicon import Work, find_work
-from .match import mention_score
+from .match import course_in_text, mention_score
 from .text import fold, squash
 
 
@@ -261,7 +261,7 @@ class _Labels:
 
 
 class _Parser:
-    def __init__(self, text: str, now: datetime, tz: tzinfo, locale: str):
+    def __init__(self, text: str, now: datetime, tz: tzinfo, locale: str, ignore: Iterable[str] = ()):
         self.text = text
         self.tz = tz
         self.now = now.astimezone(tz)
@@ -269,6 +269,8 @@ class _Parser:
         self.labels = _Labels(locale, self.today)
         self.claims: list[_Claim] = []
         self.protected = [m.span() for m in _PROTECTED.finditer(text)]
+        self.protected += [m.span() for phrase in ignore if phrase.strip() for m in re.finditer(re.escape(phrase.strip()), text)]
+        self.courses: Sequence[tuple[Any, str, str]] = ()
         self.out = QuickAdd()
         self.rule: dict[str, str] = {}
         self.day: tuple[date | None, date] | None = None  # not before, due
@@ -567,6 +569,20 @@ class _Parser:
             return [_Claim(work.start, work.end, "kind", self.labels.w["kinds"][work.kind])]
         return []
 
+    def implied_course(self) -> list[_Claim]:
+        """"Лаба 6 по физике": the course is clear without "@". The words stay in the title as well."""
+        out = self.out
+        if out.course_id is not None or out.project_id is not None:
+            return []
+        rest = list(self.text)
+        for start, end in [(c.start, c.end) for c in self.claims] + self.protected:
+            rest[start:end] = " " * (end - start)
+        hit = course_in_text("".join(rest), self.courses, study=out.kind != "task")
+        if hit is None:
+            return []
+        out.course_id = hit[0]
+        return [_Claim(hit[1], hit[2], "course_id", next(title for key, title, _ in self.courses if key == hit[0]))]
+
     def _incidental(self, work: Work) -> bool:
         phrase = work.text.strip()
         if _GENERIC_WORK.match(phrase) and not work.numbers:
@@ -599,6 +615,7 @@ class _Parser:
     def finish(self) -> QuickAdd:
         out = self.out
         hints = self.kinds()
+        hints += self.implied_course()
         self.inline_tags()
         out.title = self.title()
         if self.rule:
@@ -737,9 +754,14 @@ def parse_quick_add(
     projects: Sequence[tuple[Hashable, str]] = (),
     areas: Sequence[tuple[Hashable, str]] = (),
     locale: str = "ru",
+    ignore: Iterable[str] = (),
 ) -> QuickAdd:
-    """Understand one line typed by a person. Courses are (id, title, code), projects and areas (id, title)."""
-    parser = _Parser(text, now, ZoneInfo(tz) if isinstance(tz, str) else tz, locale)
+    """Understand one line typed by a person. Courses are (id, title, code), projects and areas (id, title).
+
+    Phrases in `ignore` are plain text: the person has said that they mean nothing special.
+    """
+    parser = _Parser(text, now, ZoneInfo(tz) if isinstance(tz, str) else tz, locale, ignore)
+    parser.courses = courses
     if not text.strip():
         return parser.out
     parser.priority()

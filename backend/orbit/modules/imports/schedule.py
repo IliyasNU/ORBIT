@@ -191,9 +191,13 @@ _TOPIC_LABEL = _i(
 _ONLY_WORK = _i(r"(?:review|revision|повторение|обзор|разбор|q\s*&\s*a|консультаци\w+|makeup|резерв\w*|tba|-|—|–)?\W*")
 
 
+_ONLY_NUMBERED = _i(r"(?:(?:[^\W\d_]+\.?\s*){1,3}(?:№|#)?\s*\d{1,2}(?:\s*,\s*|\s+(?:и|and)\s+)?(?:[^\W\d_]+\s*){0,5})+")
+
+
 def _topic_title(text: str) -> str:
     text = squash(re.sub(r"\s*\n\s*", ". ", text.strip()).replace("..", "."))
-    kept = [s for s in sentences(text) if not BREAK.search(s)]  # "Heaps. No class on March 8"
+    # "Heaps. No class on March 8. HW 4" is about heaps.
+    kept = [s for s in sentences(text) if not BREAK.search(s) and not (find_work(s) and _ONLY_NUMBERED.fullmatch(s.strip(" .")))]
     text = " ".join(kept) if kept else text
     text = _TOPIC_LABEL.sub("", text).strip(" ;,—–-")
     return clip(text.rstrip(".") if text.endswith(".") and not text.endswith("..") else text, 500)
@@ -305,14 +309,21 @@ def _without_date(text: str, ref: Reference) -> tuple[str, date | None]:
 
 # --- rooms -----------------------------------------------------------------------------------------
 
-_ROOM_CODE = r"№?\s*[A-ZА-Я]{0,3}\d[\w./-]*(?<![./-])"
+_ROOM_CODE = r"№?\s*[A-ZА-Я]{0,3}[.-]?\d[\w./-]*(?<![./-])"
 _PLACES = (
     re.compile(r"(?<!\w)(?:Main|Blue|Red|Green|White|Orange|Conference|Lecture|Assembly|Great|Grand|Concert|Exam)\s+Hall(?:\s+[A-Z]?\d[\w.-]*\w)?"),
-    _i(rf"(?<!\w)(?:ауд(?:итори[яиею])?\.?|каб(?:инет[еа]?)?\.?|комн(?:ат[аеы])?\.?|room|rm\.?|classroom|aud(?:itorium)?\.?|lab(?:oratory)?|лаб(?:оратори[яи])?\.?|hall|зал)\s*{_ROOM_CODE}"),
-    re.compile(r"(?<![\w.])(?:[A-Z][\w'’&-]+\s+){1,3}(?:Hall|Auditorium|Building|Center|Centre|Library|Theatre|Theater|Room)(?:\s+[A-Z]?\d[\w.-]*\w)?"),
-    _i(r"(?<!\w)(?:актовый\s+зал|большой\s+зал|малый\s+зал|спорткомплекс|спортзал|библиотек[аеи]|online|онлайн|дистанционно|zoom|ms\s+teams|google\s+meet)(?!\w)"),
-    re.compile(r"(?<![\w.,:/-])(?:\d{1,2}[A-Za-z]?\.\d{2,3}[a-z]?|[A-Z]\d{0,2}[- ]\d{3,4}|[A-Z]{1,2}\d{2,4})(?![\w%]|[.:]\d)"),
+    re.compile(r"(?<![\w.])(?:\d{1,4}\s+)?(?:[A-Z][\w'’&-]+\s+){1,3}(?:Hall|Auditorium|Building|Center|Centre|Library|Theatre|Theater)(?:\s+[A-Z]?\d[\w.-]*\w)?"),
+    _i(rf"(?<!\w)(?:(?:компьютерн\w+\s+)?класс|ауд(?:итори[яиею])?\.?|каб(?:инет[еа]?)?\.?|комн(?:ат[аеы])?\.?|room|rm\.?|classroom|aud(?:itorium)?\.?|hall|зал)\s*{_ROOM_CODE}"),
+    _i(r"(?<!\w)(?:lab(?:oratory)?|лаб(?:оратори[яи])?\.?)\s*№?\s*(?:[A-ZА-Я]{0,3}[.-]?\d{1,2}[./-]\d[\w./-]*(?<![./-])|[A-ZА-Я]{0,3}[.-]?\d{3,}\w?)"),  # "Лаб 1" is a piece of work
+    _i(r"(?<!\w)(?:актовый\s+зал|большой\s+зал|малый\s+зал|спорткомплекс|спортзал|библиотек[аеи]|online|онлайн|дистанционно|zoom|ms\s+teams|google\s+meet|audimax)(?!\w)"),
+    re.compile(r"(?<![\w.,:/-])(?:\d{1,2}[A-Za-z]?\.\d{2,3}[a-z]?|[A-Z]\d{0,2}[- ]\d{3,4}|[A-Z]{1,2}\d{2,4}|LT\s?\d{1,2})(?![\w%]|[.:]\d)"),
 )  # fmt: skip
+
+
+_OBLIQUE = tuple(
+    (_i(rf"^{stem}\w*(?=\s)"), word)
+    for stem, word in (("аудитори", "аудитория"), ("кабинет", "кабинет"), ("лаборатори", "лаборатория"), ("комнат", "комната"))
+)
 
 
 def find_location(text: str, *, codes: bool = True) -> tuple[int, int, str] | None:
@@ -320,7 +331,10 @@ def find_location(text: str, *, codes: bool = True) -> tuple[int, int, str] | No
     for pattern in _PLACES if codes else _PLACES[:-1]:
         m = pattern.search(text)
         if m:
-            return m.start(), m.end(), squash(m.group()).strip(" ,;.")
+            place = squash(m.group()).strip(" ,;.")
+            for oblique, nominative in _OBLIQUE:
+                place = oblique.sub(nominative, place)
+            return m.start(), m.end(), place
     return None
 
 
@@ -328,7 +342,7 @@ def find_location(text: str, *, codes: bool = True) -> tuple[int, int, str] | No
 
 _CLASS_KINDS: tuple[tuple[ClassType, re.Pattern[str]], ...] = (
     ("lab", _i(r"\blabs?\b|laborator|\bлаб")),
-    ("seminar", _i(r"seminar|tutorial|recitation|\bpractic|practice\s+session|discussion|workshop|практик|практич|семинар|\bпз\b|\bпр\.")),
+    ("seminar", _i(r"seminar|tutorial|recitation|\bexercises?\b|\bpractic|practice\s+session|discussion|workshop|практик|практич|семинар|\bпз\b|\bпр\.")),
     ("lecture", _i(r"\blectures?\b|\blec\b|лекци|\bлек\.|\bлк\b")),
 )
 _LABELS_BY_KIND = {
@@ -337,10 +351,10 @@ _LABELS_BY_KIND = {
 }
 _OWN_WORDS = (
     (_i(r"практик|практич|\bпз\b|\bпр\."), "Практика"), (_i(r"tutorial"), "Tutorial"), (_i(r"recitation"), "Recitation"),
-    (_i(r"discussion"), "Discussion"), (_i(r"workshop"), "Workshop"), (_i(r"\bpracti[cs]"), "Practice"),
+    (_i(r"discussion"), "Discussion"), (_i(r"workshop"), "Workshop"), (_i(r"\bpracti[cs]|\bexercise"), "Practice"),
 )  # fmt: skip
 _NOT_CLASS = _i(
-    r"office\s+hours|consultation|appointment|консультац|при[её]м\w*\s+(?:студент|час)|\bпри[её]м\b|офис\w*\s+час|срсп|help\s+(?:desk|session)|drop-in|student\s+hours|\bdue\b|deadline|submit|сда[тёюч]|дедлайн|exam|midterm|экзамен|рубежн|quiz|контрольн|библиотек\w+\s+работает|library\s+hours|hotline"
+    r"office\s+hours|\bhours\s*:|consultation|appointment|консультац|при[её]м\w*\s+(?:студент|час)|\bпри[её]м\b|офис\w*\s+час|срсп|help\s+(?:desk|session)|drop-in|student\s+hours|\bdue\b|deadline|submit|сда[тёюч]|дедлайн|exam|midterm|экзамен|рубежн|quiz|контрольн|библиотек\w+\s+работает|library\s+hours|hotline"
 )
 
 
@@ -429,6 +443,8 @@ def _class_text(text: str, heading: str, ref: Reference) -> list[Meeting]:
         return []
     out = []
     begin = 0
+    # "Пн 14:00-15:50 (лекция), Ср 14:00-14:50 (практика)" names the kind after the time.
+    after = class_kind(text[: times[0].start]) == "class" and class_kind(text[times[0].end : times[1].start if len(times) > 1 else len(text)]) != "class"
     for i, t in enumerate(times):
         end = times[i + 1].start if i + 1 < len(times) else len(text)
         near = [d for d in days if begin <= d.start < t.start] or [d for d in days if t.end <= d.start < end]
@@ -441,9 +457,10 @@ def _class_text(text: str, heading: str, ref: Reference) -> list[Meeting]:
         tail_end = min([d.start for d in days if d.start >= t.end] + [end])
         tail = text[t.end : tail_end]
         spot = find_location(tail) or find_location(lead, codes=False)
-        words = next((w for w in (lead, tail, heading) if class_kind(w) != "class"), "")
+        earlier = out[-1].words if out else tail  # "lectures (Tue 11:00–12:00; Fri 9:00–10:00)"
+        words = next((w for w in ((tail, lead) if after else (lead, earlier)) + (heading,) if class_kind(w) != "class"), "")
         out.append(Meeting(class_kind(words), words, chosen, daytime(t.time), daytime(t.until or t.time), spot[2] if spot else ""))
-        begin = t.end
+        begin = tail_end if after else t.end + (room[1] if (room := find_location(tail)) else 0)
     return out
 
 

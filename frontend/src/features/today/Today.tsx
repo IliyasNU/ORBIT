@@ -9,6 +9,7 @@ import type { HabitToday, Task, Today as TodayData } from '@/api/types'
 import { Page, PageTitle, Section } from '@/app/Page'
 import { refresh } from '@/app/query'
 import { savePrefs, useContextOf, useMe, usePrefs } from '@/app/session'
+import { NotificationBell } from '@/features/notifications/Bell'
 import { InlineCapture } from '@/features/tasks/Capture'
 import { TaskList } from '@/features/tasks/TaskList'
 import { useOpenTask } from '@/features/tasks/TaskRow'
@@ -16,7 +17,7 @@ import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { isoDay, useFormat } from '@/lib/format'
 import { useNow, useToday } from '@/lib/now'
-import { Button, DatePicker, IconButton, Skeleton, TaskCheck } from '@/ui'
+import { Button, DatePicker, IconButton, Skeleton, TaskCheck, useCompact } from '@/ui'
 import { Agenda, entries } from './Agenda'
 import { DayArc } from './DayArc'
 
@@ -25,11 +26,12 @@ export default function Today() {
   const f = useFormat()
   const me = useMe()
   const today = useToday()
+  const compact = useCompact()
   const { data: view } = useTodayView()
 
   if (me?.away_since && me.preferences.welcome_back) return <Navigate to="/back" replace />
   return (
-    <Page name={t.today.title} width="wide">
+    <Page name={t.today.title} width="wide" actions={compact && <NotificationBell />}>
       <div className="mx-auto max-w-220">
         <PageTitle>{f.full(today)}</PageTitle>
         {view ? <Body view={view} /> : <Loading />}

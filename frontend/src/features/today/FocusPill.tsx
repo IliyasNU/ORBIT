@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { data, http } from '@/api/client'
+import { keys } from '@/api/keys'
 import { useFocusActions } from '@/api/planner'
 import { useContextOf } from '@/app/session'
 import { useOpenTask } from '@/features/tasks/TaskRow'
@@ -13,7 +14,7 @@ import { IconButton, Menu } from '@/ui'
 /** The running focus session. Present on every screen, never in the way. */
 export function FocusPill() {
   const t = useT()
-  const { data: focus } = useQuery({ queryKey: ['today', 'focus'], queryFn: () => data(http.GET('/api/focus')), staleTime: 30_000 })
+  const { data: focus } = useQuery({ queryKey: keys.focus, queryFn: () => data(http.GET('/api/focus')), staleTime: 30_000 })
   const { stop } = useFocusActions()
   const { show } = useOpenTask()
   const contextOf = useContextOf()

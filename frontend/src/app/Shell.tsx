@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Dialog as D } from 'radix-ui'
 import { lazy, Suspense, useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useNotifications } from '@/features/notifications/Bell'
 import { CaptureDialog } from '@/features/tasks/Capture'
 import { FocusPill } from '@/features/today/FocusPill'
 import { TaskPanel } from '@/features/tasks/TaskPanel'
@@ -76,6 +77,7 @@ export function Shell() {
 function Tabs() {
   const t = useT()
   const drawer = useUi((s) => s.drawer)
+  const unread = !!useNotifications().data?.unread
   const { pathname } = useLocation()
   // biome-ignore lint: close the menu whenever the page changes
   useEffect(() => { ui().set({ drawer: false }) }, [pathname])
@@ -92,7 +94,7 @@ function Tabs() {
           <span className="grid size-11 place-items-center rounded-full bg-ink text-inverse transition-transform active:scale-94"><Plus size={20} weight="bold" /></span>
         </button>
         <NavLink to="/tasks" className={tab}>{({ isActive }) => <><CheckCircle size={22} weight={isActive ? 'fill' : 'regular'} />{t.nav.tasks}</>}</NavLink>
-        <button type="button" className={tab} onClick={() => ui().set({ drawer: true })}><List size={22} />{t.nav.menu}</button>
+        <button type="button" className={cx(tab, 'relative')} onClick={() => ui().set({ drawer: true })}><List size={22} />{t.nav.menu}{unread && <span className="absolute left-1/2 top-2 ml-2 size-1.75 rounded-full bg-sun ring-2 ring-canvas" />}</button>
       </nav>
       <D.Root open={drawer} onOpenChange={(o) => ui().set({ drawer: o })}>
         <D.Portal>

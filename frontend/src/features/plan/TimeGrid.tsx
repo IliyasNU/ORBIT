@@ -1,6 +1,6 @@
 import { ArrowsClockwise, Check, PushPin } from '@phosphor-icons/react'
 import { addDays, isSameDay } from 'date-fns'
-import { type ReactNode, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Task } from '@/api/types'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
@@ -92,12 +92,13 @@ export function TimeGrid({
       const result = live.current
       live.current = null
       setDrag(null)
-      if (commit && active && result) {
-        // The click that follows a drag must not open the item.
-        window.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault() }, { capture: true, once: true })
-        setTimeout(() => window.dispatchEvent(new Event('orbit:drag-end')), 0)
-        done(result)
+      if (active) {
+        // The click that ends a drag, finished or cancelled, must not open the item.
+        const swallow = (ev: Event) => { ev.stopPropagation(); ev.preventDefault() }
+        window.addEventListener('click', swallow, { capture: true, once: true })
+        window.addEventListener('pointerdown', () => window.removeEventListener('click', swallow, true), { capture: true, once: true })
       }
+      if (commit && active && result) done(result)
     }
     const up = () => finish(true)
     const cancel = () => finish(false)
@@ -252,20 +253,13 @@ function ItemView({
   // Whole lines only: whatever does not fit disappears completely instead of being cut in half.
   const tight = height < 44
   const lines = Math.max(1, Math.floor((height - (tight ? 4 : 7)) / 16))
-  // After a drag the pointer may still rest on the item; opening it would be a surprise.
-  const quiet = useRef(false)
-  useEffect(() => {
-    const mark = () => { quiet.current = true; setTimeout(() => { quiet.current = false }, 60) }
-    window.addEventListener('orbit:drag-end', mark)
-    return () => window.removeEventListener('orbit:drag-end', mark)
-  }, [])
   return (
     <div
       ref={ref} data-hue={item.hue} data-item={item.key} role="button" tabIndex={0} aria-label={`${item.title}, ${label}`} style={style}
-      onPointerDown={onPointerDown} onClick={() => { if (!quiet.current) onPick(ref.current!) }}
+      onPointerDown={onPointerDown} onClick={() => onPick(ref.current!)}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(ref.current!) } }}
       className={cx(
-        'group/item absolute select-none overflow-hidden rounded-md text-xs leading-4 hyphens-auto [overflow-wrap:anywhere] outline-offset-1 [-webkit-touch-callout:none]',
+        'group/item @container absolute select-none overflow-hidden rounded-md text-xs leading-4 hyphens-auto [overflow-wrap:anywhere] outline-offset-1 [-webkit-touch-callout:none]',
         dragging ? 'z-30 shadow-pop transition-[top,left,height] duration-75' : 'transition-[box-shadow,opacity]',
         item.type === 'event' && 'bg-hue-soft pl-2.75 text-hue-ink hover:shadow-[inset_0_0_0_1px_var(--hue-line)]',
         item.type === 'block' && 'bg-canvas pl-2 text-ink shadow-[inset_0_0_0_1px_var(--hue-line)] hover:shadow-[inset_0_0_0_1px_var(--hue)]',
@@ -281,7 +275,8 @@ function ItemView({
         {draft?.change === 'moved' && <ArrowsClockwise size={11} className="mr-1 inline align-[-1px] text-ink-3" />}
         {item.title}
       </span>
-      <span className={cx('tabular-nums', item.type === 'event' ? 'opacity-75' : 'text-ink-3', compact ? 'shrink-0' : 'block truncate')}>{compact ? label.split('–')[0] : label}{!compact && place ? ` · ${place}` : ''}</span>
+      <span className={cx('tabular-nums', item.type === 'event' ? 'opacity-75' : 'text-ink-3', compact ? 'shrink-0' : 'block truncate')}>{compact ? label.split('–')[0] : label}{!compact && place && <span className="@max-[150px]:hidden"> · {place}</span>}</span>
+      {!compact && place && lines > 3 && <span className="hidden truncate opacity-75 @max-[150px]:block">{place}</span>}
       </div>
       {block?.pinned && !compact && !done && <PushPin size={11} className="absolute bottom-1.5 right-1.5 text-ink-4" aria-label={t.plan.pinned} />}
       {onResize && <span onPointerDown={onResize} className="absolute inset-x-0 bottom-0 h-1.75 cursor-ns-resize touch:hidden" />}

@@ -197,6 +197,8 @@ _RANGE_GAP = _i(
 )
 _ANY_WEEKDAY = _i(rf"(?<!\w)(?:{_WEEKDAY})(?!\w)")
 _LEADING_WEEKDAY = _i(rf"\b(?:{_WEEKDAY})\b\.?\s*[,(]?\s*(?:the\s+)?$")
+# "T 1/19", "Th 3/11": American course schedules
+_LETTER_WEEKDAY = re.compile(r"(?:^|[\s|(&,])(Tu|Th|TH|Sa|Su|M|T|W|R|F)\.?\s*$")
 _TRAILING_WEEKDAY = _i(rf"\s*[,(]?\s*(?:{_WEEKDAY})\b")
 
 # A bare "15.09" is a date after these, and an exercise or section number after those.
@@ -387,8 +389,11 @@ def _slashed(text: str, m: re.Match[str], ref: Reference) -> _Raw | None:
         return None
     use_month_first = month_first and (ref.month_first or not day_first)
     both = day_first and month_first and a != b
-    weekday = _weekday_of(_LEADING_WEEKDAY.search(text, 0, m.start())) or _weekday_of(
-        _TRAILING_WEEKDAY.match(text, m.end())
+    letter = _LETTER_WEEKDAY.search(text, 0, m.start())
+    weekday = (
+        _weekday_of(_LEADING_WEEKDAY.search(text, 0, m.start()))
+        or _weekday_of(_TRAILING_WEEKDAY.match(text, m.end()))
+        or (_COMPACT_DAYS[letter[1].casefold()] if letter else None)
     )
     if both and weekday and year:
         fits = [make_date(year, b, a), make_date(year, a, b)]
@@ -497,7 +502,8 @@ def looks_month_first(text: str, ref: Reference = Reference()) -> bool:
 
 def _doubtful_fraction(text: str, m: re.Match[str]) -> bool:
     head = text[: m.start()]
-    return not (_DATE_CUE.search(head) or _LEADING_WEEKDAY.search(head) or re.search(r"(?:^|[|\n])\s*$", head))
+    named = _LEADING_WEEKDAY.search(head[-24:]) or _LETTER_WEEKDAY.search(head[-8:])
+    return not (named or _DATE_CUE.search(head[-24:]) or re.search(r"(?:^|[|\n])\s*$", head[-8:]))
 
 
 # --- times -----------------------------------------------------------------------------------------

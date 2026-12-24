@@ -2,6 +2,7 @@ import { assistant } from './assistant'
 import { auth } from './auth'
 import { common } from './common'
 import { courses } from './courses'
+import { databases } from './databases'
 import { goals } from './goals'
 import { imports } from './imports'
 import { insights } from './insights'
@@ -15,4 +16,4 @@ import { tasks } from './tasks'
 import { today } from './today'
 import { wishlist } from './wishlist'
 
-export const ru = { ...assistant, ...auth, ...common, ...courses, ...goals, ...imports, ...insights, ...notifications, ...onboarding, ...pages, ...plan, ...projects, ...settings, ...tasks, ...today, ...wishlist }
+export const ru = { ...assistant, ...auth, ...common, ...courses, ...databases, ...goals, ...imports, ...insights, ...notifications, ...onboarding, ...pages, ...plan, ...projects, ...settings, ...tasks, ...today, ...wishlist }

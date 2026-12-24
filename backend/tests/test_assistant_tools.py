@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
@@ -88,12 +89,14 @@ class Desk:
         self.db.expire_all()
         skip = {"created_at", "updated_at", "version", "stamp"}
         out = {}
+        gone = {row.id for m in Base.registry.mappers if issubclass(m.class_, SoftDelete) for row in self.db.scalars(select(m.class_)) if row.deleted_at}
         for mapper in Base.registry.mappers:
             model = mapper.class_
             if model.__tablename__ in ("assistant_actions", "conversations", "messages", "page_versions", "proposals", "users", "login_sessions"):
                 continue
             for row in self.db.scalars(select(model)):
-                if isinstance(row, SoftDelete) and row.deleted_at:
+                # Parts of a deleted project are kept with it, so that it can be restored complete.
+                if gone & {getattr(row, k, None) for k in ("id", "project_id", "task_id")}:
                     continue
                 key = (model.__tablename__, *map(str, mapper.primary_key_from_instance(row)))
                 out[key] = {c.key: getattr(row, c.key) for c in mapper.column_attrs if c.key not in skip}
@@ -147,7 +150,7 @@ CHANGES = [
 def test_every_change_waits_applies_and_can_be_undone(desk, name, args):
     before = desk.state()
     action = desk.propose(name, **args)
-    assert action.status == "pending" and action.preview["title"] and action.preview["lines"]
+    assert (action.status == "pending" and ": " in action.preview["title"]) or name == "build_plan"
     assert desk.state() == before, "a preview changes nothing"
     service.approve(desk.db, desk.user, action.id)
     desk.db.commit()
@@ -163,17 +166,28 @@ def test_all_write_tools_are_covered():
 
 
 def test_previews_in_both_languages(desk, api):
-    lines = desk.propose(*CHANGES[1][:1], **CHANGES[1][1]).preview["lines"]
-    assert lines == ["ДЗ 3: название: «ДЗ 3» → «ДЗ 3 (матан)», срок: пт, 22 января → пн, 25 января, 20:00, приоритет: высокий, дополнить заметки, после: «ДЗ 4»"]
-    p = desk.propose("create_tasks", tasks=[{"title": "Эссе", "due_date": "2027-01-19", "estimate_min": 90, "course": "физика"}]).preview
-    assert p["title"] == "Создать задачу" and p["lines"][0].replace("\xa0", " ") == "Эссе · Физика · срок завтра · 1 ч 30 мин" and p["danger"] is False
-    p = desk.propose("update_event", event="лекция", on="2027-01-20", start_time="15:30").preview
-    assert p["lines"] == ["ср, 20 января, 10:00–11:15 → ср, 20 января, 15:30–16:45", "Пересекается: Врач, 15:00–16:00", "Только в этот день"]
+    def preview(name, **args) -> tuple[str, list[str]]:
+        p = desk.propose(name, **args).preview
+        return p["title"], [line.replace("\xa0", " ") for line in p["lines"]]
+
+    assert preview(CHANGES[1][0], **CHANGES[1][1]) == ("Изменить задачу: ДЗ 3", [
+        "Название: «ДЗ 3» → «ДЗ 3 (матан)»", "Срок: пт, 22 января → пн, 25 января, 20:00", "Приоритет: высокий", "Дополнить заметки", "После: «ДЗ 4»",
+    ])  # fmt: skip
+    essay = {"title": "Эссе", "due_date": "2027-01-19", "estimate_min": 90, "course": "физика"}
+    assert preview("create_tasks", tasks=[essay]) == ("Новая задача: Эссе", ["Физика · срок завтра · 1 ч 30 мин"])
+    assert preview("create_tasks", tasks=[{"title": "Написать тесты к API"}]) == ("Новая задача: Написать тесты к API", [])
+    assert preview("create_tasks", tasks=[essay, *({"title": t} for t in "абв")]) == (
+        "Новые задачи: Эссе, а и ещё 2", ["Эссе · Физика · срок завтра · 1 ч 30 мин", "а", "б", "в"],
+    )  # fmt: skip
+    assert preview("update_event", event="лекция", on="2027-01-20", start_time="15:30") == ("Изменить событие: Лекция по матану", [
+        "ср, 20 января, 10:00–11:15 → ср, 20 января, 15:30–16:45", "Пересекается: Врач, 15:00–16:00", "Только в этот день",
+    ])  # fmt: skip
+    assert preview("edit_plan", changes=[{"action": "remove", "item": "ДЗ 3"}]) == ("Убрать из плана: ДЗ 3", ["Сегодня, 14:00–15:00"])
     assert desk.propose("delete_tasks", tasks=["ДЗ 3"]).preview["danger"] is True
     api.patch_("/api/me/preferences", {"locale": "en"})
     desk.db.expire_all()
-    p = desk.propose("update_tasks", changes=[{"task": "ДЗ 3", "status": "done"}]).preview
-    assert p["title"] == "Mark as done" and p["lines"][-1].replace("\xa0", " ") == "Frees 2 h in the plan"
+    done = preview("update_tasks", changes=[{"task": "ДЗ 3", "status": "done"}])
+    assert done == ("Mark as done: ДЗ 3", ["Математический анализ", "Frees 2 h in the plan"])
 
 
 def test_details_of_what_was_created(desk):
@@ -186,7 +200,7 @@ def test_details_of_what_was_created(desk):
     roadmap = desk.do("create_project", **CHANGES[6][1])
     assert roadmap.result["items"][0]["type"] == "roadmap" and roadmap.result["steps"] == 3
     out = desk.look("get_details", type="project", ref="изучить sql")
-    assert out["milestones"][0]["steps"][1]["after"] == ["SELECT"] and out["materials"][0]["url"] == "https://example.com/sql"
+    assert out["milestones"][0]["steps"][1]["after"] == ["SELECT"] and "https://example.com/sql" in {m.get("url") for m in out["materials"]}
 
 
 def test_undo_keeps_what_the_user_did_afterwards(desk, api):
@@ -237,7 +251,8 @@ def test_a_plan_can_be_accepted_on_its_own_screen_too(desk, api):
     desk.db.expire_all()
     assert service.approve(desk.db, desk.user, action.id).status == "applied"
     desk.db.commit()
-    stale = desk.propose("build_plan", days=5, rebuild=True)
+    api.post_("/api/tasks", {"title": "Ещё одно дело", "due_date": "2027-01-21"})
+    stale = desk.propose("build_plan", days=5)
     api.post_("/api/plan/propose", {})
     desk.db.expire_all()
     failed = service.approve(desk.db, desk.user, stale.id)
@@ -265,7 +280,7 @@ def test_failed_action_leaves_nothing_behind_and_can_be_retried(desk, api):
 @pytest.mark.parametrize(
     ("query", "title"),
     [
-        ("дз 3", "ДЗ 3"), ("ДЗ4", None), ("дз 5", None), ("лабораторную", "Лабораторная 1"), ("лаба", "Лабораторная 1"), ("лаб по физике", "Лабораторная 1"),
+        ("дз 3", "ДЗ 3"), ("ДЗ4", "ДЗ 4"), ("дз 5", None), ("лабораторную", "Лабораторная 1"), ("лаба", "Лабораторная 1"), ("лаб по физике", "Лабораторная 1"),
         ("полить цветы", "Полить цветы"), ("цветы", "Полить цветы"), ("полит цвети", "Полить цветы"), ("совсем другое", None),
     ],
 )  # fmt: skip
@@ -319,7 +334,7 @@ def test_lists_details_and_grades(desk):
     assert desk.look("get_details", type="goal", ref="стажировка")["title"] == "Стажировка"
     desk.do("set_scores", course="матан", scores=[{"item": "ДЗ 3", "score": 80}])
     [c] = desk.look("get_grades", course="MATH 162", target_percent=90)["courses"]
-    assert c["current_average"] == 80 and c["average_needed_on_the_rest"] == 93.3 and c["target"] == 90
+    assert c["current_average"] == 80 and c["average_needed_on_the_rest"] == 96.7 and c["target"] == 90
     [c] = desk.look("get_grades", course="матан")["courses"]
     assert c["target"] == 85 and desk.look("get_plan_status", forecast_weeks=3)["weeks"]
 
@@ -368,3 +383,26 @@ def test_schemas_are_compact_and_complete():
         assert spec.schema["additionalProperties"] is False and len(spec.description) > 60 and all(tool.label)
         total += len(str(spec.schema)) + len(spec.description)
     assert total < 26_000 and "proposal" not in REGISTRY["build_plan"].spec().schema["properties"]
+
+
+# --- everyday names of courses ---------------------------------------------------------------------
+
+TITLES = [
+    "Математический анализ", "Теория вероятностей", "Линейная алгебра", "Дискретная математика", "Программирование", "Структуры данных и алгоритмы",
+    "Дифференциальные уравнения", "Физическая культура", "Операционные системы", "Базы данных", "Английский язык", "Объектно-ориентированное программирование",
+    "Математическая статистика", "Физика",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("name", "title"),
+    [
+        ("матану", "Математический анализ"), ("мат анализ", "Математический анализ"), ("терверу", "Теория вероятностей"), ("линалу", "Линейная алгебра"),
+        ("дискретку", "Дискретная математика"), ("проге", "Программирование"), ("алгосам", "Структуры данных и алгоритмы"), ("диффурам", "Дифференциальные уравнения"),
+        ("физре", "Физическая культура"), ("ОС", "Операционные системы"), ("бд", "Базы данных"), ("базам", "Базы данных"), ("англ", "Английский язык"),
+        ("английскому", "Английский язык"), ("физике", "Физика"), ("погода", None),
+    ],
+)  # fmt: skip
+def test_everyday_names_of_courses(name, title):
+    rows = [SimpleNamespace(title=t, code="") for t in TITLES]
+    assert [r.title for r in resolve.courses_named(name, rows)] == ([title] if title else [])

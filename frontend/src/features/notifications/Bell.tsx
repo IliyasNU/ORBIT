@@ -14,13 +14,15 @@ type Item = Schemas['NotificationOut']
 type List = Schemas['NotificationsOut']
 const ICON: Record<Item['kind'], Icon> = { digest: SunHorizon, event: CalendarBlank, block: Timer, deadline: FlagBanner, reminder: Clock, review: CalendarCheck, plan: CalendarBlank }
 
+export const useNotifications = () => useQuery({ queryKey: ['notifications'], queryFn: () => data(http.GET('/api/notifications')), refetchInterval: 60_000 })
+
 /** A quiet list. The only signal is a small sun; there is no number to work down. */
 export function NotificationBell() {
   const t = useT()
   const f = useFormat()
   const nav = useNavigate()
   const [open, setOpen] = useState(false)
-  const { data: list } = useQuery({ queryKey: ['notifications'], queryFn: () => data(http.GET('/api/notifications')), refetchInterval: 60_000 })
+  const { data: list } = useNotifications()
   const items = list?.items ?? []
 
   const markRead = (ids?: string[]) => {

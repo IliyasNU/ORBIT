@@ -62,7 +62,7 @@ export function Dropzone({ onFiles, onText, busy, small }: { onFiles: (f: File[]
   return (
     <div className={cx('flex items-center rounded-xl border-[1.5px] border-dashed transition-colors', over ? 'border-sun bg-sun-soft' : 'border-line-strong', small ? 'gap-3 px-4 py-2.5' : 'flex-col px-6 py-12 text-center max-sm:py-9')}>
       <input ref={input} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { const files = [...(e.target.files ?? [])]; if (files.length) onFiles(files); e.target.value = '' }} />
-      <FileArrowUp size={small ? 18 : 28} weight="light" className={over ? 'text-sun-ink' : 'text-ink-3'} />
+      <FileArrowUp size={small ? 18 : 28} className={over ? 'text-sun-ink' : 'text-ink-3'} />
       <div className={cx(small ? 'min-w-0 flex-1' : 'mt-3')}>
         <div className={cx(!small && 'font-medium')}>{over ? t.imports.dropActive : small ? t.imports.addMore : <><span className="touch:hidden">{t.imports.drop}</span><span className="hidden touch:inline">{t.imports.dropTouch}</span></>}</div>
         {!small && <div className="mt-0.5 text-sm text-ink-3">{t.imports.formats}</div>}

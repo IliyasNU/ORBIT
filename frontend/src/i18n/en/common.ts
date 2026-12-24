@@ -44,6 +44,7 @@ export const common: Pick<Dictionary, 'common' | 'dates' | 'hues' | 'kinds' | 'p
     ai_auth: 'The provider rejected the key', ai_rate_limited: 'The provider asks to wait', ai_unavailable: 'The provider is unavailable right now', ai_refused: 'The model declined to answer',
     ai_key_missing: 'The API key is missing', ai_model_missing: 'The model is missing', ai_address_not_allowed: 'This address cannot be used', invalid_push_endpoint: 'The browser sent an unsuitable address', push_unreachable: 'The notification service is unavailable', file_missing: 'The file is not in the storage', bad_upload: 'The file did not upload, please try again', 
     ai_too_long: 'The answer became too long', ai_bad_response: 'The provider sent an unexpected answer', invalid_preferences: 'This value does not work', focus_needs_task: 'Pick a task to focus on',
-    bad_archive: 'This is not an ORBIT archive, or it is damaged',
+    bad_archive: 'This is not an ORBIT archive, or it is damaged', invalid_archive: 'This is not an ORBIT archive, or it is damaged. Nothing was changed', page_cycle: 'A page cannot be placed inside itself', invalid_parent: 'It cannot be moved here', page_too_large: 'The page is too large, please split it',
+    too_many_rows: 'Too many rows for one table', too_many_columns: 'Too many columns', too_many_pages: 'Too many pages', not_a_csv: 'This is not a CSV table', empty_csv: 'The file has no rows', file_empty: 'The file is empty', file_in_use: 'The file is used on pages', invalid_value: 'This value does not fit the property',
   },
 }

@@ -6,7 +6,7 @@ export const plan = {
     unplannedTitle: 'Ждут места', unplannedHint: 'Перетащите задачу в расписание', unplannedEmpty: 'Все ближайшие задачи уже в плане', newEvent: 'Новое событие', newBlock: 'Блок', allDay: 'Весь день', focusLoad: (a: string, b: string) => `${a} из ${b}`,
     pinned: 'Закреплён вручную', pin: 'Закрепить', unpin: 'Разрешить двигать', removeBlock: 'Убрать из плана', blockRemoved: 'Блок убран', openTask: 'Открыть задачу', whyHere: 'Почему здесь',
     proposal: {
-      title: 'Предложение', text: 'Пока это только набросок. Блоки можно двигать и убирать.', apply: 'Принять', discard: 'Отклонить', applied: 'План принят', discarded: 'Предложение отклонено', undone: 'Прежний план возвращён',
+      title: 'Предложение', text: 'Пока это только набросок. Блоки можно двигать и убирать.', apply: 'Принять', discard: 'Отклонить', applied: 'План принят', auto: 'План подправлен автоматически', autoText: (added: number, moved: number, removed: number) => [added && `добавлено: ${added}`, moved && `перенесено: ${moved}`, removed && `убрано: ${removed}`].filter(Boolean).join(' · '), discarded: 'Предложение отклонено', undone: 'Прежний план возвращён',
       changes: (a: number, m: number, r: number) => [a && `новых: ${a}`, m && `перенесено: ${m}`, r && `убрано: ${r}`].filter(Boolean).join(' · '), noChanges: 'План в порядке, менять нечего', kept: (x: number) => `без изменений: ${x}`,
       total: (d: string, x: number) => `${d} работы, ${n(x, 'задача', 'задачи', 'задач')}`, intensity: 'Темп', light: 'Спокойнее', normal: 'Обычный', intense: 'Плотнее', skippedSome: (x: number) => `Не вошло: ${n(x, 'блок', 'блока', 'блоков')}, время уже занято`,
       unplaced: 'Не помещается', unplacedText: 'Честно: на это не хватает времени. Что можно сделать:', moveDue: 'Сдвинуть срок', reduce: 'Уменьшить время', letGo: 'Отпустить', missing: (d: string) => `не хватает ${d}`, missingWeekly: (d: string) => `не помещается ${d} защищённого времени`, reduceWeekly: 'Изменить норму в неделю', moveUndone: 'Набросок обновлён',
@@ -20,7 +20,7 @@ export const plan = {
     event: {
       edit: 'Изменить событие', create: 'Событие', title: 'Название', where: 'Место', notes: 'Заметки', busy: 'Занимает время', busyHint: 'План обходит это время стороной', repeat: 'Повтор', until: 'До', starts: 'Начало', ends: 'Конец', kind: 'Тип', course: 'Курс',
       scopeTitle: 'Повторяющееся событие', scopeEdit: 'Что изменить?', scopeDelete: 'Что удалить?', this: 'Только это', following: 'Это и следующие', all: 'Все', deleted: 'Событие удалено', deletedOne: 'Занятие отменено', external: 'Из внешнего календаря', every: (days: string) => `Каждую неделю: ${days}`,
-      weekdays: 'Дни недели', never: 'Не повторять', daily: 'Каждый день', weekly: 'Каждую неделю', biweekly: 'Раз в две недели', monthly: 'Каждый месяц', moved: 'Перенесено',
+      weekdays: 'Дни недели', never: 'Не повторять', daily: 'Каждый день', weekly: 'Каждую неделю', biweekly: 'Раз в две недели', monthly: 'Каждый месяц', moved: 'Перенесено', movedTo: (day: string, time: string) => `Перенесено: ${day}, ${time}`,
     },
     term: {
       title: 'Нагрузка по неделям', text: 'Сколько работы ожидается и сколько времени на неё есть', capacity: 'доступно', demand: 'ожидается', deadlines: 'Сроки', busy: 'Плотная неделя', week: (x: number) => `${x} неделя`, today: 'сейчас', other: 'Остальное', breakName: 'Каникулы',

@@ -254,4 +254,106 @@ Final    (Apr 29, 9 am) 30%
 The two lowest homework scores and the lowest quiz score will be dropped.
 """
 
+US_TABLE = """\
+# HIST 210: The Silk Roads
+Professor Helen Wu | hwu@liberal.example | Office Hours T/Th 1-2 | Spring 2027
+Meets T/Th 11:00-12:15, Morse Hall 204
+
+### Requirements
+Map quiz (5%), Two short papers (20% each), Midterm (20%), Final exam (25%), Discussion section (10%)
+Late papers drop one third of a letter grade per day.
+
+### Class Schedule (subject to change)
+| Date | Topic | Reading | Due |
+|---|---|---|---|
+| T 1/19 | Introduction | none | |
+| Th 1/21 | Geography of Eurasia | Frankopan, ch. 1 | |
+| T 1/26 | Sogdian merchants | Frankopan, ch. 2 | Map quiz |
+| Th 1/28 | Religions on the move | Hansen, 25-55 | |
+| T 2/9 | Tang cosmopolitanism | Hansen, 140-167 | Paper 1 due |
+| T 3/2 | Mongol peace | Weatherford, ch. 8 | |
+| Th 3/4 | MIDTERM (in class) | | |
+| T 3/9 & Th 3/11 | NO CLASS - Spring Break | | |
+| Th 4/15 | Rediscovery | Hopkirk, ch. 1 | Paper 2 due |
+| T 5/4 | Final exam 8:00-10:00 am | | |
+"""
+
+UK_STYLE = """\
+Module: Introduction to Computer Networks
+Module code: COMP2042    Credits: 20    Semester 2, 2026-27
+Module convenor: Dr Priya Nair (priya.nair@uk.example)
+
+Teaching: two one-hour lectures (Tuesday 11:00-12:00 LT3; Friday 09:00-10:00 LT3) and a two-hour lab (Wednesday 14:00-16:00, Lab A32) every week.
+Teaching starts on Monday 25 January 2027. The Easter break is from 22 March to 11 April.
+
+Assessment
+Coursework 1 (20%): socket programming. Deadline: 4pm Thursday 18 February 2027 (Week 4). Expected effort: about 15 hours.
+Coursework 2 (30%): protocol design, group of three. Deadline: 4pm Thursday 22 April 2027.
+Examination (50%): two hours, May/June examination period, date to be announced by the Examinations Office.
+
+Work submitted late is subject to a penalty of 5% per working day. Extenuating circumstances forms must reach the office within 7 days.
+
+Reading list
+Kurose, J. and Ross, K. (2021) Computer Networking: A Top-Down Approach. 8th edn. Pearson.
+"""
+
+RU_WEEKLY = """\
+Курс «Алгоритмы и структуры данных», ФПМИ, весна 2027
+Лектор Дмитрий Волков, dvolkov@fpmi.example, телеграм @volkov_algo
+Лекции по субботам 10:00–11:30 онлайн, семинары по средам 18:30–20:00, ауд. 517.
+
+Правила
+Каждую неделю выдаётся домашнее задание. Дедлайн — воскресенье, 23:59 той же недели, если не указано иное.
+Опоздание меньше суток — минус 30 %, дальше задание не принимается.
+
+Оценка = 0.4 × ДЗ + 0.2 × КР + 0.4 × Экзамен
+
+План
+Неделя 1 (8–14 февраля). Сложность, рекурсия. ДЗ 1
+Неделя 2 (15–21 февраля). Сортировки. ДЗ 2
+Неделя 3 (22–28 февраля). Кучи и очередь с приоритетом. ДЗ 3
+Неделя 4 (1–7 марта). Хеш-таблицы. ДЗ 4, контрольная работа на семинаре
+Неделя 5 (8–14 марта). Деревья поиска. ДЗ 5
+Неделя 6 (15–21 марта). Графы: обходы. ДЗ 6
+Экзамен 27 марта в 11:00, онлайн, 2 часа.
+"""
+
+MIXED_POINTS = """\
+ECON 201 Principles of Microeconomics
+Instructor Marat Suleimenov, marat.s@econ.example. Classroom 2.105. Sections meet Mon and Thu, 13:00-14:15.
+Semester runs 18 January to 30 April 2027.
+
+Your grade (1000 points)
+Problem sets 5 x 40 = 200 points
+Two midterms 200 points each
+Team case 100 points
+Final 300 points
+
+Problem set 1: 1 Feb. Problem set 2: 15 Feb. Problem set 3: 8 Mar. Problem set 4: 5 Apr. Problem set 5: 19 Apr. All problem sets are due at 13:00, before class.
+Midterm 1 will be given on Thursday, February 25, in class. Midterm 2 is on Thursday, April 8, in class.
+Team case presentations take place on April 26 and 29.
+The final exam is scheduled for May 10, 09:00-11:00 in the Sports Hall.
+Missing a midterm without a doctor's note means zero points. Regrade requests are accepted until May 14.
+"""
+
+BILINGUAL = """\
+СИЛЛАБУС / SYLLABUS
+Курс / Course: Базы данных (Databases), CSE-2207
+Преподаватель / Instructor: Aliya Bekova, PhD, a.bekova@aitu.example
+Кредиты / Credits: 5
+Аудитория / Room: C1.3.320, Пт 08:00-10:50
+Период / Period: 11.01.2027 - 19.03.2027
+
+Оценивание / Grading:
+Регистрационный контроль (Attestation) 1 - 30%
+Регистрационный контроль (Attestation) 2 - 30%
+Финальный экзамен (Final exam) - 40%
+
+Задания / Assignments:
+Assignment 1. ER-модель. Неделя 3
+Assignment 2. SQL DDL/DML. Неделя 5
+Assignment 3. Сложные запросы. Неделя 8
+Final project (защита): 19.03.2027, 08:00
+"""
+
 ALL = {k: v for k, v in globals().items() if k.isupper() and isinstance(v, str)}

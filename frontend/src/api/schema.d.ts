@@ -860,6 +860,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Imports
+         * @description Recent imports without their drafts.
+         */
+        get: operations["imports_list_imports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/apply-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply All Imports
+         * @description Apply several drafts as one change: either all of them or none.
+         */
+        post: operations["imports_apply_all_imports"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Documents
+         * @description Turn documents or pasted text into drafts. A file that cannot be read comes back as `failed`.
+         */
+        post: operations["imports_parse_documents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sample State */
+        get: operations["imports_sample_state"];
+        put?: never;
+        /**
+         * Create Sample
+         * @description Fill the workspace with a demonstration semester that began three weeks ago.
+         */
+        post: operations["imports_create_sample"];
+        /** Remove Sample */
+        delete: operations["imports_remove_sample"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Import */
+        get: operations["imports_get_import"];
+        put?: never;
+        post?: never;
+        /** Discard Import */
+        delete: operations["imports_discard_import"];
+        options?: never;
+        head?: never;
+        /** Update Import */
+        patch: operations["imports_update_import"];
+        trace?: never;
+    };
+    "/api/imports/{import_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Import */
+        post: operations["imports_apply_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Import
+         * @description Remove what the import created. The draft stays, so it can be corrected and applied again.
+         */
+        post: operations["imports_undo_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insights": {
         parameters: {
             query?: never;
@@ -2651,6 +2789,11 @@ export interface components {
              */
             verdict: "buy" | "wait" | "consider" | "none";
         };
+        /** ApplyAll */
+        ApplyAll: {
+            /** Ids */
+            ids: string[];
+        };
         /** AreaIn */
         AreaIn: {
             /**
@@ -2854,6 +2997,18 @@ export interface components {
              */
             file: string;
         };
+        /** Body_imports_parse_documents */
+        Body_imports_parse_documents: {
+            /** Files */
+            files?: string[] | null;
+            /** Kind */
+            kind?: ("syllabus" | "timetable" | "roadmap" | "project" | "notes") | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
         /** Body_pages_import_rows */
         Body_pages_import_rows: {
             /**
@@ -2872,6 +3027,24 @@ export interface components {
         };
         /** Break */
         Break: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
+        /** BreakDraft */
+        BreakDraft: {
             /**
              * End
              * Format: date
@@ -2942,6 +3115,11 @@ export interface components {
         };
         /** CaptureIn */
         CaptureIn: {
+            /**
+             * Ignore
+             * @description Phrases to leave as plain text
+             */
+            ignore?: string[];
             /** Text */
             text: string;
         };
@@ -2999,6 +3177,44 @@ export interface components {
             /** Start */
             start: number;
         };
+        /** ClassDraft */
+        ClassDraft: {
+            /**
+             * End
+             * Format: time
+             */
+            end: string;
+            /**
+             * Include
+             * @default true
+             */
+            include: boolean;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @default class
+             * @enum {string}
+             */
+            kind: "lecture" | "seminar" | "lab" | "class";
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /**
+             * Start
+             * Format: time
+             */
+            start: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Weekdays */
+            weekdays?: number[];
+        };
         /** ClassSeries */
         ClassSeries: {
             /** End */
@@ -3046,6 +3262,23 @@ export interface components {
              * @description Tasks that became available
              */
             unblocked: string[];
+        };
+        /** ComponentDraft */
+        ComponentDraft: {
+            /**
+             * Drop Lowest
+             * @default 0
+             */
+            drop_lowest: number;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Weight
+             * @default 0
+             */
+            weight: number;
         };
         /** ComponentIn */
         ComponentIn: {
@@ -3172,6 +3405,48 @@ export interface components {
             materials: components["schemas"]["MaterialOut"][];
             /** Tasks */
             tasks: components["schemas"]["TaskOut"][];
+        };
+        /** CourseDraft */
+        CourseDraft: {
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /** Color */
+            color?: ("blue" | "orange" | "teal" | "amber" | "pink" | "green" | "violet" | "red" | "cyan" | "slate") | null;
+            /** Credits */
+            credits?: number | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Email
+             * @default
+             */
+            email: string;
+            /**
+             * Instructor
+             * @default
+             */
+            instructor: string;
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /**
+             * Office Hours
+             * @default
+             */
+            office_hours: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
         };
         /** CourseHealth */
         CourseHealth: {
@@ -3472,6 +3747,93 @@ export interface components {
             remove: boolean;
             /** Start At */
             start_at?: string | null;
+        };
+        /** DraftWarning */
+        DraftWarning: {
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /** EntryDraft */
+        EntryDraft: {
+            /**
+             * Class Type
+             * @default
+             * @enum {string}
+             */
+            class_type: "lecture" | "seminar" | "lab" | "";
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /**
+             * Create Course
+             * @default false
+             */
+            create_course: boolean;
+            /**
+             * Date
+             * @description Set for a one-off entry
+             */
+            date?: string | null;
+            /**
+             * End
+             * Format: time
+             */
+            end: string;
+            /**
+             * Every Weeks
+             * @default 1
+             * @enum {integer}
+             */
+            every_weeks: 1 | 2;
+            /** First Week */
+            first_week?: ("odd" | "even") | null;
+            /**
+             * Include
+             * @default true
+             */
+            include: boolean;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @default class
+             * @enum {string}
+             */
+            kind: "class" | "work" | "meeting" | "workout" | "personal" | "event";
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /** Match Course Id */
+            match_course_id?: string | null;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /**
+             * Start
+             * Format: time
+             */
+            start: string;
+            /**
+             * Teacher
+             * @default
+             */
+            teacher: string;
+            /** Title */
+            title: string;
+            /** Uid */
+            uid?: string | null;
+            /** Weekdays */
+            weekdays?: number[];
         };
         /** ErrorEvent */
         ErrorEvent: {
@@ -4193,6 +4555,93 @@ export interface components {
              */
             week: string;
         };
+        /** ImportOut */
+        ImportOut: {
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Draft */
+            draft?: (components["schemas"]["SyllabusDraft"] | components["schemas"]["TimetableDraft"] | components["schemas"]["OutlineDraft"] | components["schemas"]["NotesDraft"]) | null;
+            /** Error */
+            error?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "syllabus" | "timetable" | "roadmap" | "project" | "notes";
+            /** Method */
+            method: string;
+            /** Name */
+            name: string;
+            result?: components["schemas"]["ImportResult"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "applied" | "discarded" | "undone" | "failed";
+        };
+        /**
+         * ImportPatch
+         * @description Either replace the draft with an edited one or read the same document as another kind.
+         */
+        ImportPatch: {
+            /** Draft */
+            draft?: (components["schemas"]["SyllabusDraft"] | components["schemas"]["TimetableDraft"] | components["schemas"]["OutlineDraft"] | components["schemas"]["NotesDraft"]) | null;
+            /** Kind */
+            kind?: ("syllabus" | "timetable" | "roadmap" | "project" | "notes") | null;
+        };
+        /**
+         * ImportResult
+         * @description What applying or undoing did, in numbers, and where to find it.
+         */
+        ImportResult: {
+            /** Course Ids */
+            course_ids?: string[];
+            /**
+             * Created
+             * @description Rows by table, e.g. {"tasks": 14}
+             */
+            created?: {
+                [key: string]: number;
+            };
+            /**
+             * Kept
+             * @description Rows left in place by undo because they are in use
+             */
+            kept?: {
+                [key: string]: number;
+            };
+            /** Page Id */
+            page_id?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /**
+             * Skipped
+             * @description Entries that already existed
+             * @default 0
+             */
+            skipped: number;
+            /** Term Id */
+            term_id?: string | null;
+            /**
+             * Updated
+             * @default 0
+             */
+            updated: number;
+            /** Warnings */
+            warnings?: components["schemas"]["DraftWarning"][];
+        };
         /** Insights */
         Insights: {
             /** Muted */
@@ -4262,6 +4711,52 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ItemDraft */
+        ItemDraft: {
+            /** Component Key */
+            component_key?: string | null;
+            /**
+             * Confidence
+             * @default 1
+             */
+            confidence: number;
+            /** Due Date */
+            due_date?: string | null;
+            /** Due Time */
+            due_time?: string | null;
+            /** Duration Min */
+            duration_min?: number | null;
+            /** Estimate Min */
+            estimate_min?: number | null;
+            /**
+             * Include
+             * @default true
+             */
+            include: boolean;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @default assignment
+             * @enum {string}
+             */
+            kind: "task" | "assignment" | "lab" | "reading" | "quiz" | "exam" | "project" | "presentation" | "step";
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /** Max Score */
+            max_score?: number | null;
+            /**
+             * Source
+             * @description The line of the document this came from
+             * @default
+             */
+            source: string;
+            /** Title */
+            title: string;
+        };
         /** LinkIn */
         LinkIn: {
             /**
@@ -4274,6 +4769,27 @@ export interface components {
              * @enum {string}
              */
             type: "project" | "roadmap" | "course" | "habit" | "task";
+        };
+        /** MaterialDraft */
+        MaterialDraft: {
+            /**
+             * Kind
+             * @default link
+             * @enum {string}
+             */
+            kind: "book" | "article" | "video" | "link";
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /** Title */
+            title: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
         };
         /** MaterialIn */
         MaterialIn: {
@@ -4509,6 +5025,28 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** NotesDraft */
+        NotesDraft: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "notes";
+            /**
+             * Markdown
+             * @default
+             */
+            markdown: string;
+            /** Match Course Id */
+            match_course_id?: string | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Warnings */
+            warnings?: components["schemas"]["DraftWarning"][];
+        };
         /** NotificationOut */
         NotificationOut: {
             /** Body */
@@ -4645,6 +5183,43 @@ export interface components {
             /** Unread */
             unread: number;
             user: components["schemas"]["UserOut"];
+        };
+        /** OutlineDraft */
+        OutlineDraft: {
+            /** Color */
+            color?: ("blue" | "orange" | "teal" | "amber" | "pink" | "green" | "violet" | "red" | "cyan" | "slate") | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "project" | "roadmap";
+            /** Stages */
+            stages?: components["schemas"]["StageDraft"][];
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Target Date */
+            target_date?: string | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Warnings */
+            warnings?: components["schemas"]["DraftWarning"][];
+            /** Weekly Min */
+            weekly_min?: number | null;
+        };
+        /** OutlineEntry */
+        OutlineEntry: {
+            /** Date */
+            date?: string | null;
+            /** Title */
+            title: string;
+            /** Week */
+            week?: number | null;
         };
         /** OutlineItem */
         OutlineItem: {
@@ -5911,6 +6486,22 @@ export interface components {
              */
             set_milestone: boolean;
         };
+        /** ResourceDraft */
+        ResourceDraft: {
+            /**
+             * Kind
+             * @default link
+             * @enum {string}
+             */
+            kind: "book" | "article" | "video" | "link";
+            /** Title */
+            title: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+        };
         /** Restored */
         Restored: {
             /**
@@ -6119,6 +6710,25 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** SampleOut */
+        SampleOut: {
+            /** Course Ids */
+            course_ids: string[];
+            /**
+             * Created
+             * @description Rows by table, e.g. {"tasks": 120}
+             */
+            created: {
+                [key: string]: number;
+            };
+            /** Project Ids */
+            project_ids: string[];
+        };
+        /** SampleState */
+        SampleState: {
+            /** Active */
+            active: boolean;
+        };
         /** SearchHit */
         SearchHit: {
             /** Color */
@@ -6290,6 +6900,22 @@ export interface components {
              */
             name: string;
         };
+        /** StageDraft */
+        StageDraft: {
+            /** Due Date */
+            due_date?: string | null;
+            /** Key */
+            key: string;
+            /** Steps */
+            steps?: components["schemas"]["StepDraft"][];
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Title */
+            title: string;
+        };
         /** StatusOut */
         StatusOut: {
             /**
@@ -6315,6 +6941,36 @@ export interface components {
             /** Provider */
             provider?: ("anthropic" | "openai") | null;
         };
+        /** StepDraft */
+        StepDraft: {
+            /** Depends On */
+            depends_on?: string[];
+            /**
+             * Done
+             * @default false
+             */
+            done: boolean;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimate Min */
+            estimate_min?: number | null;
+            /**
+             * Include
+             * @default true
+             */
+            include: boolean;
+            /** Key */
+            key: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Resources */
+            resources?: components["schemas"]["ResourceDraft"][];
+            /** Title */
+            title: string;
+        };
         /** StorageUsage */
         StorageUsage: {
             /** Bytes */
@@ -6331,6 +6987,33 @@ export interface components {
         StreamEvent: {
             /** Event */
             event: components["schemas"]["TextEvent"] | components["schemas"]["ToolEvent"] | components["schemas"]["ActionEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+        };
+        /** SyllabusDraft */
+        SyllabusDraft: {
+            /** Classes */
+            classes?: components["schemas"]["ClassDraft"][];
+            /** Components */
+            components?: components["schemas"]["ComponentDraft"][];
+            course?: components["schemas"]["CourseDraft"];
+            /** Items */
+            items?: components["schemas"]["ItemDraft"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "syllabus";
+            /**
+             * Match Course Id
+             * @description Existing course this document belongs to
+             */
+            match_course_id?: string | null;
+            /** Materials */
+            materials?: components["schemas"]["MaterialDraft"][];
+            /** Outline */
+            outline?: components["schemas"]["OutlineEntry"][];
+            term?: components["schemas"]["TermDraft"];
+            /** Warnings */
+            warnings?: components["schemas"]["DraftWarning"][];
         };
         /** TaskCreate */
         TaskCreate: {
@@ -6602,6 +7285,23 @@ export interface components {
              */
             title: string;
         };
+        /** TermDraft */
+        TermDraft: {
+            /**
+             * Breaks
+             * @description Holidays named in the document; classes do not repeat on them
+             */
+            breaks?: components["schemas"]["BreakDraft"][];
+            /** End */
+            end?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Start */
+            start?: string | null;
+        };
         /** TermIn */
         TermIn: {
             /** Breaks */
@@ -6737,6 +7437,19 @@ export interface components {
              * @enum {string}
              */
             type: "course" | "project" | "roadmap" | "other";
+        };
+        /** TimetableDraft */
+        TimetableDraft: {
+            /** Entries */
+            entries?: components["schemas"]["EntryDraft"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "timetable";
+            term?: components["schemas"]["TermDraft"];
+            /** Warnings */
+            warnings?: components["schemas"]["DraftWarning"][];
         };
         /** TodayOut */
         TodayOut: {
@@ -9225,6 +9938,318 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    imports_list_imports: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    imports_apply_all_imports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyAll"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    imports_parse_documents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_imports_parse_documents"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    imports_sample_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleState"];
+                };
+            };
+        };
+    };
+    imports_create_sample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleOut"];
+                };
+            };
+        };
+    };
+    imports_remove_sample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    imports_get_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    imports_discard_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    imports_update_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    imports_apply_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    imports_undo_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

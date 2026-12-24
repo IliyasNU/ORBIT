@@ -15,6 +15,8 @@ export function Popover({
       <P.Portal>
         <P.Content
           align={align} side={side} sideOffset={6} collisionPadding={10} onClick={(e) => e.stopPropagation()}
+          // The surface itself takes the focus; jumping to its first button would highlight something nobody asked for.
+          onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus({ preventScroll: true }) }}
           className={cx('pop z-80 rounded-xl bg-raised shadow-pop outline-none', className ?? 'p-3')}
         >
           {children}

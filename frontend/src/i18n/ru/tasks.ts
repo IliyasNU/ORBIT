@@ -19,6 +19,6 @@ export const tasks = {
     repeatOptions: { none: 'Не повторять', daily: 'Каждый день', weekdays: 'По будням', weekly: 'Каждую неделю', biweekly: 'Раз в две недели', monthly: 'Каждый месяц', custom: 'Особое правило' },
     remind: { none: 'Нет', atTime: 'В указанное время', hour: 'За час', day: 'За день', twoDays: 'За два дня', custom: 'Выбрать время' }, pickContext: 'Курс или проект', noOptions: 'Ничего не найдено',
     estimateHint: '1ч 30м', scoreOf: 'из', created: (d: string) => `Создано ${d}`, understood: 'Понято', asEvent: 'Событие', asTask: 'Задача', capture: 'Записать', captured: (title: string) => `Добавлено: ${title}`,
-    captureKeep: 'Добавить ещё', expand: 'Подробнее',
+    notThis: 'Это просто слова', captureKeep: 'Добавить ещё', expand: 'Подробнее',
   },
 }

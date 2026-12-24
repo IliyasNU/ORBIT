@@ -44,7 +44,7 @@ class Group:
 
 
 _PERCENT = _i(r"(?<![\d.,–—-])(?P<n>\d{1,3}(?:[.,]\d{1,2})?)\s*(?:%|проц\w*|per\s?cent\b)")
-_TOTAL = _i(r"^\W*(?:grand\s+|sub)?total\b|^\W*(?:итог(?:о|овая\s+оценка|овый\s+балл)|всего|сумма)\b(?!\w*\s+(?:экзамен|контрол))|^\W*(?:final\s+grade|overall)\W*$")
+_TOTAL = _i(r"^\W*(?:grand\s+|sub)?total\b|^\W*(?:итог(?:о|овая\s+оценка|овый\s+балл)|всего|сумма)\b(?!\w*\s+(?:экзамен|контрол))|^\W*(?:(?:your|the|course|final|overall)\s+)*(?:grade|mark|overall)\W*$|^\W*(?:ваша\s+|итоговая\s+)?оценка\W*$")
 _BONUS = _i(r"\bbonus|extra\s+credit|бонус\w*|дополнительн\w+\s+балл")
 _LIMIT_BEFORE = _i(
     r"(?:at\s+least|no\s+(?:less|more|fewer)\s+than|minimum(?:\s+of)?|maximum(?:\s+of)?|more\s+than|less\s+than|below|above|over|under|up\s+to|than|exceeds?|reach(?:es)?|earn\w*|lose[sn]?|by|"
@@ -52,7 +52,7 @@ _LIMIT_BEFORE = _i(
 )
 _LIMIT_AFTER = _i(
     r"\s*(?:per\s+(?:calendar\s+)?(?:day|hour|week)|(?:a|each|every)\s+day|/\s*day|за\s+кажд\w+|в\s+день|в\s+сутки|or\s+(?:more|higher|above|better|below|less)|и\s+(?:выше|более|ниже|менее)|penalt\w*|late\b|off\b|deduct\w*|reduction|"
-    r"(?:of|от)\s+(?:the\s+|all\s+)?(?:class\w*|lectures?|sessions?|занят\w+|лекци\w+|максимальн\w+)|занят\w+|пропуск\w*|of\s+(?:the|your|its)\s+(?:score|value|mark|points|grade)|absence\w*|similarity|оригинальност\w*|текста)"
+    r"(?:of|от)\s+(?:the\s+|all\s+)?(?:class\w*|lectures?|sessions?|занят\w+|лекци\w+|максимальн\w+)|занят\w+|пропуск\w*|of\s+(?:the|your|its)\s+(?:score|value|mark|points)|absence\w*|similarity|оригинальност\w*|текста)"
 )
 _POLICY = _i(
     r"\blate\b|penalt|\blos(?:e|es|t)\b|deduct|опозда|опоздани|просроч|просрочк|снижа\w+|штраф|вычита|пропусти|пропущ|absen[ct]|attendance\s+(?:below|under|less|falls)|to\s+pass\b|чтобы\s+(?:сдать|получить)|plagiar|плагиат|threshold|допуска\w+|минимальн\w+\s+балл"
@@ -65,6 +65,11 @@ _LEAD_IN = _i(
     r"^.*?(?:consists?\s+of|based\s+(?:up)?on|composed\s+of|comprised\s+of|made\s+up\s+of|as\s+follows|calculated\s+(?:as|from|using)|determined\s+by|складывается\s+из|состоит\s+из|формируется\s+из|включает(?:\s+в\s+себя)?|рассчитывается\s+(?:как|из|по\s+формуле)|определяется\s+(?:как|по)|:)\s*"
 )
 _JOINERS = " ,;:.()[]—–-+=•*\"'…|/"
+_SCORED = _i(r"(?<![\d.,–—-])(?P<n>\d{1,4}(?:[.,]\d{1,2})?)\s*(?:балл\w*|points?\b|pts\b|marks?\b)")
+_COEFFICIENT = _i(rf"^\W*(?P<n>0[.,]\d{{1,2}})\s*(?:{DASH}|[*×·xх:])\s*(?P<name>[^\W\d_].{{1,90}})$")
+_POINT_LINE = _i(
+    r"^(?P<name>[^\W\d_][^\d=:%]{2,60}?)\s*(?:[-–—:=]\s*)?(?:\d{1,2}\s*[x×*х]\s*\d{1,3}\s*=\s*)?(?P<n>\d{1,4})\s*(?:points?|pts|балл\w*)(?P<each>\s+each)?\W*$"
+)
 _LEADERS = re.compile(r"\s*(?:\.\s?){3,}\s*|\s*…+\s*|\s*_{3,}\s*")
 _BARE = _i(
     rf"^(?P<name>[^\W\d_].{{1,90}}?)\s*(?:\x01|[:=]|\s{DASH}|\()\s*(?P<n>\d{{1,4}}(?:[.,]\d+)?)\s*(?P<unit>балл\w*|б\.|points?|pts\.?|marks?|%)?\s*\)?\s*(?P<tail>[(;,.].*)?$"
@@ -108,6 +113,8 @@ def _column_group(view: View, rows: list[list[str]], c: int, *, percent: bool) -
     filled = 0
     for row in rows:
         text = row[c].strip()
+        if not text and percent and (tail := re.search(r"\d{1,3}(?:[.,]\d+)?\s*%$", " ".join(row).strip())):
+            text = tail.group()  # columns typed by hand do not always line up
         if not text:
             continue
         filled += 1
@@ -149,6 +156,13 @@ def _list_groups(parts: Sequence[Part]) -> list[Group]:
             continue
         text = _LEADERS.sub(" \x01 ", part.text)
         found = weights_in(text)
+        if not found and part.topic in ("grading", "") and (m := _POINT_LINE.match(squash(text))):
+            name = _tidy_name(m["name"])
+            found = [Weight(name, _each(float(m["n"]), m["name"], m["each"] or ""), False)]
+        if not found and part.topic == "grading":
+            found = _scored(text)
+        if not found and part.topic == "grading" and (m := _COEFFICIENT.match(squash(text))):
+            found = [Weight(m["name"].strip(" ;,."), float(m["n"].replace(",", ".")), True)]
         if not found and part.topic == "grading":
             m = _BARE.match(squash(text))
             if m and not _POLICY.search(text) and (value := float(m["n"].replace(",", "."))) <= 1000:
@@ -164,6 +178,22 @@ def _list_groups(parts: Sequence[Part]) -> list[Group]:
     for group in out.values():
         group.points = not any(e.percent for e in group.entries)
     return [g for g in out.values() if g.entries]
+
+
+def _scored(text: str) -> list[Weight]:
+    """"Лабораторные дают 40 баллов, экзамен — 60 баллов": a scheme in points inside a sentence."""
+    out: list[Weight] = []
+    for sentence in sentences(squash(text)):
+        marks = list(_SCORED.finditer(sentence))
+        if len(marks) < 2:
+            continue
+        position = 0
+        for m in marks:
+            name = _tidy_name(_LEAD_IN.sub("", sentence[position : m.start()]))
+            position = m.end()
+            if name and not _LIMIT_BEFORE.search(sentence[: m.start()]) and (find_work(name) or is_presence(name)):
+                out.append(Weight(name, float(m["n"].replace(",", ".")), False))
+    return out
 
 
 def weights_in(text: str) -> list[Weight]:
@@ -183,7 +213,7 @@ def _sentence_weights(text: str) -> list[Weight]:
         return []
     if len(marks) == 1:
         return _single_weight(text, marks[0])
-    plain = re.sub(r"\([^()]*\)", lambda m: " " * len(m.group()) if _MULTIPLIED.search(m.group()) or _EACH.search(m.group()) else m.group(), text)
+    plain = re.sub(r"\([^()]*\)", lambda m: " " * len(m.group()) if _MULTIPLIED.search(m.group()) else m.group(), text)
     marks = [m for m in marks if plain[m.start() : m.end()].strip()]
     if len(marks) == 1:
         return _single_weight(text, marks[0])
@@ -199,8 +229,16 @@ def _sentence_weights(text: str) -> list[Weight]:
             piece = _LEAD_IN.sub("", piece)
         name = _tidy_name(piece)
         if name:
-            out.append(Weight(name, float(m["n"].replace(",", ".")), True))
+            out.append(Weight(name, _each(float(m["n"].replace(",", ".")), piece, text[m.end() :]), True))
     return out
+
+
+def _each(value: float, before: str, after: str) -> float:
+    """"Two midterms, 15% each" weigh 30%."""
+    works = find_work(before)
+    if works and _EACH.match(after.lstrip(" ,()")):
+        value *= works[-1].count or max(1, len(works[-1].numbers))
+    return value
 
 
 def _single_weight(text: str, m: re.Match[str]) -> list[Weight]:
@@ -212,16 +250,18 @@ def _single_weight(text: str, m: re.Match[str]) -> list[Weight]:
         name, note = _tidy_name(re.split(r"[.;(]|\s[-–—]\s(?=\S+\s\S+\s\S+)", after.lstrip(_JOINERS), maxsplit=1)[0]), after
     if not name or len(name) > 110 or not (find_work(name) or is_presence(name) or len(name.split()) <= 7):
         return []
-    works = find_work(before)
-    if _EACH.match(after.lstrip(" ,()")) and works and (works[-1].count or len(works[-1].numbers) > 1):
-        value *= works[-1].count or len(works[-1].numbers)
-    return [Weight(name, value, True, note)]
+    return [Weight(name, _each(value, before, after), True, note)]
 
 
 def _tidy_name(text: str) -> str:
     text = re.sub(r"\x01", " ", text)
-    text = re.sub(r"^(?:\s*(?:and|и|а\s+также|plus|as\s+well\s+as|the|a|an)\s+)+", "", text.strip(_JOINERS + " "), flags=re.IGNORECASE)
-    text = re.sub(r"\s+(?:and|и|а\s+также|is|are|=|worth|counts?\s+for|makes?\s+up|accounts?\s+for|составля\w+|вес\w*|weight|будет|да[её]т)\s*$", "", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"^\W*(?:each\b|(?:of|from)\s+(?:the|your)\s+(?:(?:final|total|overall|course)\s+)*(?:grade|mark)\b|(?:от\s+)?(?:итогов\w+\s+)?оценк\w+)(?=\W)[\s,;)]*",
+        "", text, flags=re.IGNORECASE,
+    )  # fmt: skip
+    text = re.sub(r"^\W*(?:two|three|four|five|six|две|два|три|четыре|пять|\d)\s+(?=[^\W\d_]{3})", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^(?:\s*(?:and|и|а|а\s+также|each|plus|as\s+well\s+as|the|a|an)\s+)+", "", text.strip(_JOINERS + " "), flags=re.IGNORECASE)
+    text = re.sub(r"\s+(?:and|и|а\s+также|is|are|=|for|worth|counts?\s+for|makes?\s+up|accounts?\s+for|составля\w+|вес\w*|weight|будет|да[её]т|дают|прин[ео]с\w+|оценива\w+\s+в)\s*$", "", text, flags=re.IGNORECASE)
     return squash(text).strip(_JOINERS + " ")
 
 
@@ -301,7 +341,7 @@ class Grading:
 
 
 def find_grading(parts: Sequence[Part], views: Sequence[View]) -> Grading:
-    groups = [_normalise(g) for g in (*_table_groups(views), *_list_groups(parts))]
+    groups = [_normalise(g) for g in (*_table_groups(views), *_list_groups(parts)) if g.topic != "" or not g.points or g.sum >= 100]
     groups = [g for g in groups if len(g.entries) >= 2 or (g.topic == "grading" and abs(g.sum - 100) < 0.6)]
     if not any(abs(g.sum - 100) < 0.6 for g in groups):
         groups += [g for g in map(_normalise, _formula_groups(parts)) if abs(g.sum - 100) < 0.6]
@@ -339,11 +379,21 @@ def _join_series(entries: list[Weight]) -> list[Weight]:
     return [joined.get(id(e), e) for e in entries if id(e) not in dropped]
 
 
+_LETTERS = {"э": "Экзамен", "e": "Exam", "рд": "Рейтинг допуска", "ик": "Итоговый контроль", "тк": "Текущий контроль", "ои": "Итоговый контроль"}
+
+
 def _component_name(name: str) -> str:
-    name = re.sub(r"\s*\([^()]*(?:\d|lowest|drop|each|кажд|худш|лучш)[^()]*\)", "", name)
+    if full := _LETTERS.get(name.strip().casefold()):
+        return full
+    if name.count("(") > name.count(")"):
+        name += ")"
+    name = re.sub(r"\s*\([^()]*(?:\d|lowest|drop|each|week|total|кажд|худш|лучш|недел|всего)[^()]*\)", "", name)
     name = re.sub(r"\s*\([^()]*$", "", name).strip(_JOINERS + " \x01")
     name = re.sub(r"^\d{1,2}[.)]\s*", "", name)
-    return base_form(name) if re.search(r"[^\W\d_]{2}", name) else ""
+    if name.count("(") > name.count(")"):
+        name += ")"
+    short = re.fullmatch(r"дз|кр|лр|hws?", name, re.IGNORECASE) is not None
+    return base_form(name, plural=True if short else None) if re.search(r"[^\W\d_]{2}", name) else ""
 
 
 _COUNT_WORDS = {
@@ -377,6 +427,22 @@ def _dropped(text: str) -> int:
     return 0
 
 
+_LOWEST = _i(rf"(?:{_COUNT}\s+)?(?:lowest|worst|худш\w+|наименьш\w+)\s+(?P<what>[^,.;]{{3,40}}?)(?=\s+(?:scores?|grades?|and|и|will|is|are|не|отбрас\w+)\b|[,.;]|$)")
+
+
+def _several_drops(sentence: str) -> list[tuple[int, str]]:
+    """"The two lowest homework scores and the lowest quiz score are dropped"."""
+    found = [(_count(m["count"]), m["what"]) for m in _LOWEST.finditer(sentence) if find_work(m["what"])]
+    return found if len(found) > 1 else []
+
+
+def _overlap(name: str, text: str) -> float:
+    """Share of the words of a component name that the text mentions."""
+    words = [w.casefold()[:6] for w in re.findall(r"[^\W\d_]{3,}", name)]
+    folded = text.casefold()
+    return sum(w in folded for w in words) / max(1, len(words))
+
+
 def _apply_drop_rules(components: list[ComponentDraft], parts: Sequence[Part]) -> None:
     """A rule may stand in the text: "Худший результат по домашним заданиям не учитывается"."""
     for part in parts:
@@ -385,10 +451,15 @@ def _apply_drop_rules(components: list[ComponentDraft], parts: Sequence[Part]) -
         previous = ""
         for sentence in sentences(part.text.replace(" | ", ". ")):
             count = _dropped(sentence)
-            if count:
-                families = {w.family for text in (sentence, previous, part.heading) for w in find_work(text)[:3] if text}
-                own = {w.family for w in find_work(sentence)} or families
-                target = next((c for c in components if {w.family for w in find_work(c.name)} & own and not c.drop_lowest), None)
-                if target is not None:
-                    target.drop_lowest = count
+            if count and (several := _several_drops(sentence)):
+                for own_count, phrase in several:
+                    options = [c for c in components if {w.family for w in find_work(c.name)} & {w.family for w in find_work(phrase)}]
+                    if options:
+                        options[0].drop_lowest = own_count
+            elif count:
+                source = next((t for t in (sentence, previous, part.heading) if find_work(t)), "")
+                families = {w.family for w in find_work(source)}
+                options = [c for c in components if {w.family for w in find_work(c.name)} & families and not c.drop_lowest]
+                if options:
+                    max(options, key=lambda c: _overlap(c.name, source)).drop_lowest = count
             previous = sentence

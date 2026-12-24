@@ -16,6 +16,7 @@ export const keys = {
   events: (start: string, end: string) => ['events', start, end] as const,
   blocks: (start: string, end: string) => ['blocks', start, end] as const,
   today: ['today'] as const,
+  focus: ['focus'] as const,
   draft: ['draft'] as const,
   planStatus: ['plan-status'] as const,
   forecast: ['forecast'] as const,
@@ -31,6 +32,6 @@ export const keys = {
 
 /** Everything that shows tasks or depends on them. */
 export const TASK_VIEWS = [
-  'tasks', 'task', 'course', 'courses', 'project', 'projects', 'today', 'blocks', 'plan-status', 'forecast', 'goals', 'insights', 'review', 'task-blocks', 'task-time',
+  'tasks', 'task', 'course', 'courses', 'project', 'projects', 'today', 'focus', 'blocks', 'plan-status', 'forecast', 'goals', 'insights', 'review', 'task-blocks', 'task-time',
 ]
-export const PLAN_VIEWS = ['blocks', 'today', 'plan-status', 'tasks', 'task', 'task-blocks', 'events', 'draft']
+export const PLAN_VIEWS = ['blocks', 'today', 'focus', 'plan-status', 'tasks', 'task', 'task-blocks', 'events', 'draft']

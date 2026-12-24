@@ -28,7 +28,7 @@ _TOPICS: tuple[tuple[Topic, re.Pattern[str]], ...] = (
     ("scale", _i(r"шкал\w+|grad(?:e|ing)\s+scale|letter\s+grade|grade\s+(?:cut-?offs?|conversion|boundaries|equivalents?)|буквенн\w+")),
     ("holidays", _i(r"holidays?|academic\s+calendar|каникул\w*|праздни\w+|академическ\w+\s+календар\w*|no\s+class(?:es)?\b")),
     ("grading", _i(
-        r"\bgrad(?:e|es|ing)\b|\bassessment|\bevaluation|\bmarking\b|\bmarks?\b|weight(?:s|ing)|course\s+requirements|оценк|оценив|оцениван|балльн|рейтинг"
+        r"\bgrad(?:e|es|ing)\b|\bassessment|\bevaluation|\bmarking\b|\bmarks?\b|weight(?:s|ing)|course\s+requirements|оценк|оценок|оценив|оцениван|балльн|рейтинг"
         r"|(?:распределени|структур)\w*\s+балл|контрол\w+\s+знаний|формир\w+\s+(?:итог|балл)|состав\w*\s+(?:итог|оценк)|вес\w*\s+(?:компонент|вид)"
     )),
     ("policy", _i(
@@ -40,12 +40,12 @@ _TOPICS: tuple[tuple[Topic, re.Pattern[str]], ...] = (
         r"|(?:days?|schedule)\s*(?:,|and|&)\s*(?:times?|location|room)|врем\w+\s+и\s+мест\w+|когда\s+и\s+где|мест\w+\s+и\s+врем\w+|расписани\w+\s+(?:занят\w+|лекц\w+|пар)|^расписани\w+$|врем\w+\s+(?:занят\w+|проведен\w+)|^занятия$|^classes$"
     )),
     ("materials", _i(
-        r"textbooks?|\bbooks?\b|literature|\breadings?\b(?!\s+(?:response|quiz|assign))|\breferences\b|bibliograph(?:y|ies)$|(?:course|learning|required|study|recommended|additional|useful)\s+(?:materials?|resources|texts?)"
+        r"textbooks?|\bbooks?\b|^texts?$|literature|\breadings?\b(?!\s+(?:response|quiz|assign))|\breferences\b|bibliograph(?:y|ies)$|(?:course|learning|required|study|recommended|additional|useful)\s+(?:materials?|resources|texts?)"
         r"|\bresources\b|литератур|учебник|источник|что\s+(?:по)?читать|ресурс|(?:учебные|полезные|дополнительные|обязательные)\s+материалы|^материалы|пособи|ссылки"
     )),
     ("exams", _i(r"\bexam(?:s|inations?)?\b|mid-?terms?|^finals?$|\bquizzes\b|\btests\b|экзамен|рубежн|сесси|аттестаци|контрольные(?:\s+работы)?\b|коллоквиум")),
     ("deadlines", _i(
-        r"deadlines?|due\s+dates?|(?:important|key)\s+dates|assignments?|home\s?works?|problem\s+sets|\blabs?\b|laborator|projects?\b|essays?|papers?\b|дедлайн|срок\w*|домашн|задани|лабораторн\w+\s+работ"
+        r"deadlines?|due\s+dates?|^dates?$|^даты$|(?:important|key)\s+dates|assignments?|home\s?works?|problem\s+sets|\blabs?\b|laborator|projects?\b|essays?|papers?\b|дедлайн|срок\w*|домашн|задани|лабораторн\w+\s+работ"
         r"|графи\w+\s+(?:сдач|контрол|самост|выполн|провед)|контрольн\w+\s+(?:мероприят|точк)|(?:важные|ключевые)\s+даты|проект|\bсрсп?\b|\bсроп?\b|самостоятельн\w+\s+работ|эссе|реферат|курсов"
     )),
     ("schedule", _i(
@@ -100,8 +100,11 @@ def _is_section_label(line: Line, following: Line | None) -> bool:
         return bool(classify_heading(title)) or _SUBHEADING.fullmatch(title) is not None
     if following is None or line.kind == "bullet":
         return False
+    if following.kind in ("row", "bullet") and len(title.split()) <= 4 and title[0].isupper():
+        return classify_heading(title) != ""
     # Without a colon only a complete section name counts, not any line that mentions homework.
-    return classify_heading(title) != "" and len(title.split()) <= 4 and not find_work(title) and title[0].isupper()
+    topic = classify_heading(title)
+    return topic != "" and len(title.split()) <= 4 and (topic == "materials" or not find_work(title)) and title[0].isupper()
 
 
 def annotate(doc: Extracted) -> list[Part]:
@@ -122,8 +125,18 @@ def annotate(doc: Extracted) -> list[Part]:
             stack.append((level, topic, line.text.strip(" :")))
             section += 1
         topic, title = (stack[-1][1], stack[-1][2]) if stack else ("", "")
-        parts.append(Part(line, i, topic, title, section))
+        parts.append(Part(line, i, _inline_topic(line) or topic, title, section))
     return parts
+
+
+_INLINE = re.compile(r"^(?P<label>[^\W\d_][^:]{2,40}):\s+\S")
+
+
+def _inline_topic(line: Line) -> Topic:
+    """"Книги: Таненбаум Э. …" is a reading list of one line, wherever it stands."""
+    m = _INLINE.match(line.text) if line.kind in ("text", "bullet") else None
+    topic = classify_heading(m["label"]) if m and not find_work(m["label"]) else ""
+    return topic if topic in ("materials", "grading", "policy", "scale") else ""
 
 
 def _inherits(parent: Topic, own: Topic) -> bool:
@@ -142,9 +155,9 @@ Role = Literal[
 
 _ROLES: tuple[tuple[Role, re.Pattern[str]], ...] = (
     ("number", _i(r"^(?:№|#|no\.?|n|nr\.?|п/п|№\s*п/п|item\s*#)$")),
-    ("week", _i(r"^(?:week|wk|недел|нед\b|уч\.?\s*нед|№\s*нед|апта)")),
     ("released", _i(r"released?|\bassigned\b|\bissued\b|\bout\b|posted|available|handed\s+out|given|выда[чн]|опублик|\bopens?\b|начало\s+(?:приёма|приема|выполнения)|start\s+date")),
     ("due", _i(r"\bdue\b|deadline|submission|submit|turn(?:ed)?\s+in|срок|дедлайн|сдач|сдать|крайн\w+\s+дат|до\s+какого|hand[\s-]?in|closes?\b")),
+    ("week", _i(r"^(?:week|wk|недел|нед\b|уч\.?\s*нед|№\s*нед|апта)")),
     ("weekday", _i(r"^(?:days?|weekdays?|day\(s\)|день(?:\s+недели)?|дни(?:\s+недели)?|day\s+of\s+(?:the\s+)?week)$")),
     ("date", _i(r"\bdates?\b|\bдат[аыу]\b|\bwhen\b|когда|период|календарн\w+\s+срок|^число$")),
     ("duration", _i(r"duration|length|длительн|продолжительн")),
@@ -223,6 +236,8 @@ def read_tables(doc: Extracted, parts: list[Part], ref: Reference) -> list[View]
         part = first.get(i)
         view = View(table, i, header, roles, part.topic if part else "", table.title or (part.heading if part else ""))
         _complete_roles(view, ref)
+        if view.topic == "classes" and view.has("topic", "due", "reading", "homework") and view.has("week", "date"):
+            view.topic = "schedule"  # "Class schedule" may be the weekly plan rather than meeting times
         views.append(view)
     return views
 

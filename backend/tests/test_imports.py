@@ -1,0 +1,374 @@
+"""Import screen journeys through HTTP: parse, edit, apply, combine, undo."""
+
+from __future__ import annotations
+
+import io
+import uuid
+import zipfile
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+from conftest import SAMPLES, signup
+from import_snippets import RU_FORMULA
+
+TZ = ZoneInfo("Asia/Almaty")
+SYLLABI = (
+    "syllabus-data-structures.pdf",
+    "syllabus-calculus.docx",
+    "syllabus-physics.pdf",
+    "syllabus-academic-writing.md",
+    "syllabus-probability.txt",
+)
+
+
+def upload(api, *names, **data):
+    files = [("files", (n, (SAMPLES / n).read_bytes())) for n in names]
+    return api.ok("POST", "/api/imports/parse", files=files, data=data)
+
+
+def paste(api, text, **data):
+    return api.ok("POST", "/api/imports/parse", data={"text": text, **data})[0]
+
+
+def apply(api, row):
+    return api.post_(f"/api/imports/{row['id']}/apply")
+
+
+def events(api, start="2027-01-18", end="2027-01-25"):
+    return api.get_("/api/events", params={"start": f"{start}T00:00:00+05:00", "end": f"{end}T00:00:00+05:00"})
+
+
+def workspace(api) -> dict[str, int]:
+    return {
+        "courses": len(api.get_("/api/courses")),
+        "tasks": len(api.get_("/api/tasks")),
+        "terms": len(api.get_("/api/terms")),
+        "projects": len(api.get_("/api/projects")),
+        "materials": len(api.get_("/api/materials")),
+        "events": len(events(api, "2027-01-18", "2027-06-01")),
+    }
+
+
+# --- parsing ---------------------------------------------------------------------------------------
+
+
+def test_a_semester_of_documents_is_recognised(api):
+    rows = upload(api, *SYLLABI, "timetable.xlsx", "timetable.ics", "roadmap-backend.md", "project-qadam.md")
+    assert [r["kind"] for r in rows] == ["syllabus"] * 5 + ["timetable"] * 2 + ["roadmap", "project"]
+    assert all(r["status"] == "draft" and r["error"] is None and r["method"] == "rules" for r in rows)
+    assert rows[0]["counts"] == {"items": 15, "components": 6, "classes": 2, "outline": 14, "materials": 3}
+    assert rows[5]["counts"] == {"entries": 13, "courses": 6}
+    assert rows[7]["counts"]["steps"] == 29 and rows[8]["counts"]["stages"] == 5
+    listed = api.get_("/api/imports")
+    assert len(listed) == 9 and all(r["draft"] is None and r["counts"] for r in listed)
+    assert api.get_(f"/api/imports/{rows[0]['id']}")["draft"] == rows[0]["draft"]
+
+
+def test_one_bad_file_does_not_stop_the_others(api):
+    bomb = io.BytesIO()
+    with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", b"0" * 30_000_000)
+    files = [
+        ("files", ("broken.pdf", b"%PDF-1.7 nothing useful")),
+        ("files", ("photo.heic", b"\x00\x01\x02binary")),
+        ("files", ("bomb.docx", bomb.getvalue())),
+        ("files", ("empty.txt", b"   ")),
+        ("files", ("syllabus.txt", RU_FORMULA.encode("cp1251"))),
+    ]
+    rows = api.ok("POST", "/api/imports/parse", files=files)
+    assert [r["error"] for r in rows] == ["unreadable_file", "unsupported_file", "unreadable_file", "unreadable_file", None]
+    assert [r["status"] for r in rows] == ["failed"] * 4 + ["draft"]
+    assert rows[4]["draft"]["course"]["title"] == "Операционные системы"
+    assert api.post(f"/api/imports/{rows[0]['id']}/apply").status_code == 409
+
+
+def test_scanned_pdf_is_named_as_such(api):
+    from reportlab.pdfgen import canvas
+
+    buffer = io.BytesIO()
+    page = canvas.Canvas(buffer)
+    page.rect(100, 100, 300, 300, fill=1)
+    page.showPage()
+    page.save()
+    row = api.ok("POST", "/api/imports/parse", files=[("files", ("scan.pdf", buffer.getvalue()))])[0]
+    assert row["error"] == "scanned_pdf"
+
+
+def test_large_and_missing_input(api, monkeypatch):
+    from orbit.core.config import settings
+
+    assert api.post("/api/imports/parse", data={"text": "  "}).status_code == 422
+    monkeypatch.setattr(settings(), "max_upload_mb", 1)
+    files = [("files", ("big.txt", b"a" * (1024 * 1024 + 5))), ("files", ("ok.md", b"# Notes\n\nSome text."))]
+    rows = api.ok("POST", "/api/imports/parse", files=files)
+    assert [r["error"] for r in rows] == ["file_too_large", None]
+
+
+def test_same_document_can_be_read_as_another_kind(api):
+    row = upload(api, "project-qadam.md")[0]
+    roadmap = api.patch_(f"/api/imports/{row['id']}", {"kind": "roadmap"})
+    assert roadmap["kind"] == "roadmap" and roadmap["draft"]["kind"] == "roadmap"
+    assert roadmap["counts"] == row["counts"]
+    notes = api.patch_(f"/api/imports/{row['id']}", {"kind": "notes"})
+    assert notes["draft"]["title"].startswith("Qadam") and "Прототип" in notes["draft"]["markdown"]
+    # Tables survive the round trip through the stored text.
+    dsa = upload(api, "syllabus-data-structures.pdf")[0]
+    again = api.patch_(f"/api/imports/{dsa['id']}", {"kind": "syllabus"})
+    assert again["draft"]["items"] == dsa["draft"]["items"]
+    assert again["draft"]["components"] == dsa["draft"]["components"]
+
+
+# --- applying --------------------------------------------------------------------------------------
+
+
+def test_applied_syllabus_fills_the_course(api):
+    api.post_("/api/areas", {"name": "Здоровье", "icon": "heart"})
+    area = api.post_("/api/areas", {"name": "Университет", "icon": "book"})
+    row = apply(api, upload(api, "syllabus-data-structures.pdf")[0])
+    assert row["status"] == "applied" and row["result"]["created"]["tasks"] == 15
+    detail = api.get_(f"/api/courses/{row['result']['course_ids'][0]}")
+    course = detail["course"]
+    assert (course["title"], course["code"], course["credits"]) == ("Data Structures and Algorithms", "CSCI 235", 8.0)
+    assert course["area_id"] == area["id"] and course["outline"][0]["week"] == 1 and len(course["outline"]) == 14
+    assert {c["name"]: (c["weight"], c["drop_lowest"]) for c in course["components"]}["Homework"] == (25.0, 1)
+    exam = next(t for t in detail["tasks"] if t["title"] == "Final exam")
+    assert (exam["kind"], exam["due_date"], exam["due_time"], exam["duration_min"]) == ("exam", "2027-05-05", "10:00:00", 120)
+    homework = next(t for t in detail["tasks"] if t["title"].startswith("HW1"))
+    assert homework["component_id"] and homework["estimate_min"] is None and homework["max_score"] == 50
+    assert [(c["weekdays"], c["start"], c["end"], c["location"]) for c in detail["classes"]] == [
+        ([1, 3], "09:00", "10:15", "7.210"),
+        ([5], "10:30", "11:45", "7.422"),
+    ]
+    term = api.get_("/api/terms")[0]
+    assert (term["start_date"], term["end_date"]) == ("2027-01-18", "2027-04-30")
+    assert {b["start"] for b in term["breaks"]} == {"2027-03-08", "2027-03-22"}
+
+
+def test_classes_repeat_in_local_time_until_the_end_of_teaching(api):
+    apply(api, upload(api, "syllabus-data-structures.pdf")[0])
+    classes = [e for e in events(api, "2027-01-18", "2027-06-01") if e["kind"] == "class"]
+    starts = [datetime.fromisoformat(e["start_at"]).astimezone(TZ) for e in classes]
+    assert (starts[0].isoformat(), starts[-1].isoformat()) == ("2027-01-18T09:00:00+05:00", "2027-04-30T10:30:00+05:00")
+    days = {s.date().isoformat() for s in starts}
+    assert not days & {"2027-03-08", "2027-03-22", "2027-03-24", "2027-03-26"}, "breaks and holidays are free"
+    assert len(starts) == 15 * 3 - 4
+    assert classes[0]["rrule"].startswith("FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270430T185959Z")
+
+
+@pytest.mark.parametrize("order", ["syllabi_first", "timetable_first", "together"])
+@pytest.mark.parametrize("timetable", ["timetable.xlsx", "timetable.ics"])
+def test_timetable_and_syllabi_describe_the_same_courses(api, order, timetable):
+    if order == "together":
+        rows = upload(api, timetable, *SYLLABI)
+        done = api.post_("/api/imports/apply-all", {"ids": [r["id"] for r in rows]})
+        assert [r["id"] for r in done] == [r["id"] for r in rows] and {r["status"] for r in done} == {"applied"}
+    else:
+        names = [*SYLLABI, timetable] if order == "syllabi_first" else [timetable, *SYLLABI]
+        for name in names:
+            apply(api, upload(api, name)[0])
+    courses = {c["title"]: c for c in api.get_("/api/courses")}
+    assert set(courses) == {
+        "Data Structures and Algorithms", "Математический анализ II", "Физика II", "Физическая культура",
+        "Теория вероятностей и математическая статистика", "Academic Writing — Histories of Kazakhstan",
+    }  # fmt: skip
+    assert courses["Математический анализ II"]["code"] == "MATH 162"
+    assert courses["Математический анализ II"]["instructor"] == "Ахметова Гульнара Кайратовна" or order == "timetable_first"
+    assert len({c["term_id"] for c in courses.values()}) == 1 and len(api.get_("/api/terms")) == 1
+    week = [(e["title"], datetime.fromisoformat(e["start_at"]).astimezone(TZ)) for e in events(api)]
+    slots = [(s.isoweekday(), s.strftime("%H:%M")) for _, s in week]
+    assert len(slots) == len(set(slots)) == 17, sorted(slots)
+    assert not any(t.startswith("Мат. анализ") for t, _ in week)
+
+
+def test_reapplying_a_newer_syllabus_moves_deadlines(api):
+    first = paste(api, RU_FORMULA)
+    apply(api, first)
+    before = workspace(api)
+    second = paste(api, RU_FORMULA.replace("08.02", "10.02"))
+    assert second["draft"]["match_course_id"] == api.get_("/api/courses")[0]["id"]
+    done = apply(api, second)
+    assert workspace(api) == before and done["result"]["created"] == {}
+    lab = next(t for t in api.get_("/api/tasks") if t["title"].startswith("Лаб 1"))
+    assert lab["due_date"] == "2027-02-10"
+    api.post_(f"/api/imports/{second['id']}/undo")
+    lab = next(t for t in api.get_("/api/tasks") if t["title"].startswith("Лаб 1"))
+    assert lab["due_date"] == "2027-02-08", "undo restores what a later import changed"
+
+
+def test_roadmap_becomes_a_map_of_steps(api):
+    row = apply(api, upload(api, "roadmap-backend.md")[0])
+    detail = api.get_(f"/api/projects/{row['result']['project_id']}")
+    project, tasks = detail["project"], detail["tasks"]
+    assert (project["kind"], project["view"], project["weekly_min"], project["due_date"]) == ("roadmap", "map", 480, "2027-07-31")
+    assert [c["name"] for c in project["columns"]] == ["К работе", "В работе", "Готово"]
+    assert len(detail["milestones"]) == 6 and len(tasks) == 29 and {t["kind"] for t in tasks} == {"step"}
+    assert [t["title"] for t in tasks if t["status"] == "done"] == [
+        "Повторить типы данных, функции, исключения", "Классы и протоколы, dataclasses", "Git: ветки, merge, rebase, pull request",
+    ]  # fmt: skip
+    api_step = next(t for t in tasks if t["title"].startswith("Учебный проект"))
+    assert len(api_step["depends_on"]) == 2 and api_step["blocked"] and api_step["estimate_min"] == 960
+    http = next(t for t in tasks if t["title"].startswith("HTTP: методы"))
+    links = api.get_("/api/materials", params={"task_id": http["id"]})
+    assert [(m["title"], m["url"]) for m in links] == [("MDN: HTTP", "https://developer.mozilla.org/ru/docs/Web/HTTP")]
+
+
+def test_project_uses_the_language_of_the_user():
+    api = signup("kate@example.com", locale="en")
+    row = apply(api, upload(api, "project-qadam.md")[0])
+    detail = api.get_(f"/api/projects/{row['result']['project_id']}")
+    assert detail["project"]["view"] == "board" and detail["project"]["due_date"] == "2027-05-28"
+    assert [c["name"] for c in detail["project"]["columns"]] == ["To do", "In progress", "Done"]
+    assert {t["kind"] for t in detail["tasks"]} == {"task"} and len(detail["milestones"]) == 5
+
+
+def test_notes_become_a_page(api):
+    row = paste(api, "# Лекция 3\n\n## Пределы\n\n- первый замечательный предел\n- второй\n", kind="notes")
+    done = apply(api, row)
+    page = api.get_(f"/api/pages/{done['result']['page_id']}")
+    assert page["title"] == "Лекция 3" and "первый замечательный предел" in str(page["content"])
+
+
+def test_edited_draft_is_what_gets_applied(api):
+    row = paste(api, RU_FORMULA)
+    draft = row["draft"]
+    draft["course"]["title"] = "ОС"
+    draft["items"][0]["title"] = "Лаба про процессы"
+    for item in draft["items"][1:]:
+        item["include"] = False
+    saved = api.patch_(f"/api/imports/{row['id']}", {"draft": draft})
+    assert saved["draft"]["course"]["title"] == "ОС" and saved["counts"]["items"] == 1
+    apply(api, row)
+    assert [t["title"] for t in api.get_("/api/tasks")] == ["Лаба про процессы"]
+    assert api.patch(f"/api/imports/{row['id']}", json={"draft": draft}).status_code == 409
+    broken = {**draft, "components": [{"key": "c1", "name": "", "weight": -4}]}
+    other = paste(api, RU_FORMULA)
+    assert api.patch(f"/api/imports/{other['id']}", json={"draft": broken}).status_code == 422
+
+
+def test_script_links_never_reach_the_workspace(api):
+    row = paste(api, "# План\n\n## Этап 1\n- [ ] Шаг\n  - [ссылка](javascript:alert(1))\n  - [сайт](https://a.example)\n- [ ] Два\n", kind="roadmap")
+    urls = [r["url"] for s in row["draft"]["stages"] for t in s["steps"] for r in t["resources"]]
+    assert urls == ["https://a.example"]
+
+
+# --- undo ------------------------------------------------------------------------------------------
+
+
+def test_undo_removes_everything_the_import_created(api):
+    empty = workspace(api)
+    rows = upload(api, *SYLLABI, "timetable.xlsx", "roadmap-backend.md")
+    api.post_("/api/imports/apply-all", {"ids": [r["id"] for r in rows]})
+    assert workspace(api)["tasks"] > 80
+    for row in rows:
+        undone = api.post_(f"/api/imports/{row['id']}/undo")
+        assert undone["status"] == "undone"
+    assert workspace(api) == empty
+    assert api.post(f"/api/imports/{rows[0]['id']}/undo").status_code == 409
+    assert apply(api, rows[0])["status"] == "applied", "an undone draft can be applied again"
+
+
+def test_undo_keeps_what_the_user_added(api):
+    row = apply(api, upload(api, "syllabus-calculus.docx")[0])
+    course = row["result"]["course_ids"][0]
+    mine = api.post_("/api/tasks", {"title": "Спросить про пересдачу", "course_id": course})
+    undone = api.post_(f"/api/imports/{row['id']}/undo")
+    assert undone["result"]["kept"] == {"courses": 1, "terms": 1}
+    assert [t["id"] for t in api.get_("/api/tasks")] == [mine["id"]]
+    detail = api.get_(f"/api/courses/{course}")
+    assert detail["classes"] == [] and detail["materials"] == [] and detail["course"]["components"] == []
+
+
+def test_undoing_one_of_two_documents_keeps_the_shared_course(api):
+    syllabus = apply(api, upload(api, "syllabus-calculus.docx")[0])
+    timetable = apply(api, upload(api, "timetable.xlsx")[0])
+    api.post_(f"/api/imports/{syllabus['id']}/undo")
+    titles = {c["title"] for c in api.get_("/api/courses")}
+    assert "Data Structures and Algorithms" in titles
+    api.post_(f"/api/imports/{timetable['id']}/undo")
+    assert events(api) == [] and api.get_("/api/courses") == [] and api.get_("/api/terms") == []
+
+
+def test_apply_all_is_one_change(api):
+    rows = upload(api, "syllabus-physics.pdf", "roadmap-backend.md")
+    ids = [rows[0]["id"], rows[1]["id"], str(uuid.uuid4())]
+    assert api.post("/api/imports/apply-all", json={"ids": ids}).status_code == 404
+    assert api.get_("/api/courses") == [] and api.get_("/api/projects") == []
+    assert {r["status"] for r in api.get_("/api/imports")} == {"draft"}
+
+
+def test_discard(api):
+    row = upload(api, "roadmap-backend.md")[0]
+    assert len(api.get_("/api/files")["items"]) == 1
+    api.delete_(f"/api/imports/{row['id']}")
+    assert api.get_("/api/imports") == [] and api.get_("/api/files")["items"] == []
+    assert api.post(f"/api/imports/{row['id']}/apply").status_code == 409
+
+
+# --- people ----------------------------------------------------------------------------------------
+
+
+def test_imports_are_private(api, stranger):
+    row = upload(api, "syllabus-physics.pdf")[0]
+    applied = apply(api, row)
+    course = applied["result"]["course_ids"][0]
+    for method, url, body in (
+        ("GET", f"/api/imports/{row['id']}", None),
+        ("PATCH", f"/api/imports/{row['id']}", {"kind": "notes"}),
+        ("POST", f"/api/imports/{row['id']}/apply", None),
+        ("POST", f"/api/imports/{row['id']}/undo", None),
+        ("DELETE", f"/api/imports/{row['id']}", None),
+        ("POST", "/api/imports/apply-all", {"ids": [row["id"]]}),
+    ):
+        assert stranger.request(method, url, json=body).status_code == 404, (method, url)
+    assert stranger.get_("/api/imports") == []
+    # Someone else's course id in a draft is ignored rather than followed.
+    foreign = upload(stranger, "syllabus-physics.pdf")[0]
+    assert foreign["draft"]["match_course_id"] is None
+    foreign["draft"]["match_course_id"] = course
+    stranger.patch_(f"/api/imports/{foreign['id']}", {"draft": foreign["draft"]})
+    done = apply(stranger, foreign)
+    assert done["result"]["course_ids"] != [course] and len(api.get_(f"/api/courses/{course}")["tasks"]) == 14
+
+
+# --- sample workspace ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("now", ["2027-01-18T08:00:00+05:00", "2026-07-15T21:30:00+05:00", "2028-10-29T10:00:00+05:00"])
+def test_sample_workspace_is_lived_in_and_removable(now):
+    api = signup("sample@example.com", now=now)
+    today = datetime.fromisoformat(now).date()
+    mine = api.post_("/api/courses", {"title": "Физика II", "code": "PHYS 162"})
+    empty = workspace(api)
+    out = api.post_("/api/imports/sample")
+    assert api.get_("/api/imports/sample") == {"active": True}
+    assert len(out["course_ids"]) == 6 and mine["id"] not in out["course_ids"] and len(out["project_ids"]) == 2
+    assert api.post("/api/imports/sample").status_code == 409
+
+    term = api.get_("/api/terms")[0]
+    start = datetime.fromisoformat(term["start_date"]).date()
+    assert start.isoweekday() == 1 and 21 <= (today - start).days < 28
+    dsa = next(c for c in api.get_("/api/courses") if c["code"] == "CSCI 235")
+    detail = api.get_(f"/api/courses/{dsa['id']}")
+    homework = next(t for t in detail["tasks"] if t["title"].startswith("HW1"))
+    assert datetime.fromisoformat(homework["due_date"]).isoweekday() == 3, "weekdays survive the shift"
+    assert dsa["grade"]["current"] and detail["course"]["outline"][0]["done"]
+    past = [t for t in api.get_("/api/tasks") if t["due_date"] and t["due_date"] < today.isoformat() and t["status"] == "todo"]
+    assert len(past) <= 1
+    assert len(api.get_("/api/habits")) == 3 and len(api.get_("/api/goals")) == 1
+    assert api.get_("/api/pages/tree") or api.get_("/api/pages")
+
+    api.delete_("/api/imports/sample")
+    api.delete_("/api/imports/sample")
+    assert workspace(api) == empty and [c["id"] for c in api.get_("/api/courses")] == [mine["id"]]
+    assert api.get_("/api/habits") == [] and api.get_("/api/goals") == [] and api.get_("/api/areas") == []
+    assert api.get_("/api/imports") == [] and api.get_("/api/files")["items"] == []
+    assert api.get_("/api/imports/sample") == {"active": False}
+
+
+def test_sample_keeps_what_the_user_added_to_it(api):
+    out = api.post_("/api/imports/sample")
+    mine = api.post_("/api/tasks", {"title": "Моя задача", "course_id": out["course_ids"][0]})
+    api.delete_("/api/imports/sample")
+    assert [t["id"] for t in api.get_("/api/tasks")] == [mine["id"]]
+    assert len(api.get_("/api/courses")) == 1

@@ -7,7 +7,7 @@ export const plan: Pick<Dictionary, 'plan'> = {
     unplannedTitle: 'Waiting for a slot', unplannedHint: 'Drag a task onto the schedule', unplannedEmpty: 'Everything coming up is already planned', newEvent: 'New event', newBlock: 'Block', allDay: 'All day', focusLoad: (a, b) => `${a} of ${b}`,
     pinned: 'Pinned by hand', pin: 'Pin', unpin: 'Allow moving', removeBlock: 'Remove from plan', blockRemoved: 'Block removed', openTask: 'Open task', whyHere: 'Why here',
     proposal: {
-      title: 'Proposal', text: 'This is only a draft. Move or remove any block.', apply: 'Accept', discard: 'Discard', applied: 'Plan accepted', discarded: 'Proposal discarded', undone: 'Previous plan restored',
+      title: 'Proposal', text: 'This is only a draft. Move or remove any block.', apply: 'Accept', discard: 'Discard', applied: 'Plan accepted', auto: 'The plan was adjusted automatically', autoText: (added, moved, removed) => [added && `added: ${added}`, moved && `moved: ${moved}`, removed && `removed: ${removed}`].filter(Boolean).join(' · '), discarded: 'Proposal discarded', undone: 'Previous plan restored',
       changes: (a, m, r) => [a && `${a} new`, m && `${m} moved`, r && `${r} removed`].filter(Boolean).join(' · '), noChanges: 'The plan is fine, nothing to change', kept: (x) => `${x} unchanged`,
       total: (d, x) => `${d} of work, ${n(x, 'task')}`, intensity: 'Pace', light: 'Lighter', normal: 'Usual', intense: 'Denser', skippedSome: (x) => `${n(x, 'block')} left out, the time is already taken`,
       unplaced: 'Does not fit', unplacedText: 'Honestly, there is not enough time for this. What you can do:', moveDue: 'Move the date', reduce: 'Shorten it', letGo: 'Let go', missing: (d) => `${d} short`, missingWeekly: (d) => `${d} of protected time does not fit`, reduceWeekly: 'Change weekly amount', moveUndone: 'Draft updated',
@@ -21,7 +21,7 @@ export const plan: Pick<Dictionary, 'plan'> = {
     event: {
       edit: 'Edit event', create: 'Event', title: 'Title', where: 'Place', notes: 'Notes', busy: 'Takes time', busyHint: 'The plan works around it', repeat: 'Repeat', until: 'Until', starts: 'Starts', ends: 'Ends', kind: 'Type', course: 'Course',
       scopeTitle: 'Repeating event', scopeEdit: 'What should change?', scopeDelete: 'What should be deleted?', this: 'Only this one', following: 'This and following', all: 'All', deleted: 'Event deleted', deletedOne: 'Occurrence cancelled', external: 'From an external calendar', every: (days) => `Weekly: ${days}`,
-      weekdays: 'Weekdays', never: 'Does not repeat', daily: 'Every day', weekly: 'Every week', biweekly: 'Every two weeks', monthly: 'Every month', moved: 'Moved',
+      weekdays: 'Weekdays', never: 'Does not repeat', daily: 'Every day', weekly: 'Every week', biweekly: 'Every two weeks', monthly: 'Every month', moved: 'Moved', movedTo: (day, time) => `Moved to ${day}, ${time}`,
     },
     term: {
       title: 'Load by week', text: 'How much work to expect and how much time there is for it', capacity: 'available', demand: 'expected', deadlines: 'Due', busy: 'Busy week', week: (x) => `Week ${x}`, today: 'now', other: 'Other', breakName: 'Break',

@@ -11,6 +11,7 @@ import re
 from collections.abc import Hashable, Iterable, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
+from itertools import pairwise
 from typing import TypeVar
 
 from .text import fold, latin_lookalikes, roman
@@ -313,3 +314,64 @@ def find_mention(query: str, items: Iterable[tuple[K, str, str]]) -> K | None:
         if score and (best is None or score > best[0]):
             best = (score, key)
     return best[1] if best else None
+
+
+# --- courses named in passing ("лаба 6 по физике") --------------------------------------------------
+
+_ABOUT = re.compile(r"(?<!\w)(?:по|for|in|of)\s+(?=[^\W\d_])", re.IGNORECASE)
+_CODE_LIKE = re.compile(r"(?<!\w)[^\W\d_]{2,8}[\s\-–.]?\d{2,5}[A-Za-zА-Яа-я]?(?!\w)")
+_CASE_ENDING = re.compile(r"(?:а|я|у|ю|е|ы|и|о|ой|ей|ом|ем|ам|ям|ах|ях|ии|ию|ия|ью)?")
+# "Встреча по проекту", "book for work": words that name no subject even if a course title contains them.
+_NOT_SUBJECTS = ("проект", "работ", "практик", "план", "тем", "учеб", "дел", "задани", "экзамен", "project", "work", "practice", "plan", "study", "exam")
+
+
+def _everyday(word: str) -> tuple[str, ...] | None:
+    """"матану" and "проге" are the everyday names "матан" and "прога" in another case."""
+    for alias, full in _aliases():
+        if len(alias) != 1:
+            continue
+        name = alias[0]
+        if word == name:
+            return full
+        stem = name[:-1] if name[-1] in "аяоеиыьй" else name
+        if len(stem) >= 4 and word.startswith(stem) and _CASE_ENDING.fullmatch(word, len(stem)):
+            return full
+    return None
+
+
+def course_in_text(text: str, courses: Sequence[tuple[K, str, str]], *, study: bool = False) -> tuple[K, int, int] | None:
+    """The course a sentence is about, and where it says so. None when it is unclear or two courses fit equally well.
+
+    A code counts anywhere, a name after "по", an everyday name such as "матан" on its own. With `study` the sentence
+    is known to be about coursework, so a plain "физика" is enough as well.
+    """
+    if not courses:
+        return None
+    for m in _CODE_LIKE.finditer(text):
+        same = [k for k, _, code in courses if code.strip() and code_key(code) == code_key(m.group())]
+        if len(same) == 1:
+            return same[0], m.start(), m.end()
+
+    words = list(_WORD.finditer(text))
+    after = {m.end() for m in _ABOUT.finditer(text)}
+    best: tuple[float, int, K, int, int] | None = None
+    for i, first in enumerate(words):
+        about = first.start() in after
+        for size in (3, 2, 1) if about else (1,):
+            run = words[i : i + size]
+            if len(run) < size or any(text[a.end() : b.start()].strip(" -") for a, b in pairwise(run)):
+                continue
+            said = [fold(w.group()) for w in run]
+            everyday = [_everyday(w) for w in said]
+            if size == 1 and not everyday[0] and (len(said[0]) < 4 or said[0].startswith(_NOT_SUBJECTS)):
+                continue
+            if not about and not everyday[0] and not study:
+                continue
+            query = " ".join(part for w, full in zip(said, everyday, strict=True) for part in (full or (w,)))
+            ranked = sorted(((title_score(query, title), n) for n, (_, title, _) in enumerate(courses)), reverse=True)
+            score, n = ranked[0]
+            if score < (SAME_TITLE if about or everyday[0] else 0.9) or (len(ranked) > 1 and score - ranked[1][0] < 0.05):
+                continue
+            if best is None or (score, size) > best[:2]:
+                best = (score, size, courses[n][0], run[0].start(), run[-1].end())
+    return best[2:] if best else None

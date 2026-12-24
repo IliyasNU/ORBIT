@@ -25,6 +25,7 @@ router = APIRouter(prefix="/api/capture", tags=["capture"])
 
 class CaptureIn(BaseModel):
     text: str = Field(max_length=2000)
+    ignore: list[str] = Field(default_factory=list, max_length=20, description="Phrases to leave as plain text")
 
 
 class CaptureToken(BaseModel):
@@ -74,5 +75,6 @@ def parse_capture(body: CaptureIn, user: Me, db: Db) -> CaptureOut:
         projects=[tuple(p) for p in projects],
         areas=[tuple(a) for a in areas],
         locale=prefs.locale,
+        ignore=body.ignore,
     )
     return CaptureOut.model_validate(asdict(result))

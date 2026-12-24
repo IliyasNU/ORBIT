@@ -86,11 +86,11 @@ _FAMILIES: tuple[tuple[str, str, str], ...] = (
     (
         "assignment",
         "assignment",
-        r"(?:(?:programming|written|individual|group|coding|weekly|graded|practical)\s+)*assignments?|worksheets?|case\s+stud(?:y|ies)|(?:graded\s+)?exercises?(?=\s*#?\d)"
+        r"(?:(?:programming|written|individual|group|coding|weekly|graded|practical)\s+)*assignments?|coursework|worksheets?|case\s+stud(?:y|ies)|(?:graded\s+)?exercises?(?=\s*#?\d)"
         r"|(?-i:ИДЗ|РГР|ТР|РГЗ)(?=\b|\d)|(?:индивидуальн\w+|письменн\w+|практическ\w+|контрольн\w+|группов\w+|творческ\w+|расч[её]тн\w+)\s+(?:домашн\w+\s+)?задани\w+"
         r"|расч[её]тно-графическ\w+\s+(?:работ\w*|задани\w*)|типов\w+\s+расч[её]т\w*|практическ\w+\s+работ\w+|кейс(?:а|у|ом|е|ы|ов)?|задани(?:е|я|й|ю|ям|ях)",
     ),
-    ("report", "assignment", r"(?:(?:progress|technical|final|field|written)\s+)*reports?(?=\s*(?:#?\d|$|[|,:;.(—–-]|due|on\b))|отч[её]т(?:а|у|ом|е|ы|ов)?"),
+    ("report", "assignment", r"(?:(?:progress|technical|final|field|written)\s+)*reports?(?=\s*(?:#?\d|$|[|,:;.(—–-]|(?:due|on|is|are|must|will|should)\b))|отч[её]т(?:а|у|ом|е|ы|ов)?"),
     (
         "reading",
         "reading",

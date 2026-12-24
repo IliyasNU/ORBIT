@@ -84,7 +84,7 @@ export function Review({ items, onChange, flush }: { items: ImportItem[]; onChan
           return (
             <motion.div key={item.id} {...row} className="overflow-clip border-b border-line">
               <div role="button" tabIndex={0} aria-expanded={expanded} onClick={() => !failed && setOpen(expanded ? null : item.id)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!failed) setOpen(expanded ? null : item.id) } }} className="flex min-h-15 items-center gap-3.5 py-2 outline-offset-[-2px]">
-                <I size={20} weight="light" className={cx('shrink-0', failed ? 'text-ink-4' : 'text-ink-2')} />
+                <I size={20} className={cx('shrink-0', failed ? 'text-ink-4' : 'text-ink-2')} />
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-2"><span className={cx('truncate font-medium', failed && 'text-ink-2')}>{titleOf(item)}</span></div>
                   <div className="truncate text-sm text-ink-3">

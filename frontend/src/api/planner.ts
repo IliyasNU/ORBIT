@@ -90,8 +90,18 @@ export const useCreateBlock = () =>
 export const useMoveBlock = () =>
   useMutation({
     mutationFn: ({ id, ...body }: { id: string; start_at?: string; end_at?: string; pinned?: boolean }) => data(http.PATCH('/api/blocks/{block_id}', { ...path('block_id', id), body })),
-    onMutate: ({ id, ...body }) => patchBlocks((b) => (b.id === id ? { ...b, ...body, pinned: body.pinned ?? true } : b)),
-    onError: (_e, _v, rollback) => rollback?.(),
+    onMutate: ({ id, ...body }) => {
+      let was: Block | undefined
+      const rollback = patchBlocks((b) => { if (b.id !== id) return b; was ??= b; return { ...b, ...body, pinned: body.pinned ?? true } })
+      return { rollback, was }
+    },
+    onError: (_e, _v, c) => c?.rollback(),
+    onSuccess: (b, v, { was }) => {
+      if (!was || (!v.start_at && !v.end_at)) return
+      toast.undo(t().plan.event.movedTo(fmt().relativeDay(b.start_at), fmt().range(b.start_at, b.end_at)), () => {
+        void data(http.PATCH('/api/blocks/{block_id}', { ...path('block_id', b.id), body: { start_at: was.start_at, end_at: was.end_at, pinned: was.pinned } })).then(refreshPlan, toast.error)
+      }, undefined, 'moved')
+    },
     onSettled: refreshPlan,
   })
 

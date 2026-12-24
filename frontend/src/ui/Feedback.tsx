@@ -23,8 +23,8 @@ export function Toaster() {
 
 export const toast = {
   /** Something happened and can be taken back. */
-  undo(title: string, undo: () => void, description?: string) {
-    return sonner(title, { description, action: { label: t().common.undo, onClick: undo }, duration: 7000 })
+  undo(title: string, undo: () => void, description?: string, id?: string) {
+    return sonner(title, { id, description, action: { label: t().common.undo, onClick: undo }, duration: 7000 })
   },
   show(title: string, description?: string) {
     return sonner(title, { description })
@@ -41,6 +41,7 @@ export const toast = {
 export function errorText(error: unknown): string {
   const errors = t().errors as Record<string, string>
   const code = error instanceof ApiError ? error.code : 'unknown'
+  if (code === 'unknown') console.error(error)
   return errors[code] ?? t().errors.unknown
 }
 
@@ -48,7 +49,7 @@ export function errorText(error: unknown): string {
 export function Empty({ icon: I, title, text, children, className }: { icon?: Icon; title: string; text?: ReactNode; children?: ReactNode; className?: string }) {
   return (
     <div className={cx('mx-auto flex max-w-90 flex-col items-center px-4 py-16 text-center', className)}>
-      {I && <I size={26} weight="light" className="mb-3 text-ink-4" />}
+      {I && <I size={26} className="mb-3 text-ink-4" />}
       <div className="font-medium">{title}</div>
       {text && <p className="mt-1 text-ink-2">{text}</p>}
       {children && <div className="mt-4 flex flex-wrap justify-center gap-2">{children}</div>}

@@ -10,7 +10,16 @@ from datetime import date, timedelta
 from itertools import pairwise
 from pathlib import PurePath
 
-from orbit.nlp.dates import DateHit, Reference, find_dates, find_times, find_weeks, looks_month_first
+from orbit.nlp.dates import (
+    DateHit,
+    Reference,
+    find_dates,
+    find_times,
+    find_weekdays,
+    find_weeks,
+    looks_month_first,
+)
+from orbit.nlp.lexicon import find_work
 from orbit.nlp.text import DASH, clip, fold, is_cyrillic, latin_lookalikes, roman, squash
 
 from .schemas import BreakDraft, CourseDraft, TermDraft
@@ -58,14 +67,15 @@ def _pairs(text: str) -> Iterator[tuple[str, str]]:
     for chunk in _INNER_LABEL.split(squash(text)):
         m = _PAIR.match(chunk.strip(" ;,"))
         if m:
-            yield m["label"].strip(" .*"), m["value"].strip()
+            for label in re.split(r"\s+/\s+", m["label"]):  # "Курс / Course: …"
+                yield label.strip(" .*"), m["value"].strip()
 
 
 _LABELS = {
-    "title": _i(r"^(?:(?:название|наименование)(?:\s+(?:дисциплины|курса|предмета|модуля))?|дисциплина|предмет|учебная\s+дисциплина|course(?:\s+(?:title|name))?|subject|module(?:\s+title)?|title|course\s+(?:number|code)?\s*(?:and|&|/)\s*(?:title|name)|код\s+и\s+(?:название|наименование).*|(?:название|наименование)\s+и\s+код.*)$"),
+    "title": _i(r"(?:название|наименование)\s+(?:учебной\s+)?(?:дисциплины|курса|предмета|модуля)|^(?:название|наименование|дисциплина|предмет|учебная\s+дисциплина|course(?:\s+(?:title|name))?|subject|module(?:\s+title)?|title|course\s+(?:number|code)?\s*(?:and|&|/)\s*(?:title|name)|код\s+и\s+(?:название|наименование).*|(?:название|наименование)\s+и\s+код.*)$"),
     "code": _i(r"^(?:(?:код|шифр)(?:\s+(?:дисциплины|курса|предмета|модуля))?|course\s+(?:code|number|no\.?|id)|(?:module|subject)\s+code|code|catalog(?:ue)?\s+number)$"),
     "instructor": _i(r"^(?:(?:course\s+|lead\s+|main\s+)?(?:instructors?(?:\s+name)?|lecturers?|teachers?|professors?|faculty|coordinator|leader)|taught\s+by|(?:ведущий\s+|фио\s+|ф\.и\.о\.\s+)?(?:преподавател\w+|лектор\w*)(?:\s+(?:курса|дисциплины|\(.*\)|ф\.?и\.?о\.?))?|профессор|автор\w*(?:\s+курса)?|кто\s+ведёт)$"),
-    "office_hours": _i(r"(?:^|\W)(?:office\s+hours?|student\s+hours|drop-in\s+hours|consultations?(?:\s+hours?)?|час\w*\s+(?:консультаци\w+|при[её]ма)|(?:график\s+|время\s+)?консультаци\w+|офис\w*\s+час\w*|при[её]мн\w+\s+час\w*|при[её]м(?:\s+студентов)?|часы\s+срсп)(?:$|\W)"),
+    "office_hours": _i(r"(?:^|\W)(?:office\s+hours?|student\s+hours|drop-in\s+hours|consultations?(?:\s+hours?)?|час\w*\s+(?:консультаци\w+|при[её]ма)|(?:график\s+|время\s+)?консультаци\w+|офис\w*\s+час\w*|при[её]мн\w+\s+час\w*|при[её]м(?:\s+студентов)?|часы\s+срсп)(?:$|\W)|^hours$"),
     "location": _i(r"^(?:(?:course\s+|lecture\s+)?(?:class\s?room|location|venue|room)|аудитори\w+|место\s+(?:проведения(?:\s+занятий)?|занятий)|где)$"),
     "credits": _i(r"(?:credits?|ects|кредит\w*|зач[её]тн\w+\s+единиц\w*|тр[уё]до[её]мкость)"),
     "term": _i(r"^(?:semester|term|quarter|session|семестр|период(?:\s+обучения)?|учебный\s+(?:год|период)|год\s+обучения|академический\s+период|semester\s+dates|course\s+dates|dates|сроки\s+(?:обучения|проведения)|даты)$"),
@@ -97,10 +107,10 @@ _INSTITUTION = _i(
 )
 _GENERIC_TITLE = _i(
     r"^(?:(?:course|class)\s+)?(?:syllabus|outline|information|guide|handbook|overview)$|^(?:рабочая\s+)?(?:учебная\s+)?(?:программа|силлабус|syllabus|план)(?:\s+(?:дисциплины|курса|обучения|модуля))*(?:\s*\(.*\))?$"
-    r"|^силлабус|образовательн\w+\s+программ|специальност|направлени\w+\s+подготовки|утвержд|протокол|семестр|semester|учебн\w+\s+год|academic\s+year|^\d|@|\bects\b|^(?:for\s+)?(?:students|студент)|bachelor|бакалавр|^кредит"
+    r"|^силлабус|^(?:spring|fall|autumn|winter|summer|весна|осень)\W*(?:20\d\d)?$|образовательн\w+\s+программ|специальност|направлени\w+\s+подготовки|утвержд|протокол|семестр|semester|учебн\w+\s+год|academic\s+year|^\d|@|\bects\b|^(?:for\s+)?(?:students|студент)|bachelor|бакалавр|^кредит"
 )
 _TITLE_LEAD = _i(
-    r"^(?:(?:course|class)\s+)?(?:syllabus|outline)\s*(?:for|of|:|[-–—])?\s*|^(?:рабочая\s+)?(?:учебная\s+)?(?:программа|силлабус)\s+(?:учебной\s+)?(?:дисциплины|курса|модуля|предмета)?\s*:?\s*|^(?:дисциплина|курс|предмет|course(?:\s+title)?|subject)\s*:\s*|^по\s+(?:дисциплине|курсу|предмету)\s+"
+    r"^(?:(?:course|class|module)\s+)?(?:syllabus|outline|handbook|guide|description)\s*(?:for|of|:|[-–—])?\s*|^(?:рабочая\s+)?(?:учебная\s+)?(?:программа|силлабус)\s+(?:учебной\s+)?(?:дисциплины|курса|модуля|предмета)?\s*:?\s*|^(?:дисциплина|курс|предмет|course(?:\s+title)?|subject)\s*:\s*|^по\s+(?:дисциплине|курсу|предмету)\s+"
 )
 _TITLE_TAIL = _i(
     rf"\s*(?:[,;·|(]|\s{DASH}\s|\s)\s*\(?(?:(?:course\s+)?syllabus|course\s+outline|силлабус|программа\s+курса|(?:spring|fall|autumn|summer|winter)\s*(?:semester|term)?\s*'?\d{{2,4}}.*|(?:весенний|осенний|весна|осень).*|\d+(?:[.,]\d+)?\s*(?:ects|credits?|кредит\w*|cr\b).*|20\d\d(?:\s*[-–/]\s*\d{{2,4}})?|section\s+\w+|\d\s*курс.*)\)?\s*$"
@@ -125,6 +135,8 @@ def find_course(parts: Sequence[Part], facts: Sequence[Fact], name: str) -> Cour
 def _find_code(text: str) -> re.Match[str] | None:
     for m in CODE.finditer(text):
         letters = m["letters"].upper()
+        if re.search(r"[А-Я]", letters) and len(m["digits"]) < 3:
+            continue  # ХТ-21 is a student group
         if letters in _NOT_CODE or roman(letters) or (m["letters"][0] + m["letters"][1:].lower() == m["letters"] and " " in m["sep"] and len(m["digits"]) < 3):
             continue
         if re.fullmatch(r"(?:19|20)\d\d", m["digits"]) and not m["letters"].isupper():
@@ -155,13 +167,37 @@ def _code(head: Sequence[Part], facts: Sequence[Fact]) -> str:
             return value
     if (fact := _fact(facts[:80], "title")) and (m := _find_code(fact.value)):
         return _code_text(m)
-    prerequisites = _i(r"prerequisit|corequisit|пререквизит|постреквизит|кореквизит|equivalent|instead\s+of")
+    prerequisites = _i(r"prerequisit|corequisit|пререквизит|постреквизит|кореквизит|equivalent|instead\s+of|^\W*(?:групп\w*|groups?|sections?|поток)\b")
     for part in head:
         if prerequisites.search(part.text):
             continue
         if m := _find_code(part.text):
             return _code_text(m)
     return ""
+
+
+@dataclass(slots=True)
+class _Head:
+    text: str
+    level: int  # 0 when it is not a heading
+    topic: str
+    index: int
+
+
+def _head_lines(head: Sequence[Part]) -> list[_Head]:
+    """The first lines of the document; a header set in two columns is read column by column."""
+    out: list[_Head] = []
+    done: set[int] = set()
+    for part in head:
+        line = part.line
+        if line.kind != "row":
+            out.append(_Head(line.text, line.level if line.kind == "heading" else 0, part.topic, part.index))
+        elif line.table not in done:
+            done.add(line.table)
+            rows = [p.line.cells for p in head if p.line.kind == "row" and p.line.table == line.table]
+            cells = [r[c] for c in range(max(map(len, rows))) for r in rows if c < len(r)]
+            out += [_Head(squash(t), 0, part.topic, part.index) for c in cells for t in c.split("\n") if t.strip()]
+    return out
 
 
 def _title(head: Sequence[Part], facts: Sequence[Fact], code: str, name: str) -> str:
@@ -171,23 +207,21 @@ def _title(head: Sequence[Part], facts: Sequence[Fact], code: str, name: str) ->
     joined = " ".join(p.text for p in head[:20] if p.topic != "description")
     if (m := _QUOTED_TITLE.search(joined)) and (title := clean_title(m["title"], code)):
         return title
-    for i, part in enumerate(head[:25]):
-        if not code or not _mentions(part.text, code) or (part.line.kind == "row" and len(set(part.line.cells)) > 2):
+    lines = _head_lines(head[:30])
+    for i, line in enumerate(lines):
+        if not code or not _mentions(line.text, code):
             continue
-        title = clean_title(part.text, code)
-        if _good_title(title):
+        if _good_title(title := clean_title(line.text, code)):
             return title
-        if len(part.text) < 30 and i + 1 < len(head) and _good_title(title := clean_title(head[i + 1].text, code)):
+        if len(line.text) < 30 and i + 1 < len(lines) and _good_title(title := clean_title(lines[i + 1].text, code)):
             return title  # the code stands alone above the name
-    ranked = sorted(
-        (p for p in head[:25] if p.line.kind != "row"), key=lambda p: (p.line.kind != "heading", p.line.level or 9, p.index)
-    )
-    for part in ranked:
-        heading = part.line.kind == "heading"
-        if classify_heading(part.text) if heading else (part.topic or part.text.endswith((".", "!", "?")) or len(part.text.split()) > 9):
+    for line in sorted(lines, key=lambda x: (x.level == 0, x.level, x.index)):
+        first = line.level == 1 or line.index == 0
+        if line.level and classify_heading(line.text) and not first:
             continue
-        title = clean_title(part.text, code)
-        if _good_title(title):
+        if not line.level and (line.topic or line.text.endswith((".", "!", "?")) or len(line.text.split()) > 9):
+            continue
+        if _good_title(title := clean_title(line.text, code)):
             return title
     stem = re.sub(r"[_\-.]+", " ", PurePath(name).stem)
     title = clean_title(re.sub(r"(?i)\b(?:syllabus|силлабус|программа|final|v\d+|copy|копия|\d{4,})\b", " ", stem), code)
@@ -227,10 +261,10 @@ def clean_title(text: str, code: str = "") -> str:
             text = text.replace(")", "", 1)
         if text == before:
             break
-    return _calm(squash(re.sub(r"\(\s*\)", "", text)))
+    return calm(squash(re.sub(r"\(\s*\)", "", text)))
 
 
-def _calm(title: str) -> str:
+def calm(title: str) -> str:
     """МАТЕМАТИЧЕСКИЙ АНАЛИЗ II → Математический анализ II."""
     letters = [c for c in title if c.isalpha()]
     if len(letters) < 6 or not all(c.isupper() for c in letters):
@@ -258,7 +292,7 @@ _DEGREE = _i(
 _NAME_RU = re.compile(r"[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]+(?:-[А-ЯЁ][а-яё]+)?\s+(?:[А-ЯЁӘҒҚҢӨҰҮҺІ]\.\s?(?:[А-ЯЁӘҒҚҢӨҰҮҺІ]\.)?|[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]+(?:\s+[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]+)?)")
 _NAME_INITIALS = re.compile(r"[А-ЯЁ]\.\s?(?:[А-ЯЁ]\.\s?)?[А-ЯЁ][а-яё]+")
 _NAME_EN = re.compile(r"(?:(?:Dr|Prof|Professor|Mr|Mrs|Ms|Mx)\.?\s+)*[A-Z][\w'’-]+(?:\s+(?:[A-Z]\.|[A-Z][\w'’-]+|de|van|von|der|bin|al-[A-Z]\w+)){1,3}")
-_TITLED = re.compile(r"(?:Dr|Prof|Professor)\.?\s+[A-Z][\w'’-]+(?:\s+(?:[A-Z]\.|[A-Z][\w'’-]+)){0,2}")
+_TITLED = re.compile(r"(?:(?:Dr|Prof|Professor)\.?\s+)+(?!(?:Dr|Prof)\b)(?:[A-Z]\.\s?)*[A-Z][\w'’-]+(?:\s+(?:[A-Z]\.|[A-Z][\w'’-]+)){0,2}")
 
 
 _ASSISTANT = _i(r"[;,]?\s*(?:лаборант|ассистент|тьютор|teaching\s+assistant|\bTAs?\b|assistants?)\s*[:—–-].*$")
@@ -266,7 +300,7 @@ _ASSISTANT = _i(r"[;,]?\s*(?:лаборант|ассистент|тьютор|te
 
 def clean_person(text: str) -> str:
     text = _ASSISTANT.sub("", text)
-    text = squash(re.sub(r"\([^)]*\)", " ", EMAIL.sub(" ", text)))
+    text = squash(re.sub(r"\([^)]*\)", " ", EMAIL.sub(" ; ", text)))
     if is_cyrillic(text):
         bare = squash(_DEGREE.sub(" ", text)).strip(" ,;")
         names = _NAME_RU.findall(bare) or _NAME_INITIALS.findall(bare)
@@ -275,6 +309,12 @@ def clean_person(text: str) -> str:
     if names:
         return ", ".join(squash(n).rstrip(", ") for n in names[:3])
     return clip(re.split(r"[;,|]", text)[0], 120)
+
+
+# "Лектор Дмитрий Волков, …", "Instructor Marat Suleimenov. …": a role and a name without a colon.
+_INTRODUCED = re.compile(
+    r"(?:[Лл]ектор|[Пп]реподаватель|[Вв]ед[её]т(?:\s+курс)?|[Ii]nstructor|[Ll]ecturer|[Tt]eacher|[Tt]aught\s+by|[Tt]utor)\s+((?:[А-ЯЁ][а-яё]+(?:\s+[А-ЯЁ](?:[а-яё]+|\.)){1,2}|[A-Z][a-z]+(?:\s+[A-Z](?:[a-z'’-]+|\.)){1,2}))"
+)
 
 
 def add_people(course: CourseDraft, parts: Sequence[Part], facts: Sequence[Fact]) -> None:
@@ -289,6 +329,9 @@ def add_people(course: CourseDraft, parts: Sequence[Part], facts: Sequence[Fact]
                 continue
             text = part.text
             m = _TITLED.search(text) if not is_cyrillic(text) else None
+            if m is None and (named := _INTRODUCED.search(text)):
+                course.instructor, index = clip(squash(named[1]), 200), part.index
+                break
             if m is None and is_cyrillic(text) and (title := _DEGREE.search(text)):
                 m = _NAME_RU.search(text, title.end()) or _NAME_INITIALS.search(text, title.end()) or _NAME_RU.search(text)
             if m:
@@ -300,7 +343,8 @@ def add_people(course: CourseDraft, parts: Sequence[Part], facts: Sequence[Fact]
         course.email = clip(min(emails)[2].rstrip("."), 320)
     course.office_hours = clip(_office_hours(parts, facts), 300)
     if fact := next((f for f in facts if _LABELS["location"].search(fold(f.label)) and f.part.topic in ("", "info", "classes")), None):
-        course.location = clip(fact.value, 200)
+        cuts = [h.start for h in (*find_weekdays(fact.value), *find_times(fact.value))]
+        course.location = clip(fact.value[: min(cuts)] if cuts else fact.value, 200).strip(" ,;(")
 
 
 def _office_hours(parts: Sequence[Part], facts: Sequence[Fact]) -> str:
@@ -312,9 +356,9 @@ def _office_hours(parts: Sequence[Part], facts: Sequence[Fact]) -> str:
     for part in parts:
         if part.line.kind == "row":
             continue
-        for sentence in sentences(part.text):
+        for sentence in (piece for s in sentences(part.text) for piece in s.split(" | ")):
             m = cue.search(fold(sentence))
-            if m and find_times(sentence, dotted=True):
+            if m and (find_times(sentence, dotted=True) or find_weekdays(sentence[m.end() :]) or re.match(r"\s*(?:[MTWRF]h?/?)+\s+\d", sentence[m.end() :])):
                 return squash(sentence[m.end() :]).strip(" :.—–-,")
     # A heading "Office hours" with the times on the next line.
     for i, part in enumerate(parts[:-1]):
@@ -357,6 +401,8 @@ def find_description(parts: Sequence[Part]) -> str:
 # --- sentences -------------------------------------------------------------------------------------
 
 _SENTENCE = re.compile(r"(?<=[.!?…])\s+(?=[«\"“(]?[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ\d])")
+# "Лаб 1. Процессы": the full stop belongs to the number.
+_NUMBERED_START = re.compile(r"^\W*(?:[^\W\d_]+\.?\s*(?:№|#)?\s*|[^\W\d_]+\s+[^\W\d_]+\s*(?:№|#)?\s*)?\d{1,3}\.$")
 _ABBREVIATION = _i(
     r"(?:\b(?:dr|prof|mr|mrs|ms|st|vs|etc|e\.g|i\.e|approx|no|vol|ed|eds|pp?|ch|sec|fig|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|mon|tues?|wed|thurs?|fri|sat|sun|rm|a\.m|p\.m|max|min"
     r"|г|гг|ул|д|кв|каб|ауд|корп|стр|с|т|ч|гл|п|пп|им|см|рис|табл|др|пр|н|э|акад|проф|доц|мин|нед|янв|февр?|апр|авг|сент?|окт|нояб?|дек|макс|руб|тыс|млн|млрд|лаб|спб|изд|[а-яa-z]))\.$"
@@ -367,7 +413,7 @@ def sentences(text: str) -> list[str]:
     """Split prose into sentences without breaking at abbreviations and initials."""
     out: list[str] = []
     for piece in _SENTENCE.split(text):
-        if out and _ABBREVIATION.search(out[-1]):
+        if out and (_ABBREVIATION.search(out[-1]) or _NUMBERED_START.match(out[-1])):
             out[-1] = f"{out[-1]} {piece}"
         else:
             out.append(piece)
@@ -388,13 +434,17 @@ _SPAN = {"spring": ((1, 10), (5, 31)), "fall": ((8, 20), (12, 31)), "summer": ((
 _TERM_CUE = _i(
     r"semester|\bterm\b|teaching\s+period|course\s+(?:dates|runs|duration)|classes\s+(?:run|meet)|период\w*\s+обучения|семестр|учебн\w+\s+период|срок\w*\s+обучения|курс\s+(?:длится|идёт|идет|проходит)|занятия\s+(?:проходят|проводятся|идут|начинаются)|продолжительность\s+курса|весна|осень|\bspring\b|\bfall\b|\bautumn\b|(?:^|\W)(?:period|dates)\s*[:|]|период\s*[:|]"
 )
+_PERIOD = _i(r"\W*(?:(?:course\s+)?dates|period|duration|when|даты|период|сроки|продолжительность)\s*:")
 _BEGIN = _i(
-    r"(?:classes|semester|term|course|instruction|teaching|lectures|week\s*1)\s+(?:will\s+)?(?:begins?|starts?|commences?)|first\s+(?:day\s+(?:of\s+(?:classes|class|instruction|the\s+semester))?|class|lecture|meeting)|start\s+(?:of|date)|(?:занятия|лекции|курс|семестр|обучение|неделя\s*1)\s+(?:начина\w+|старту\w+)|начало\s+(?:занятий|семестра|курса|обучения)|перв(?:ое|ая)\s+(?:занятие|лекция|неделя)"
+    r"(?:classes|semester|term|course|instruction|teaching|lectures|week\s*1)\s+(?:will\s+)?(?:begins?|starts?|commences?)|first\s+(?:day\s+(?:of\s+(?:classes|class|instruction|the\s+semester))?|class|lecture|meeting)|start\s+(?:date|of\s+(?:classes|teaching|instruction|the\s+(?:semester|term|course)))|^\W*starts?\W|старт\b|(?:занятия|лекции|курс|семестр|обучение|неделя\s*1)\s+(?:начина\w+|старту\w+)|начало\s+(?:занятий|семестра|курса|обучения)|перв(?:ое|ая)\s+(?:занятие|лекция|неделя)"
 )
 _FINISH = _i(
     r"(?:classes|semester|term|course|instruction|teaching|lectures)\s+(?:will\s+)?ends?|last\s+(?:day\s+(?:of\s+(?:classes|class|instruction|teaching|the\s+semester))|class|lecture)|end\s+(?:of\s+(?:classes|(?:the\s+)?semester|teaching|term)|date)|(?:заканчива\w+|заверша\w+|завершен\w+)|(?:конец|окончание)\s+(?:занятий|семестра|курса|обучения)|последн(?:ее|яя)(?:\s+(?:занятие|лекция))?|\bends?\b"
 )
 _DROP = _i(r"add/?\s*drop|\bdrop\b|withdraw|registration|регистраци|отказ")
+
+
+_WINTER = _i(r"(?:winter|зимн\w+)\s*(?:semester|term|семестр)?\s*(20\d\d)\s*[-–—/]\s*(20\d\d|\d\d)(?!\d)")
 
 
 def season_of(text: str) -> tuple[str, int] | None:
@@ -405,8 +455,9 @@ def season_of(text: str) -> tuple[str, int] | None:
             season = next(k for k, stems in _SEASONS.items() if word.startswith(stems))
             first = int(m["y"])
             if m["y2"]:
-                # An academic year starts in autumn: its spring belongs to the second year.
-                return season, first if season == "fall" else first + 1
+                # An academic year starts in autumn: its spring belongs to the second year. A "winter semester
+                # 2026/27" is the autumn one under another name.
+                return ("fall", first) if season in ("fall", "winter") else (season, first + 1)
             return season, first
     year = _ACADEMIC_YEAR.search(text)
     number = _NUMBERED_TERM.search(text)
@@ -448,10 +499,12 @@ def find_term(parts: Sequence[Part], text: str, today: date) -> TermFacts:
                 continue
             a, b = _term_dates(sentence, rough)
             start, end = start or a, end or b
-    if start and end and not 40 <= (end - start).days <= 330:
+    if start and end and not 20 <= (end - start).days <= 330:
         end = None
     draft = TermDraft(start=start, end=end)
-    if season:
+    if season and (winter := _WINTER.search(head)):
+        draft.name = f"{'Зимний семестр' if is_cyrillic(head) else 'Winter'} {winter[1]}/{winter[2][-2:]}"
+    elif season:
         draft.name = season_name(*season, is_cyrillic(head))
     elif start:
         inferred = "spring" if start.month < 5 else ("summer" if start.month < 8 else "fall")
@@ -489,8 +542,11 @@ def _term_dates(sentence: str, ref: Reference) -> tuple[date | None, date | None
     if not hits:
         return None, None
     for hit in hits:
-        if hit.until and 55 <= (hit.until - hit.date).days <= 330 and (_TERM_CUE.search(sentence) or len(sentence) < 60):
+        length = (hit.last - hit.date).days
+        if 55 <= length <= 330 and (_TERM_CUE.search(sentence) or len(sentence) < 60):
             return hit.date, hit.until
+        if 20 <= length < 55 and _PERIOD.match(sentence):
+            return hit.date, hit.until  # a short course that states its dates
     begin, finish = _BEGIN.search(sentence), _FINISH.search(sentence)
     start = end = None
     if begin:
@@ -514,15 +570,18 @@ _BREAK_NAMES = (
     (_i(r"весенн\w+\s+каникул"), "Весенние каникулы"), (_i(r"наурыз"), "Наурыз"), (_i(r"зимн\w+\s+каникул"), "Зимние каникулы"),
     (_i(r"осенн\w+\s+каникул"), "Осенние каникулы"), (_i(r"каникул"), "Каникулы"), (_i(r"spring\s+(?:break|recess)"), "Spring break"),
     (_i(r"(?:fall|autumn)\s+(?:break|recess)"), "Fall break"), (_i(r"winter\s+(?:break|recess)"), "Winter break"),
-    (_i(r"thanksgiving"), "Thanksgiving"), (_i(r"(?:reading|study)\s+week"), "Reading week"), (_i(r"nauryz"), "Nauryz"),
+    (_i(r"christmas"), "Christmas break"), (_i(r"easter"), "Easter break"), (_i(r"новогодн\w+\s+каникул"), "Новогодние каникулы"), (_i(r"thanksgiving"), "Thanksgiving"), (_i(r"(?:reading|study)\s+week"), "Reading week"), (_i(r"nauryz"), "Nauryz"),
     (_i(r"labou?r\s+day"), "Labor Day"), (_i(r"women.?s\s+day"), "Women's Day"), (_i(r"independence\s+day"), "Independence Day"),
 )  # fmt: skip
+
+
+_HOLIDAY = _i(r"holiday|праздн")
 
 
 def _break_name(text: str, hit: DateHit) -> str:
     single = hit.until is None
     for pattern, name in _BREAK_NAMES:
-        if pattern.search(text) and not (single and ("каникул" in name.casefold() or "break" in name)):
+        if pattern.search(text) and not (single and ("каникул" in name.casefold() or "break" in name) and _HOLIDAY.search(text)):
             return name
     if is_cyrillic(text):
         return "Праздничный день" if single else "Занятий нет"
@@ -555,9 +614,9 @@ def find_breaks(parts: Sequence[Part], ref: Reference) -> list[BreakDraft]:
 
 def _near(hits: Sequence[DateHit], text: str, cue: str) -> list[DateHit]:
     """Dates that belong to the break and not to work mentioned in the same sentence."""
-    strong = [h for h in hits if not h.weak]
+    strong = [h for h in hits if not h.weak or h.start == 0]
     position = text.find(cue)
-    if position < 0 or len(strong) < 2:
+    if position < 0 or len(strong) < 2 or not find_work(text):
         return strong
     listed = all(_LISTED.fullmatch(text, a.end, b.start) for a, b in pairwise(strong))
     return strong if listed else sorted(strong, key=lambda h: min(abs(h.start - position), abs(h.end - position - len(cue))))[:1]

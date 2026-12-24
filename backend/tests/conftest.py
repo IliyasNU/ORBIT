@@ -43,6 +43,7 @@ def _database():
     with admin.connect() as c:
         c.execute(text(f'drop database if exists "{TEST_DB}" with (force)'))
         c.execute(text(f'create database "{TEST_DB}"'))
+        c.execute(text(f'alter database "{TEST_DB}" set synchronous_commit = off'))
     Base.metadata.create_all(engine)
     yield
     engine.dispose()
@@ -55,8 +56,10 @@ def _database():
 def _clean():
     yield
     with engine.begin() as c:
-        names = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
-        c.execute(text(f"truncate {names} cascade"))
+        # Nearly everything goes with its owner. Deleting a handful of rows is many times faster than truncating forty tables.
+        c.execute(text("delete from users"))
+        for table in reversed(Base.metadata.sorted_tables):
+            c.execute(table.delete())
     for limiter in (accounts_router._by_ip, accounts_router._by_email):
         limiter._hits.clear()
 

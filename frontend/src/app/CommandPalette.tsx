@@ -4,9 +4,9 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Command } from 'cmdk'
 import { Dialog as D } from 'radix-ui'
-import { type ReactNode, useDeferredValue, useState } from 'react'
+import { type ReactNode, useDeferredValue, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { http } from '@/api/client'
+import { data, http, type Schemas } from '@/api/client'
 import { usePropose } from '@/api/planner'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
@@ -14,8 +14,20 @@ import { Glyph, Kbd, match, useCompact } from '@/ui'
 import { savePrefs, useCourses, usePrefs, useProjects } from './session'
 import { ui, useUi } from './ui-state'
 
-type Hit = { type: string; id: string; title: string; subtitle?: string | null; snippet?: { text: string } | string | null; icon?: string | null; color?: string | null; link: string }
-const TYPE_ICON: Record<string, Icon> = { page: FileText, task: CheckCircle, course: GraduationCap, project: Kanban, roadmap: MapTrifold, event: CalendarBlank, goal: Target, habit: Target, material: LinkSimple, wish: Heart, wish_item: Heart }
+type Hit = Schemas['SearchHit']
+const TYPE_ICON: Record<Hit['type'], Icon> = { page: FileText, task: CheckCircle, course: GraduationCap, project: Kanban, event: CalendarBlank, goal: Target, habit: Target, material: LinkSimple, wish: Heart }
+
+/** The matched parts carry the weight, the rest of the title steps back. */
+function Matched({ text, at }: { text: string; at: Hit['title_matches'] }) {
+  if (!at.length) return text
+  const out: ReactNode[] = []
+  let from = 0
+  for (const [a, b] of at as [number, number][]) {
+    out.push(text.slice(from, a), <mark key={a} className="bg-transparent font-semibold text-ink">{text.slice(a, b)}</mark>)
+    from = b
+  }
+  return <span className="text-ink-2">{out}{text.slice(from)}</span>
+}
 
 export function CommandPalette() {
   const open = useUi((s) => s.palette)
@@ -41,15 +53,19 @@ function Palette() {
   const projects = useProjects()
   const propose = usePropose()
   const [text, setText] = useState('')
+  const [selected, setSelected] = useState('')
+  const moved = useRef(false)
   const q = useDeferredValue(text.trim())
   const { data: hits = [] } = useQuery({
     queryKey: ['search', q], enabled: q.length >= 2, staleTime: 20_000, placeholderData: (old) => (q.length >= 2 ? old : undefined),
-    queryFn: async () => {
-      const r = await http.GET('/api/search' as never, { params: { query: { q, limit: 12 } } } as never)
-      const body = r.data as Hit[] | { results?: Hit[]; items?: Hit[] } | undefined
-      return (Array.isArray(body) ? body : (body?.results ?? body?.items)) ?? []
-    },
+    queryFn: () => data(http.GET('/api/search', { params: { query: { q, limit: 12 } } })) as Promise<Hit[]>,
   })
+  const list = useRef<HTMLDivElement>(null)
+  // Results arrive after the static entries. Enter should take the best match, unless the arrow keys already chose something else.
+  // biome-ignore lint: runs whenever the list changes
+  useLayoutEffect(() => {
+    if (!moved.current) setSelected(list.current?.querySelector('[cmdk-item]')?.getAttribute('data-value') ?? '')
+  }, [q, hits])
   const run = (fn: () => void) => () => { ui().set({ palette: false }); fn() }
   const go = (to: string) => run(() => nav(to))
   const score = (...texts: string[]) => !text.trim() || match(text, texts) > 0
@@ -75,15 +91,15 @@ function Palette() {
   return (
     <D.Content aria-describedby={undefined} className={cx('fixed z-70 overflow-hidden bg-raised shadow-pop outline-none', compact ? 'sheet inset-x-0 bottom-0 top-10 rounded-t-2xl' : 'dialog inset-x-0 top-[14vh] mx-auto w-155 rounded-xl')}>
       <D.Title className="sr-only">{t.nav.search}</D.Title>
-      <Command loop shouldFilter={false} className="flex h-full max-h-[62vh] flex-col max-md:max-h-none">
-        <Command.Input autoFocus value={text} onValueChange={setText} placeholder={t.nav.search} className="h-13 shrink-0 bg-transparent px-5 text-[16px] outline-none" />
-        <Command.List className="scroll-area min-h-0 flex-1 border-t border-line p-2">
+      <Command loop shouldFilter={false} value={selected} onValueChange={setSelected} onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') moved.current = true }} className="flex h-full max-h-[62vh] flex-col max-md:max-h-none">
+        <Command.Input autoFocus value={text} onValueChange={(v) => { moved.current = false; setText(v) }} placeholder={t.nav.search} className="h-13 shrink-0 bg-transparent px-5 text-[16px] outline-none" />
+        <Command.List ref={list} className="scroll-area min-h-0 flex-1 border-t border-line p-2">
           {q.length >= 2 && hits.length > 0 && (
             <Command.Group heading={t.common.search} className={group}>
               {hits.map((h) => (
                 <Command.Item key={h.type + h.id} value={h.type + h.id} onSelect={go(h.link)} className={item}>
-                  <span data-hue={h.color ?? undefined} className="contents">{h.icon ? <Glyph name={h.icon} size={17} className="text-ink-3" /> : <TypeIcon type={h.type} hue={h.color} />}</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate">{h.title || t.common.untitled}</span></span>
+                  <span data-hue={h.color ?? undefined} className="contents">{h.icon ? <Glyph name={h.icon} size={17} className="text-ink-3" /> : <TypeIcon hit={h} />}</span>
+                  <span className="min-w-0 flex-1"><span className={cx('block truncate', h.done && 'opacity-60')}>{h.title ? <Matched text={h.title} at={h.title_matches} /> : t.common.untitled}</span>{h.snippet && !h.title_matches.length && <span className="block truncate text-sm text-ink-3">{h.snippet.text}</span>}</span>
                   {h.subtitle && <span className="max-w-50 shrink-0 truncate text-sm text-ink-3">{h.subtitle}</span>}
                 </Command.Item>
               ))}
@@ -119,7 +135,7 @@ function Palette() {
 }
 
 const Keys = ({ keys }: { keys: string }): ReactNode => <span className="flex gap-1.5">{keys.split(' ').map((k) => <Kbd key={k} keys={k} />)}</span>
-function TypeIcon({ type, hue }: { type: string; hue?: string | null }) {
-  const I = TYPE_ICON[type] ?? FileText
-  return <I size={17} className={hue ? 'text-hue' : 'text-ink-3'} />
+function TypeIcon({ hit }: { hit: Hit }) {
+  const I = hit.kind === 'roadmap' ? MapTrifold : TYPE_ICON[hit.type]
+  return <I size={17} className={hit.color ? 'text-hue' : 'text-ink-3'} />
 }

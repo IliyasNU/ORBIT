@@ -1,8 +1,10 @@
-import { CaretLeft, CaretRight, ClockCounterClockwise, DotsThree, ListPlus, MagicWand, Plus } from '@phosphor-icons/react'
+import { CaretLeft, CaretRight, ClockCounterClockwise, DotsThree, ListPlus, MagicWand, Plus, X } from '@phosphor-icons/react'
+import { useQuery } from '@tanstack/react-query'
 import { addDays, addMonths, addWeeks, isSameDay, startOfMonth } from 'date-fns'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useBlocks, useCreateBlock, useDraft, useEditDraft, useEvents, useMoveBlock, usePlanStatus, usePropose, useSaveEvent } from '@/api/planner'
+import { data, http } from '@/api/client'
+import { undoProposal, useBlocks, useCreateBlock, useDraft, useEditDraft, useEvents, useMoveBlock, usePlanStatus, usePropose, useSaveEvent } from '@/api/planner'
 import { useOpenTasks } from '@/api/tasks'
 import type { EventItem, Task } from '@/api/types'
 import { BarTitle, Page } from '@/app/Page'
@@ -12,7 +14,7 @@ import { cx } from '@/lib/cx'
 import { isoDay, isoMoment, startOfWeek, toDate, useFormat } from '@/lib/format'
 import { useHotkeys } from '@/lib/hotkeys'
 import { useToday } from '@/lib/now'
-import { Button, IconButton, Menu, Popover, Segmented, useCompact } from '@/ui'
+import { Button, IconButton, Menu, Popover, Segmented, toast, useCompact } from '@/ui'
 import { useOpenTask } from '../tasks/TaskRow'
 import { EventDialog } from './EventDialog'
 import { ItemCard } from './ItemCard'
@@ -95,6 +97,9 @@ export default function Plan() {
     if (item && el) { el.scrollIntoView({ block: 'center' }); setPicked({ item, el }) }
   }, [wanted, items])
 
+  const wantedProposal = params.get('proposal')
+  const closeApplied = () => setParams((p) => { const n = new URLSearchParams(p); n.delete('proposal'); return n }, { replace: true })
+
   const step = (n: number) => go({ date: view === 'day' ? addDays(date, n) : view === 'month' ? addMonths(date, n) : addWeeks(date, n) })
   const build = (rebuild = false) => propose.mutate({ trigger: 'manual', rebuild })
   useHotkeys({
@@ -107,7 +112,11 @@ export default function Plan() {
     if (item.block) moveBlock.mutate({ id: item.block.id, ...body })
     else if (item.draft && draft) editDraft.mutate({ id: draft.id, key: item.draft.key, ...body })
     else if (item.event?.recurring) setPending({ item, slot })
-    else if (item.event) saveEvent.mutate({ id: item.event.id, occurrence: item.event.occurrence, ...body })
+    else if (item.event) {
+      const { id, occurrence, start_at, end_at } = item.event
+      const back = () => saveEvent.mutate({ id, start_at, end_at })
+      saveEvent.mutate({ id, occurrence, ...body }, { onSuccess: () => { toast.undo(t.plan.event.movedTo(f.relativeDay(slot.start), f.range(slot.start, slot.end)), back, undefined, 'moved') } })
+    }
   }
   const dropTask = (task: Task, slot: Slot) => createBlock.mutate({ task_id: task.id, title: '', start_at: isoMoment(slot.start), end_at: isoMoment(slot.end) })
 
@@ -136,6 +145,7 @@ export default function Plan() {
           </>
         }
       >
+        {wantedProposal && !draft && <Applied id={wantedProposal} onClose={closeApplied} />}
         {compact && view === 'day' && <DayStrip date={date} onPick={(d) => go({ date: d })} />}
         <div className="flex min-h-0 flex-1">
           {view === 'term' ? <TermView onWeek={(d) => go({ view: compact ? 'day' : 'week', date: d })} /> : view === 'month' ? (
@@ -182,6 +192,22 @@ function roundHour(day: Date) {
   const d = new Date(day)
   d.setHours(isSameDay(day, now) ? Math.min(22, now.getHours() + 1) : 10, 0, 0, 0)
   return d
+}
+
+/** Where the notification about an automatic change leads: what happened, and the way back. */
+function Applied({ id, onClose }: { id: string; onClose: () => void }) {
+  const t = useT()
+  const p = t.plan.proposal
+  const { data: proposal } = useQuery({ queryKey: ['proposal', id], retry: false, queryFn: () => data(http.GET('/api/plan/proposals/{proposal_id}', { params: { path: { proposal_id: id } } })) })
+  if (proposal?.status !== 'applied') return null
+  const s = proposal.summary
+  return (
+    <div className="mx-4 mb-2 flex items-center gap-3 rounded-lg bg-sunken py-2 pl-4 pr-2 md:mx-5">
+      <p className="min-w-0 flex-1"><span className="font-medium">{p.auto}</span> <span className="text-ink-2">{p.autoText(s.new, s.moved, s.removed?.length ?? 0)}</span></p>
+      <Button size="sm" onClick={() => void undoProposal(id).then(onClose)}>{t.common.undo}</Button>
+      <IconButton icon={X} size="sm" label={t.common.close} onClick={onClose} />
+    </div>
+  )
 }
 
 function Pager({ t, onStep, onToday }: { t: ReturnType<typeof useT>; onStep: (n: number) => void; onToday: () => void }) {
