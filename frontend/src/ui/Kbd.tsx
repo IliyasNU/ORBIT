@@ -8,6 +8,8 @@ export function Kbd({ keys, inverse, className }: { keys: string; inverse?: bool
     if (k === 'mod') return isMac ? '⌘' : 'Ctrl'
     if (k === 'shift') return '⇧'
     if (k === 'enter') return '↵'
+    if (k === 'space') return '␣'
+    if (k === 'del') return '⌫'
     return k.length === 1 ? k.toUpperCase() : k
   })
   return (

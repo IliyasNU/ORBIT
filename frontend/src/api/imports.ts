@@ -27,6 +27,7 @@ export const useImports = () => useQuery({ queryKey: ['imports'], queryFn: () =>
 
 export const saveDraft = (id: string, draft: Draft) => data(http.PATCH('/api/imports/{import_id}', { params: { path: { import_id: id } }, body: { draft: draft as never } })) as Promise<ImportItem>
 export const changeKind = (id: string, kind: ImportKind) => data(http.PATCH('/api/imports/{import_id}', { params: { path: { import_id: id } }, body: { kind } })) as Promise<ImportItem>
+export const improveImport = (id: string) => data(http.POST('/api/imports/{import_id}/improve', { params: { path: { import_id: id } } })) as Promise<ImportItem>
 export const discardImport = (id: string) => data(http.DELETE('/api/imports/{import_id}', { params: { path: { import_id: id } } }))
 
 export const useApplyImports = () =>

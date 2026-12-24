@@ -100,7 +100,7 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
         <form onSubmit={(x) => { x.preventDefault(); trySave() }} className="flex flex-col gap-4">
           <Input autoFocus value={title} aria-invalid={invalid && !title.trim()} onChange={(x) => setTitle(x.target.value)} placeholder={e.title} aria-label={e.title} className="h-10" />
           <div className="flex flex-wrap items-center gap-2">
-            <DatePicker value={day} clearable={false} onChange={(d) => d && setDay(d)}><Button>{f.full(toDate(day))}</Button></DatePicker>
+            <DatePicker value={day} clearable={false} onChange={(d) => d && setDay(d)}><Button>{allDay ? f.full(toDate(day)) : `${f.weekdayShort(toDate(day))}, ${f.day(toDate(day))}`}</Button></DatePicker>
             {!allDay && <><TimeField required value={from} label={e.starts} onChange={(v) => { if (!v) return; const shift = mins(v) - mins(from); setFrom(v); setTo(hhmm(mins(to) + shift)) }} className="w-18 text-center" /><span className="text-ink-3">–</span><TimeField required value={to} label={e.ends} onChange={(v) => v && setTo(v)} className="w-18 text-center" /></>}
             <label className="ml-auto flex items-center gap-2 text-sm text-ink-2"><Switch checked={allDay} onChange={setAllDay} label={t.plan.allDay} />{t.plan.allDay}</label>
           </div>

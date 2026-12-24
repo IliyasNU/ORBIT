@@ -15,7 +15,7 @@ export const insights = {
       crunch_week: (week: string, demand: string, capacity: string, group: string | null, deadlines: number) => ({ title: `Неделя ${week} обещает быть плотной`, text: `Работы примерно на ${demand}, свободно ${capacity}.${group ? ` Больше всего займёт «${group}».` : ''} ${deadlines ? 'Если начать сейчас, всё поместится спокойнее.' : 'Часть можно сделать раньше.'}`, action: 'Открыть семестр', done: '' }),
       estimates_off: (title: string, ratio: number, count: number, tasks: number) => ({
         title: ratio > 1 ? `Работа по курсу «${title}» длится дольше, чем кажется` : `С курсом «${title}» получается быстрее, чем кажется`,
-        text: `${n(count, 'последняя работа', 'последние работы', 'последних работ')}: ${ratio > 1 ? `${times(ratio)} дольше` : `${less(ratio)} быстрее`} оценки. Можно сразу поправить ${n(tasks, 'открытую задачу', 'открытые задачи', 'открытых задач')}.`,
+        text: `По ${n(count, 'последней работе', 'последним работам', 'последним работам')} выходит ${ratio > 1 ? `${times(ratio)} дольше` : `${less(ratio)} быстрее`}, чем ожидалось. Сразу можно поправить ${n(tasks, 'открытую задачу', 'открытые задачи', 'открытых задач')}.`,
         action: 'Поправить оценки', done: `Оценки обновлены: ${n(tasks, 'задача', 'задачи', 'задач')}`,
       }),
       target_unreachable: (title: string, target: string, ceiling: string, next: string) => ({ title: `Цель по курсу «${title}» больше не сходится`, text: `Цель ${target}, а лучший возможный результат теперь ${ceiling}. Честная цель поможет вернее распределить силы.`, action: `Поставить ${next}`, done: `Новая цель: ${next}` }),
@@ -25,9 +25,9 @@ export const insights = {
       project_idle: (title: string, days: number) => ({ title: `Проект «${title}» давно стоит`, text: `Последнее движение было ${n(days, 'день', 'дня', 'дней')} назад. На паузе он не займёт места в плане и подождёт.`, action: 'Поставить на паузу', done: 'Проект на паузе' }),
       habit_target: (title: string, real: number, target: number, suggested: number) => ({ title: `Привычке «${title}» подойдёт ритм поспокойнее`, text: `В последний месяц получалось ${n(real, 'раз', 'раза', 'раз')} в неделю, а цель ${target}. Меньшая цель держится легче, и её всегда можно поднять.`, action: `Сделать ${suggested} в неделю`, done: `Новый ритм: ${n(suggested, 'раз', 'раза', 'раз')} в неделю` }),
     },
-    parts: { morning: 'утром', afternoon: 'днём', evening: 'вечером', any: 'в любое время' } as Record<string, string>,
+    parts: { morning: 'утром', afternoon: 'днём', evening: 'вечером', any: 'в любое время', night: 'ночью' } as Record<string, string>,
     time: {
-      question: 'Куда ушло время?', answer: (total: string, daily: string, top: string, value: string) => `${b(total)} работы, в среднем ${daily} в день. Больше всего времени забрало ${b(`«${top}»`)}: ${value}.`, only: (total: string, top: string) => `${b(total)} работы, и вся на ${b(`«${top}»`)}.`,
+      question: 'Куда ушло время?', answer: (total: string, daily: string, top: string, value: string) => `${b(total)} работы, в среднем ${daily} в день. Больше всего времени забрало ${b(`«${top}»`)}: ${value}.`, only: (total: string, top: string) => `${b(total)} работы, и вся на ${b(`«${top}»`)}.`, total: (total: string, daily: string) => `${b(total)} работы, в среднем ${daily} в день.`,
       what: 'На что', spent: 'Время', share: 'Доля', other: 'Остальное', little: 'Записанного времени пока мало. Начните фокус или отметьте блок в плане, и картина появится.',
     },
     plan: {
@@ -36,10 +36,12 @@ export const insights = {
     },
     focus: {
       question: 'Когда работается лучше всего?', answer: (part: string, share: string) => `Чаще всего ${b(part)}: на это время приходится ${b(share)} работы.`, even: 'Работа распределена по дню ровно, без явного пика.', best: (day: string, hours: string) => `Самый сильный час: ${day}, ${hours}.`, day: 'День', nothing: 'ничего',
-      chart: 'Работа по дням недели и часам', little: 'Судить рано: нужно хотя бы несколько часов работы с записанным временем.',
+      chart: 'Работа по дням недели и часам', size: 'Чем крупнее точка, тем больше работы в этот час', all: 'всего', little: 'Судить рано: нужно хотя бы несколько часов работы с записанным временем.',
     },
     accuracy: {
-      question: 'Точны ли оценки времени?', close: 'Оценки близки к правде: работа занимает почти столько, сколько ожидается.', off: (name: string, ratio: number) => `${b(`«${name}»`)}: выходит ${b(ratio > 1 ? `${times(ratio)} дольше` : `${less(ratio)} быстрее`)}, чем ожидается.`, rest: 'Остальное близко к оценкам.',
+      question: 'Точны ли оценки времени?', close: 'Оценки близки к правде: работа занимает почти столько, сколько ожидается.', off: (name: string, ratio: number) => `${b(name)}: выходит ${b(ratio > 1 ? `${times(ratio)} дольше` : `${less(ratio)} быстрее`)}, чем ожидается.`,
+      offCourse: (name: string, ratio: number) => `Работа по курсу «${name}» занимает ${b(ratio > 1 ? `${times(ratio)} больше` : `${less(ratio)} меньше`)} времени, чем ожидается.`,
+      offBoth: (slow: string, more: number, fast: string, fewer: number) => `Работа по курсу «${slow}» занимает ${b(`${times(more)} больше`)} времени, чем ожидается, а по курсу «${fast}» ${b(`${less(fewer)} меньше`)}.`, rest: 'Остальное близко к оценкам.',
       longer: (r: number) => `${times(r)} дольше`, shorter: (r: number) => `${less(r)} быстрее`, exact: 'как оценено', axis: ['вдвое быстрее', 'точно', 'вдвое дольше'] as [string, string, string], count: (x: number) => `по ${n(x, 'работе', 'работам', 'работам')}`, what: 'Работа', real: 'На деле', based: 'Основано', courses: 'По курсам', kinds: 'По видам работы',
       little: 'Нужны хотя бы четыре законченные задачи с оценкой и записанным временем в одном курсе или одного вида.',
     },

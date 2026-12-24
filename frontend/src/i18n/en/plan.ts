@@ -21,7 +21,7 @@ export const plan: Pick<Dictionary, 'plan'> = {
     event: {
       edit: 'Edit event', create: 'Event', title: 'Title', where: 'Place', notes: 'Notes', busy: 'Takes time', busyHint: 'The plan works around it', repeat: 'Repeat', until: 'Until', starts: 'Starts', ends: 'Ends', kind: 'Type', course: 'Course',
       scopeTitle: 'Repeating event', scopeEdit: 'What should change?', scopeDelete: 'What should be deleted?', this: 'Only this one', following: 'This and following', all: 'All', deleted: 'Event deleted', deletedOne: 'Occurrence cancelled', external: 'From an external calendar', every: (days) => `Weekly: ${days}`,
-      weekdays: 'Weekdays', never: 'Does not repeat', daily: 'Every day', weekly: 'Every week', biweekly: 'Every two weeks', monthly: 'Every month', moved: 'Moved', movedTo: (day, time) => `Moved to ${day}, ${time}`,
+      weekdays: 'Weekdays', never: 'Does not repeat', daily: 'Every day', weekly: 'Every week', biweekly: 'Every two weeks', monthly: 'Every month', moved: 'Moved', movedTo: (day, time) => `Moved to ${/^(Today|Tomorrow|Yesterday)$/.test(day) ? day.toLowerCase() : day}, ${time}`,
     },
     term: {
       title: 'Load by week', text: 'How much work to expect and how much time there is for it', capacity: 'available', demand: 'expected', deadlines: 'Due', busy: 'Busy week', week: (x) => `Week ${x}`, today: 'now', other: 'Other', breakName: 'Break',

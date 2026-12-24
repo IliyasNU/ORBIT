@@ -20,7 +20,7 @@ export const plan = {
     event: {
       edit: 'Изменить событие', create: 'Событие', title: 'Название', where: 'Место', notes: 'Заметки', busy: 'Занимает время', busyHint: 'План обходит это время стороной', repeat: 'Повтор', until: 'До', starts: 'Начало', ends: 'Конец', kind: 'Тип', course: 'Курс',
       scopeTitle: 'Повторяющееся событие', scopeEdit: 'Что изменить?', scopeDelete: 'Что удалить?', this: 'Только это', following: 'Это и следующие', all: 'Все', deleted: 'Событие удалено', deletedOne: 'Занятие отменено', external: 'Из внешнего календаря', every: (days: string) => `Каждую неделю: ${days}`,
-      weekdays: 'Дни недели', never: 'Не повторять', daily: 'Каждый день', weekly: 'Каждую неделю', biweekly: 'Раз в две недели', monthly: 'Каждый месяц', moved: 'Перенесено', movedTo: (day: string, time: string) => `Перенесено: ${day}, ${time}`,
+      weekdays: 'Дни недели', never: 'Не повторять', daily: 'Каждый день', weekly: 'Каждую неделю', biweekly: 'Раз в две недели', monthly: 'Каждый месяц', moved: 'Перенесено', movedTo: (day: string, time: string) => `Перенесено: ${day.toLowerCase()}, ${time}`,
     },
     term: {
       title: 'Нагрузка по неделям', text: 'Сколько работы ожидается и сколько времени на неё есть', capacity: 'доступно', demand: 'ожидается', deadlines: 'Сроки', busy: 'Плотная неделя', week: (x: number) => `${x} неделя`, today: 'сейчас', other: 'Остальное', breakName: 'Каникулы',

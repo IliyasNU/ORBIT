@@ -25,9 +25,9 @@ export const insights: Pick<Dictionary, 'insights' | 'review'> = {
       project_idle: (title, days) => ({ title: `“${title}” has been still for a while`, text: `The last movement was ${n(days, 'day')} ago. Paused, it takes no room in the plan and simply waits.`, action: 'Pause the project', done: 'Project paused' }),
       habit_target: (title, real, target, suggested) => ({ title: `“${title}” may like a calmer rhythm`, text: `Over the last month it was ${n(real, 'time')} a week, with a target of ${target}. A smaller target is easier to keep and can always be raised.`, action: `Make it ${suggested} a week`, done: `New rhythm: ${n(suggested, 'time')} a week` }),
     },
-    parts: { morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening', any: 'at any time' },
+    parts: { morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening', any: 'at any time', night: 'at night' },
     time: {
-      question: 'Where did my time go?', answer: (total, daily, top, value) => `${b(total)} of work, ${daily} a day on average. ${b(`“${top}”`)} took the most: ${value}.`, only: (total, top) => `${b(total)} of work, all of it on ${b(`“${top}”`)}.`,
+      question: 'Where did my time go?', answer: (total, daily, top, value) => `${b(total)} of work, ${daily} a day on average. ${b(`“${top}”`)} took the most: ${value}.`, only: (total, top) => `${b(total)} of work, all of it on ${b(`“${top}”`)}.`, total: (total, daily) => `${b(total)} of work, ${daily} a day on average.`,
       what: 'What', spent: 'Time', share: 'Share', other: 'Other', little: 'Not much tracked time yet. Start a focus session or confirm a planned block, and the picture will appear.',
     },
     plan: {
@@ -36,10 +36,12 @@ export const insights: Pick<Dictionary, 'insights' | 'review'> = {
     },
     focus: {
       question: 'When do I actually concentrate?', answer: (part, share) => `Mostly ${b(part)}: ${b(share)} of the work happens then.`, even: 'Work is spread evenly over the day, without a clear peak.', best: (day, hours) => `The strongest hour: ${day}, ${hours}.`, day: 'Day', nothing: 'nothing',
-      chart: 'Work by weekday and hour', little: 'Too early to tell: it takes at least a few hours of tracked work.',
+      chart: 'Work by weekday and hour', size: 'The larger the dot, the more work in that hour', all: 'total', little: 'Too early to tell: it takes at least a few hours of tracked work.',
     },
     accuracy: {
-      question: 'Are my estimates realistic?', close: 'Estimates are close: work takes about as long as expected.', off: (name, ratio) => `${b(`“${name}”`)} takes ${b(ratio > 1 ? `${times(ratio)} as long` : `${less(ratio)} less time`)} than expected.`.replace('as long\u2063 than expected', 'as long\u2063 as expected'), rest: 'The rest is close to the estimates.',
+      question: 'Are my estimates realistic?', close: 'Estimates are close: work takes about as long as expected.', off: (name, ratio) => (ratio > 1 ? `${b(name)} takes ${b(`${times(ratio)} as long`)} as expected.` : `${b(name)} takes ${b(`${less(ratio)} less time`)} than expected.`),
+      offCourse: (name, ratio) => (ratio > 1 ? `Work for “${name}” takes ${b(`${times(ratio)} as long`)} as expected.` : `Work for “${name}” takes ${b(`${less(ratio)} less time`)} than expected.`),
+      offBoth: (slow, more, fast, fewer) => `Work for “${slow}” takes ${b(`${times(more)} as long`)} as expected, and work for “${fast}” takes ${b(`${less(fewer)} less`)}.`, rest: 'The rest is close to the estimates.',
       longer: (r) => `${times(r)} as long`, shorter: (r) => `${less(r)} faster`, exact: 'as estimated', axis: ['half the time', 'exact', 'twice the time'], count: (x) => `from ${n(x, 'task')}`, what: 'Work', real: 'In reality', based: 'Based on', courses: 'By course', kinds: 'By kind of work',
       little: 'It takes at least four finished tasks with an estimate and tracked time in one course or of one kind.',
     },

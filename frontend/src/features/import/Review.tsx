@@ -1,12 +1,13 @@
-import { CaretRight, CalendarDots, FileText, GraduationCap, type Icon, Kanban, MapTrifold, WarningCircle, X } from '@phosphor-icons/react'
+import { CaretRight, CalendarDots, FileText, GraduationCap, type Icon, Kanban, MapTrifold, Sparkle, WarningCircle, X } from '@phosphor-icons/react'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { changeKind, discardImport, type Draft, type ImportItem, type ImportKind, saveDraft } from '@/api/imports'
-import { ApiError } from '@/api/client'
+import { ApiError, data, http } from '@/api/client'
+import { changeKind, discardImport, type Draft, type ImportItem, type ImportKind, improveImport, saveDraft } from '@/api/imports'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { row } from '@/lib/motion'
-import { errorText, IconButton, Menu, toast } from '@/ui'
+import { Button, errorText, IconButton, Menu, toast } from '@/ui'
 import { Editor, UNSURE } from './Editors'
 
 export const KIND_ICON: Record<ImportKind, Icon> = { syllabus: GraduationCap, timetable: CalendarDots, roadmap: MapTrifold, project: Kanban, notes: FileText }
@@ -66,6 +67,11 @@ export function Review({ items, onChange, flush }: { items: ImportItem[]; onChan
   const reread = async (id: string, kind: ImportKind) => {
     try { const fresh = await changeKind(id, kind); onChange(latest.current.map((x) => (x.id === id ? fresh : x))); setOpen(id) } catch (e) { toast.error(e) }
   }
+  const improve = useMutation({
+    mutationFn: async (id: string) => { await push(id); return improveImport(id) },
+    onSuccess: (fresh) => { onChange(latest.current.map((x) => (x.id === fresh.id ? fresh : x))); toast.show(t.imports.improved) },
+  })
+  const { data: assistant } = useQuery({ queryKey: ['assistant-status'], queryFn: () => data(http.GET('/api/assistant/status')), staleTime: 60_000 })
   const remove = (item: ImportItem) => {
     onChange(latest.current.filter((x) => x.id !== item.id))
     if (item.status !== 'failed') void discardImport(item.id).catch(() => undefined)
@@ -88,6 +94,7 @@ export function Review({ items, onChange, flush }: { items: ImportItem[]; onChan
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-2"><span className={cx('truncate font-medium', failed && 'text-ink-2')}>{titleOf(item)}</span></div>
                   <div className="truncate text-sm text-ink-3">
+                    {doubts > 0 && <span className="text-sun-ink sm:hidden">{t.imports.check(doubts)} · </span>}
                     {failed ? errorText(new ApiError(item.error ?? 'unreadable_file', 422)) : facts.length ? facts.join(' · ') : item.draft?.kind === 'notes' ? item.name : t.imports.nothing}
                   </div>
                 </div>
@@ -101,7 +108,10 @@ export function Review({ items, onChange, flush }: { items: ImportItem[]; onChan
               {expanded && item.draft && (
                 <div className="page-in pb-7 sm:pl-8.5">
                   {warnings.map((w) => t.imports.warnings[w.code] && <p key={w.code} className="mb-3 flex items-start gap-2 text-sm text-ink-2"><WarningCircle size={15} className="mt-0.5 shrink-0 text-sun-ink" />{t.imports.warnings[w.code]}</p>)}
-                  <Editor draft={item.draft} onChange={(d) => edit(item.id, d)} />
+                  <Editor key={item.method} draft={item.draft} onChange={(d) => edit(item.id, d)} />
+                  {item.method === 'ai' ? <p className="mt-5 flex items-center gap-2 text-sm text-ink-3"><Sparkle size={14} />{t.imports.readByModel}</p> : assistant?.mode === 'ai' && item.kind !== 'notes' && (
+                    <div className="mt-5 flex items-center gap-3"><Button size="sm" icon={Sparkle} busy={improve.isPending} onClick={() => improve.mutate(item.id)}>{t.imports.improve}</Button><span className="text-sm text-ink-3">{t.imports.improveHint}</span></div>
+                  )}
                 </div>
               )}
             </motion.div>

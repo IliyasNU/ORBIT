@@ -9,6 +9,7 @@ export function Toaster() {
   return (
     <Sonner
       position="bottom-center" gap={8} offset={24} mobileOffset={{ bottom: 76 }} duration={5000}
+      style={{ '--width': '408px' } as React.CSSProperties}
       toastOptions={{
         unstyled: true,
         classNames: {

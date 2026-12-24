@@ -33,6 +33,13 @@ export function Dialog({
         <D.Overlay className="overlay fixed inset-0 z-60 bg-black/25 dark:bg-black/55" />
         <D.Content
           aria-describedby={undefined}
+          // Without a field that asks for the focus, the dialog itself takes it, not its close button.
+          onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus({ preventScroll: true }) }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return
+            e.preventDefault()
+            e.currentTarget.querySelector('form')?.requestSubmit()
+          }}
           className={cx(
             'fixed z-70 flex flex-col bg-raised shadow-pop outline-none',
             compact

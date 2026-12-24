@@ -84,6 +84,8 @@ export default function Tasks() {
     x: () => { const row = document.activeElement?.closest<HTMLElement>('[data-row-id]'); if (row) pick(row.dataset.rowId!, { shift: false, mod: true }) },
     f: () => setSearch(search ?? ''),
     'mod+a': () => setSelected(new Set(flat)),
+    // The first arrow press enters the list; from there on the rows handle the keys themselves.
+    j: () => document.querySelector<HTMLElement>('[data-row]')?.focus(), arrowdown: () => document.querySelector<HTMLElement>('[data-row]')?.focus(),
   })
 
   const empty = !isPending && !groups.some((g) => g.tasks.length)
