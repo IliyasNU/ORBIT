@@ -62,7 +62,7 @@ function Loaded({ detail }: { detail: CourseDetail }) {
   return (
     <Page
       name={c.title} width="wide"
-      actions={<><Button size="sm" variant="ghost" icon={Notebook} onClick={() => void openNotes()}><span className="max-sm:hidden">{c.page_id ? t.courses.openNotes : t.courses.createNotes}</span></Button><Menu items={menu}><IconButton icon={DotsThree} weight="bold" label={t.common.more} /></Menu></>}
+      actions={<><Button size="sm" variant="ghost" icon={Notebook} aria-label={c.page_id ? t.courses.openNotes : t.courses.createNotes} onClick={() => void openNotes()}><span className="max-sm:hidden">{c.page_id ? t.courses.openNotes : t.courses.createNotes}</span></Button><Menu items={menu}><IconButton icon={DotsThree} weight="bold" label={t.common.more} /></Menu></>}
     >
       <div data-hue={c.color} className="mx-auto max-w-240">
         <div className="flex items-start gap-3">

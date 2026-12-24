@@ -53,7 +53,7 @@ export function ProjectList({ kind }: { kind: Project['kind'] }) {
       name={title}
       actions={
         <>
-          {roadmap && <Button size="sm" variant="ghost" icon={UploadSimple} onClick={() => nav('/import')}><span className="max-sm:hidden">{t.projects.import}</span></Button>}
+          {roadmap && <Button size="sm" variant="ghost" icon={UploadSimple} onClick={() => nav('/import')}><span className="max-sm:sr-only">{t.projects.import}</span></Button>}
           <IconButton icon={Plus} label={roadmap ? t.projects.newRoadmap : t.projects.newProject} onClick={() => setAdding(true)} />
         </>
       }

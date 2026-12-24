@@ -35,7 +35,7 @@ export default function Courses() {
   return (
     <Page
       name={t.courses.title}
-      actions={<><Button size="sm" variant="ghost" icon={UploadSimple} onClick={() => nav('/import')}><span className="max-sm:hidden">{t.courses.importSyllabus}</span></Button><IconButton icon={Plus} label={t.courses.newCourse} onClick={() => setAdding(true)} /></>}
+      actions={<><Button size="sm" variant="ghost" icon={UploadSimple} onClick={() => nav('/import')}><span className="max-sm:sr-only">{t.courses.importSyllabus}</span></Button><IconButton icon={Plus} label={t.courses.newCourse} onClick={() => setAdding(true)} /></>}
     >
       <PageTitle>{t.courses.title}</PageTitle>
       {adding && <NewCourse onClose={() => setAdding(false)} />}

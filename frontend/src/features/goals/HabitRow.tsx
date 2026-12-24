@@ -95,7 +95,7 @@ export function HabitRow({ habit: h, onEdit, onShift, lit }: { habit: Habit; onE
                 <span
                   className={cx(
                     'grid size-8 place-items-center rounded-full text-xs transition-[background-color,box-shadow,transform] duration-150 @[600px]:size-4.5 @[600px]:text-[0px]',
-                    on ? 'bg-hue font-medium text-canvas group-active/day:scale-90'
+                    on ? 'bg-hue-ink font-medium text-canvas group-active/day:scale-90 @[600px]:bg-hue'  // on a phone the circle carries a letter that has to be read
                       : isNow ? 'text-ink-2 shadow-[inset_0_0_0_1.5px_var(--hue)] group-hover/day:bg-hue-soft'
                       : future ? cx('text-ink-4', expected && 'shadow-[inset_0_0_0_1px_var(--line)]')
                       : cx('text-ink-3 group-hover/day:shadow-[inset_0_0_0_1.5px_var(--hue-line)]', expected && 'shadow-[inset_0_0_0_1px_var(--line-strong)]'),
