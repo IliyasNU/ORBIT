@@ -71,6 +71,7 @@ function AgendaRow({ entry: e, now, next }: { entry: Entry; now: Date; next: boo
   const hue = context?.hue ?? item.color ?? 'slate'
   const current = e.start <= now && e.end > now
   const over = e.end <= now
+  const asking = e.type === 'block' && over && e.block.status === 'planned'
   const wait = next ? minutesBetween(now, e.start) : 0
   const taskId = e.type === 'event' ? e.event.task_id : e.block.task_id
   const sub = [
@@ -87,18 +88,36 @@ function AgendaRow({ entry: e, now, next }: { entry: Entry; now: Date; next: boo
       <span className={cx('h-8 w-0.75 shrink-0 rounded-full', e.type === 'event' ? 'bg-hue' : 'shadow-[inset_0_0_0_1px_var(--hue)]', over && 'opacity-40')} />
       <div className="min-w-0 flex-1">
         <div className={cx('truncate', current && 'font-medium')}>{item.title}</div>
-        <div className="flex min-w-0 items-center gap-1.5 text-sm text-ink-3">
+        {asking ? <DidItHappen block={e.block} /> : <div className="flex min-w-0 items-center gap-1.5 text-sm text-ink-3">
           <span className="truncate">{sub.join(' · ')}</span>
           {e.type === 'event' && e.event.location && <span className="flex min-w-0 items-center gap-1 truncate">{sub.length > 0 && '·'}<MapPin size={12} className="shrink-0" />{e.event.location}</span>}
           {e.type === 'block' && e.block.pinned && <PushPin size={11} className="shrink-0" aria-label={t.plan.pinned} />}
-        </div>
+        </div>}
       </div>
-      {e.type === 'block' && <BlockActions block={e.block} over={over} current={current} />}
+      {e.type === 'block' && !asking && <BlockActions block={e.block} current={current} />}
     </div>
   )
 }
 
-function BlockActions({ block, over, current }: { block: Block; over: boolean; current: boolean }) {
+/** A block whose time has passed asks one question, below its title so that the title stays readable. */
+function DidItHappen({ block }: { block: Block }) {
+  const t = useT()
+  const finish = useFinishBlock()
+  const skip = useSkipBlock()
+  const answer = 'rounded-md px-1.5 py-0.5 text-ink-2 transition-colors hover:bg-active hover:text-ink touch:min-h-10 touch:px-2.5'
+  return (
+    <div className="-ml-0.5 flex min-w-0 flex-wrap items-center gap-x-0.5 text-sm" onClick={(e) => e.stopPropagation()}>
+      <span className="mr-1 pl-0.5 text-ink-3">{t.today.unconfirmed}</span>
+      <button type="button" onClick={() => finish.mutate({ id: block.id })} className={cx(answer, 'font-medium text-ink')}>{t.today.yes}</button>
+      <Popover trigger={<button type="button" className={answer}>{t.today.partly}</button>}>
+        <DurationField value={null} label={t.today.howLong} placeholder={t.tasks.estimateHint} onChange={(m) => m && finish.mutate({ id: block.id, minutes: m })} className="w-40" />
+      </Popover>
+      <button type="button" onClick={() => skip.mutate(block.id)} className={answer}>{t.today.no}</button>
+    </div>
+  )
+}
+
+function BlockActions({ block, current }: { block: Block; current: boolean }) {
   const t = useT()
   const focus = useFocusActions()
   const finish = useFinishBlock()
@@ -106,18 +125,6 @@ function BlockActions({ block, over, current }: { block: Block; over: boolean; c
   const toggle = useToggleTask()
   if (block.status === 'done') return <TaskCheck done label={block.title} disabled />
   if (block.status === 'skipped') return null
-  if (over) {
-    return (
-      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-        <span className="mr-1 text-sm text-ink-3 max-sm:hidden">{t.today.unconfirmed}</span>
-        <Button size="sm" onClick={() => finish.mutate({ id: block.id })}>{t.today.yes}</Button>
-        <Popover align="end" trigger={<Button size="sm" variant="ghost" className="max-sm:hidden">{t.today.partly}</Button>}>
-          <DurationField value={null} label={t.today.howLong} placeholder={t.tasks.estimateHint} onChange={(m) => m && finish.mutate({ id: block.id, minutes: m })} className="w-40" />
-        </Popover>
-        <Button size="sm" variant="ghost" onClick={() => skip.mutate(block.id)}>{t.today.no}</Button>
-      </div>
-    )
-  }
   return (
     <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
       {block.task_id && (

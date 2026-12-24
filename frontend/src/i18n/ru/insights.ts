@@ -51,7 +51,7 @@ export const insights = {
     },
     courses: {
       question: 'Как дела с целями по курсам?', all: 'По всем курсам с оценками цель достижима.', attention: (names: string[], others: boolean) => `${names.length > 1 ? 'Внимания просят' : 'Внимания просит'} ${and(names)}.${others ? ' Остальные идут к цели.' : ''}`, current: 'сейчас', target: 'цель', needed: 'нужно дальше',
-      secured: 'набрано', possible: 'ещё возможно', lost: 'уже не получить', need: (p: string) => `дальше нужно ${p}`, enough: 'цель уже набрана', beyond: (p: string) => `максимум теперь ${p}`, noTarget: 'без цели', noGrades: (names: string) => `Пока без оценок: ${names}.`, course: 'Курс', graded: 'Оценено', ceiling: 'Максимум',
+      secured: 'набрано', possible: 'ещё возможно', lost: 'уже не получить', need: (p: string) => `дальше нужно ${p}`, enough: 'цель уже набрана', beyond: (p: string) => `максимум ${p}`, noTarget: 'без цели', noGrades: (names: string) => `Пока без оценок: ${names}.`, course: 'Курс', graded: 'Оценено', ceiling: 'Максимум',
       little: 'Когда появятся первые оценки, здесь будет видно, сколько нужно набрать до цели.',
     },
   },
@@ -61,7 +61,7 @@ export const insights = {
     done: 'Сделано', nothingDone: 'Закрытых задач на этой неделе нет.', other: 'Остальное', more: (x: number) => `Ещё ${x}`, habits: 'Привычки',
     time: 'Куда ушло время', noTime: 'Записанного времени нет.', total: 'всего',
     carried: 'Перешло дальше', carriedText: 'Сроки прошли, решить можно одним касанием.', nothingCarried: 'Ничего: все прошедшие сроки закрыты.', moved: (d: string) => `Новый срок: ${d}`, dropped: 'Отпущено', move: 'Перенести', letGo: 'Отпустить', markDone: 'Готово',
-    ahead: 'Впереди', aheadFacts: (span: string, deadlines: number, events: number) => [span, deadlines > 0 ? n(deadlines, 'срок', 'срока', 'сроков') : 'сроков нет', events > 0 && n(events, 'занятие', 'занятия', 'занятий')].filter((x) => typeof x === 'string').map((x) => x.replace(/ /g, '\u00a0')).join(' · '),
+    ahead: 'Впереди', aheadFacts: (deadlines: number, events: number) => [deadlines > 0 ? n(deadlines, 'срок', 'срока', 'сроков') : 'сроков нет', events > 0 && n(events, 'занятие', 'занятия', 'занятий')].filter((x) => typeof x === 'string').map((x) => x.replace(/ /g, '\u00a0')).join(' · '),
     load: (demand: string, capacity: string) => `Работы примерно на ${demand}, свободно ${capacity}`, loadOnly: (demand: string) => `Работы примерно на ${demand}`, loadBusy: 'Плотно. Что-то лучше начать уже сейчас.', loadFull: 'Почти впритык, но помещается.', loadCalm: 'Есть запас.', nothingAhead: 'Сроков на следующей неделе пока нет.',
     note: 'Мысль на память', noteHint: 'Что стоит запомнить об этой неделе?', openPage: 'Открыть страницу', richNote: 'Заметка выросла в страницу, продолжить можно там.',
     close: 'Собрать план на следующую неделю', closeThis: 'Собрать план на эту неделю', closeText: 'ORBIT разложит задачи по свободному времени. Вы увидите предложение и решите, что принять.',

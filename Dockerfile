@@ -7,7 +7,7 @@ COPY frontend/ ./
 RUN npx vite build
 
 FROM python:3.13-slim AS deps
-COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
+RUN pip install --no-cache-dir --root-user-action=ignore "uv>=0.8,<1"
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 COPY backend/pyproject.toml backend/uv.lock ./

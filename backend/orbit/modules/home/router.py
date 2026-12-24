@@ -20,6 +20,7 @@ from orbit.modules.areas.models import Area
 from orbit.modules.areas.router import AreaOut
 from orbit.modules.calendar.models import Event
 from orbit.modules.notifications.models import Notification
+from orbit.modules.notifications.service import catch_up
 from orbit.modules.pages.models import Page
 from orbit.modules.planner.schemas import ProposalOut
 from orbit.modules.planner.service import auto_repair, proposal_out
@@ -50,8 +51,9 @@ class OpenOut(BaseModel):
 def open_app(user: Me, db: Db) -> OpenOut:
     touch_activity(db, user)
     repaired = auto_repair(db, user)
-    db.commit()
     now = clock.now()
+    catch_up(db, user, now)
+    db.commit()
     return OpenOut(
         user=user_out(user),
         now=now,

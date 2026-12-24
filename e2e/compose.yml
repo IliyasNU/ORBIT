@@ -1,0 +1,6 @@
+# On top of ../docker-compose.yml: a server whose clock the journeys can move and where every test registers its own account.
+services:
+  orbit:
+    environment:
+      ORBIT_ENV: test
+      ORBIT_SIGNUP: open

@@ -374,3 +374,14 @@ def test_reminders_ignore_quiet_hours_and_finished_things(api):
     run(f"{MON}T23:30")
     assert titles(inbox(api, f"{MON}T23:30")) == ["Выключить плиту"]
     assert api.get_("/api/reminders") == []
+
+
+def test_opening_the_app_catches_up_on_reminders(api):
+    task = api.post_("/api/tasks", {"title": "Сдать анкету", "due_date": "2027-01-18", "due_time": "16:00"})
+    api.post_("/api/reminders", {"task_id": task["id"], "before_min": 60})
+    api.at("2027-01-18T14:59:00+05:00")
+    assert api.post_("/api/open")["unread"] == 0
+    api.at("2027-01-18T15:00:30+05:00")
+    assert api.post_("/api/open")["unread"] == 1 and api.post_("/api/open")["unread"] == 1
+    (row,) = api.get_("/api/notifications")["items"]
+    assert "Сдать анкету" in row["title"] + row["body"]

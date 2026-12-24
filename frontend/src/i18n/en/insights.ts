@@ -42,7 +42,7 @@ export const insights: Pick<Dictionary, 'insights' | 'review'> = {
       question: 'Are my estimates realistic?', close: 'Estimates are close: work takes about as long as expected.', off: (name, ratio) => (ratio > 1 ? `${b(name)} takes ${b(`${times(ratio)} as long`)} as expected.` : `${b(name)} takes ${b(`${less(ratio)} less time`)} than expected.`),
       offCourse: (name, ratio) => (ratio > 1 ? `Work for “${name}” takes ${b(`${times(ratio)} as long`)} as expected.` : `Work for “${name}” takes ${b(`${less(ratio)} less time`)} than expected.`),
       offBoth: (slow, more, fast, fewer) => `Work for “${slow}” takes ${b(`${times(more)} as long`)} as expected, and work for “${fast}” takes ${b(`${less(fewer)} less`)}.`, rest: 'The rest is close to the estimates.',
-      longer: (r) => `${times(r)} as long`, shorter: (r) => `${less(r)} faster`, exact: 'as estimated', axis: ['half the time', 'exact', 'twice the time'], count: (x) => `from ${n(x, 'task')}`, what: 'Work', real: 'In reality', based: 'Based on', courses: 'By course', kinds: 'By kind of work',
+      longer: (r) => `${times(r)} as long`, shorter: (r) => `${less(r)} faster`, exact: 'as estimated', axis: ['half', 'exact', 'double'], count: (x) => `from ${n(x, 'task')}`, what: 'Work', real: 'In reality', based: 'Based on', courses: 'By course', kinds: 'By kind of work',
       little: 'It takes at least four finished tasks with an estimate and tracked time in one course or of one kind.',
     },
     ahead: {
@@ -51,7 +51,7 @@ export const insights: Pick<Dictionary, 'insights' | 'review'> = {
     },
     courses: {
       question: 'How are my courses doing?', all: 'Every graded course can still reach its target.', attention: (names, others) => `${and(names)} ${names.length > 1 ? 'ask' : 'asks'} for attention.${others ? ' The rest are on their way.' : ''}`, current: 'now', target: 'target', needed: 'needed from now',
-      secured: 'secured', possible: 'still possible', lost: 'out of reach', need: (p) => `${p} needed from now`, enough: 'target already secured', beyond: (p) => `${p} is the most now`, noTarget: 'no target', noGrades: (names) => `Not graded yet: ${names}.`, course: 'Course', graded: 'Graded', ceiling: 'Maximum',
+      secured: 'secured', possible: 'still possible', lost: 'out of reach', need: (p) => `needs ${p}`, enough: 'target secured', beyond: (p) => `at most ${p}`, noTarget: 'no target', noGrades: (names) => `Not graded yet: ${names}.`, course: 'Course', graded: 'Graded', ceiling: 'Maximum',
       little: 'Once the first grades arrive, you will see how much is needed to reach each target.',
     },
   },
@@ -61,7 +61,7 @@ export const insights: Pick<Dictionary, 'insights' | 'review'> = {
     done: 'Done', nothingDone: 'No tasks were finished this week.', other: 'Other', more: (x) => `${x} more`, habits: 'Habits',
     time: 'Where the time went', noTime: 'No tracked time.', total: 'total',
     carried: 'Carried over', carriedText: 'These dates have passed. One tap decides.', nothingCarried: 'Nothing: every date that has passed is settled.', moved: (d) => `New date: ${d}`, dropped: 'Let go', move: 'Move', letGo: 'Let go', markDone: 'Done',
-    ahead: 'Ahead', aheadFacts: (span, deadlines, events) => [span, deadlines > 0 ? `${deadlines} due` : 'nothing due', events > 0 && n(events, 'class or event', 'classes and events')].filter((x) => typeof x === 'string').map((x) => x.replace(/^(\d+) /, '$1\u00a0')).join(' · '),
+    ahead: 'Ahead', aheadFacts: (deadlines, events) => [deadlines > 0 ? `${deadlines} due` : 'nothing due', events > 0 && n(events, 'class or event', 'classes and events')].filter((x) => typeof x === 'string').map((x) => x.replace(/^(\d+) /, '$1\u00a0')).join(' · '),
     load: (demand, capacity) => `About ${demand} of work, ${capacity} free`, loadOnly: (demand) => `About ${demand} of work`, loadBusy: 'Tight. Something is better started now.', loadFull: 'Close to full, but it fits.', loadCalm: 'There is room to spare.', nothingAhead: 'Nothing is due next week yet.',
     note: 'A thought to keep', noteHint: 'What is worth remembering about this week?', openPage: 'Open page', richNote: 'This note has grown into a page and continues there.',
     close: 'Build a plan for next week', closeThis: 'Build a plan for this week', closeText: 'ORBIT fits tasks into free time. You will see a proposal and decide what to accept.',

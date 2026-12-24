@@ -31,7 +31,7 @@ export const pages: Pick<Dictionary, 'pages'> = {
 
     saving: 'Saving', saved: 'Saved', offline: 'No connection. The text is kept on this device', notSaved: 'Could not save', retry: 'Try again',
     conflict: 'This page changed in another window', conflictText: 'There is text here that is missing there.', takeTheirs: 'Load the new version', keepMine: 'Keep mine',
-    tookTheirs: 'New version loaded', keptMine: 'Your version is kept, the other one is in the history',
+    tookTheirs: 'New version loaded', keptMine: 'Your version is kept',
 
     now: 'Now', words: (x) => n(x, 'word'), noVersions: 'One version so far', noVersionsText: 'Earlier versions appear here after edits. You can read and restore them.',
     restoreVersion: 'Restore this version', restored: (when) => `Restored: ${when}`, emptyVersion: 'The page was empty', structure: 'Table columns and views',

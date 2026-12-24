@@ -105,6 +105,11 @@ def generate(db: Session, user: User, now: datetime, since: datetime | None = No
     return _store(db, user, prefs, drafts, now)
 
 
+def catch_up(db: Session, user: User, now: datetime) -> None:
+    """Reminders that came due since the last tick, so that opening ORBIT never shows less than the clock says."""
+    _store(db, user, user_prefs(user), _reminders(db, user, now), now)
+
+
 def _timely(draft: Draft, prefs: Preferences, now: datetime) -> bool:
     draft.at = draft.at.astimezone(clock.zone(prefs.timezone))
     if not draft.immune:
