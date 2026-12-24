@@ -121,9 +121,9 @@ function BlockActions({ block, over, current }: { block: Block; over: boolean; c
   return (
     <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
       {block.task_id && (
-        <Button size="sm" variant={current ? 'primary' : 'ghost'} icon={Play} onClick={() => focus.start.mutate({ block_id: block.id })} className={cx(!current && 'hidden group-hover/row:inline-flex group-focus-within/row:inline-flex touch:hidden')}>
-          {t.today.startFocus}
-        </Button>
+        <span className={cx(!current && 'hidden group-hover/row:block group-focus-within/row:block touch:hidden')}>
+          <Button size="sm" variant={current ? 'primary' : 'ghost'} icon={Play} onClick={() => focus.start.mutate({ block_id: block.id })}>{t.today.startFocus}</Button>
+        </span>
       )}
       <Menu
         items={[

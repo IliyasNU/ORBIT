@@ -72,11 +72,7 @@ def store_file(db: Session, user_id: uuid.UUID, name: str, mime: str, data: byte
     shares the bytes. `mime` is only a hint: the stored type comes from the content and the extension.
     """
     name = clean_name(name)
-    digest = hashlib.sha256(data).hexdigest()
-    # Holds off the clean-up of the same bytes until this transaction ends, see `_remove_unreferenced`.
-    db.execute(select(func.pg_advisory_xact_lock_shared(_LOCK_SPACE, int(digest[:2], 16))))
-    _touch(db, [digest])
-    _write(digest, data)
+    digest = store_bytes(db, data)
     file = db.scalar(
         select(File).where(File.user_id == user_id, File.sha256 == digest, File.name == name).limit(1)
     )
@@ -87,6 +83,16 @@ def store_file(db: Session, user_id: uuid.UUID, name: str, mime: str, data: byte
         db.add(file)
         db.flush()
     return file
+
+
+def store_bytes(db: Session, data: bytes) -> str:
+    """Save content without a row; it is removed again unless this transaction adds a row that refers to it."""
+    digest = hashlib.sha256(data).hexdigest()
+    # Holds off the clean-up of the same bytes until this transaction ends, see `_remove_unreferenced`.
+    db.execute(select(func.pg_advisory_xact_lock_shared(_LOCK_SPACE, int(digest[:2], 16))))
+    _touch(db, [digest])
+    _write(digest, data)
+    return digest
 
 
 def read_file(file: File) -> bytes:

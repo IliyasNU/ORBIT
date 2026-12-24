@@ -43,6 +43,173 @@ export interface paths {
         patch: operations["areas_patch_area"];
         trace?: never;
     };
+    "/api/assistant/actions/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Actions
+         * @description Apply several actions in order. Stops at the first one that fails; the earlier ones stay applied.
+         */
+        post: operations["assistant_approve_actions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/actions/{action_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Action
+         * @description Apply an action. When it cannot be applied any more its status becomes `failed` and nothing is changed.
+         */
+        post: operations["assistant_approve_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/actions/{action_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Action */
+        post: operations["assistant_reject_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/actions/{action_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Action */
+        post: operations["assistant_undo_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Conversations */
+        get: operations["assistant_list_conversations"];
+        put?: never;
+        /** Create Conversation */
+        post: operations["assistant_create_conversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Conversation */
+        get: operations["assistant_get_conversation"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Conversation
+         * @description What its actions have changed in the workspace stays.
+         */
+        delete: operations["assistant_delete_conversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Message */
+        post: operations["assistant_send_message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assistant Status */
+        get: operations["assistant_assistant_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Provider
+         * @description Send a minimal request with the saved settings. Problems are part of the answer, not an error response.
+         */
+        post: operations["assistant_test_provider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -1547,6 +1714,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portability/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Workspace
+         * @description Everything as one archive: `orbit.json` with the complete data, original files, pages as Markdown, and
+         *     tasks, events and tracked time as CSV. Passwords, keys and addresses of subscribed calendars stay out.
+         */
+        get: operations["portability_export_workspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portability/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Workspace
+         * @description Restore an archive into this account. `merge` adds to what is there, `replace` clears the workspace first
+         *     and takes over the settings. An archive with any problem changes nothing (422 `invalid_archive`).
+         */
+        post: operations["portability_restore_workspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portability/tasks.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Tasks Csv */
+        get: operations["portability_export_tasks_csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portability/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Workspace
+         * @description Delete all data but keep the account and its settings. There is no undo.
+         */
+        delete: operations["portability_delete_workspace"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -2307,6 +2553,89 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ActionEvent */
+        ActionEvent: {
+            action: components["schemas"]["ActionOut"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "action";
+        };
+        /** ActionIds */
+        ActionIds: {
+            /** Ids */
+            ids: string[];
+        };
+        /** ActionItem */
+        ActionItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Type
+             * @description task, event, project, roadmap, page, habit, goal, course, block, reminder
+             */
+            type: string;
+        };
+        /** ActionOut */
+        ActionOut: {
+            /**
+             * Conversation Id
+             * Format: uuid
+             */
+            conversation_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Error
+             * @description Error code when the status is failed
+             * @default
+             */
+            error: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message Id */
+            message_id: string | null;
+            preview: components["schemas"]["PreviewOut"];
+            result: components["schemas"]["ActionResult"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "applied" | "rejected" | "failed" | "undone";
+            /** Tool */
+            tool: string;
+            /** Undoable */
+            undoable: boolean;
+        };
+        /** ActionResult */
+        ActionResult: {
+            /**
+             * Items
+             * @description What was created or changed
+             */
+            items?: components["schemas"]["ActionItem"][];
+            /**
+             * Proposal Id
+             * @description For plans: the applied proposal
+             */
+            proposal_id?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * Advice
          * @description Why an item is, or is not yet, a good purchase. Codes are translated by the interface.
@@ -2402,6 +2731,21 @@ export interface components {
              * @default true
              */
             use_for_imports: boolean;
+        };
+        /** BatchOut */
+        BatchOut: {
+            /**
+             * Actions
+             * @description Decided actions in order; the last one is the failed one, if any
+             */
+            actions: components["schemas"]["ActionOut"][];
+            /** Failed */
+            failed?: string | null;
+            /**
+             * Remaining
+             * @description Not attempted because an earlier one failed
+             */
+            remaining?: string[];
         };
         /** BlockDone */
         BlockDone: {
@@ -2512,6 +2856,14 @@ export interface components {
         };
         /** Body_pages_import_rows */
         Body_pages_import_rows: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_portability_restore_workspace */
+        Body_portability_restore_workspace: {
             /**
              * File
              * Format: binary
@@ -2746,6 +3098,70 @@ export interface components {
             total: number;
             /** Weight */
             weight: number;
+        };
+        /** ConversationDetail */
+        ConversationDetail: {
+            /** Actions */
+            actions: components["schemas"]["ActionOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["MessageOut"][];
+            /**
+             * Pending
+             * @description Actions waiting for a decision
+             * @default 0
+             */
+            pending: number;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ConversationIn */
+        ConversationIn: {
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /** ConversationOut */
+        ConversationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Pending
+             * @description Actions waiting for a decision
+             * @default 0
+             */
+            pending: number;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** CourseDetail */
         CourseDetail: {
@@ -3032,6 +3448,19 @@ export interface components {
             /** Free */
             free: number;
         };
+        /** DoneEvent */
+        DoneEvent: {
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "done";
+        };
         /** DraftBlockPatch */
         DraftBlockPatch: {
             /** End At */
@@ -3043,6 +3472,16 @@ export interface components {
             remove: boolean;
             /** Start At */
             start_at?: string | null;
+        };
+        /** ErrorEvent */
+        ErrorEvent: {
+            /** Code */
+            code: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "error";
         };
         /** EventIn */
         EventIn: {
@@ -3934,6 +4373,37 @@ export interface components {
              */
             url: string;
         };
+        /** MessageIn */
+        MessageIn: {
+            context?: components["schemas"]["ViewIn"];
+            /** Text */
+            text: string;
+        };
+        /** MessageOut */
+        MessageOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Error
+             * @description Error code when the answer is incomplete; `stopped` when it was interrupted
+             */
+            error?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Parts */
+            parts: components["schemas"]["Part"][];
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+        };
         /** MilestoneIn */
         MilestoneIn: {
             /** Due Date */
@@ -4638,6 +5108,35 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * Part
+         * @description A piece of a message in the order in which it appeared.
+         */
+        Part: {
+            /** Action Id */
+            action_id?: string | null;
+            /**
+             * Label
+             * @description For tools: what was done, in the user's language
+             * @default
+             */
+            label: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "tool" | "action";
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current */
@@ -4789,6 +5288,19 @@ export interface components {
              * @default true
              */
             welcome_back: boolean;
+        };
+        /** PreviewOut */
+        PreviewOut: {
+            /**
+             * Danger
+             * @description Removes something
+             * @default false
+             */
+            danger: boolean;
+            /** Lines */
+            lines?: string[];
+            /** Title */
+            title: string;
         };
         /** ProfilePatch */
         ProfilePatch: {
@@ -5399,6 +5911,21 @@ export interface components {
              */
             set_milestone: boolean;
         };
+        /** Restored */
+        Restored: {
+            /**
+             * Counts
+             * @description Restored rows by table, for example `tasks`, `pages`, `files`
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "merge" | "replace";
+        };
         /** ReturnDecision */
         ReturnDecision: {
             /**
@@ -5763,6 +6290,31 @@ export interface components {
              */
             name: string;
         };
+        /** StatusOut */
+        StatusOut: {
+            /**
+             * Configurable
+             * @description Whether users may set up a provider of their own
+             */
+            configurable: boolean;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "ai" | "builtin" | "off";
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /**
+             * Problem
+             * @description Why a chosen provider cannot be used: ai_key_missing, ai_model_missing
+             */
+            problem?: string | null;
+            /** Provider */
+            provider?: ("anthropic" | "openai") | null;
+        };
         /** StorageUsage */
         StorageUsage: {
             /** Bytes */
@@ -5771,6 +6323,14 @@ export interface components {
             files: number;
             /** Max Upload Bytes */
             max_upload_bytes: number;
+        };
+        /**
+         * StreamEvent
+         * @description One `data:` line of the answer stream.
+         */
+        StreamEvent: {
+            /** Event */
+            event: components["schemas"]["TextEvent"] | components["schemas"]["ToolEvent"] | components["schemas"]["ActionEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
         };
         /** TaskCreate */
         TaskCreate: {
@@ -6081,6 +6641,50 @@ export interface components {
              */
             start_date: string;
         };
+        /** TestOut */
+        TestOut: {
+            /**
+             * Code
+             * @description Error code when the check failed
+             */
+            code?: string | null;
+            /**
+             * Detail
+             * @description The provider's own words; only for a provider set up by the user
+             * @default
+             */
+            detail: string;
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /**
+             * Models
+             * @description Models offered by the provider, when it tells
+             */
+            models?: string[];
+            /** Ok */
+            ok: boolean;
+            /** Provider */
+            provider?: ("anthropic" | "openai") | null;
+            /**
+             * Tools
+             * @description False when the model can only talk, not look things up or propose changes
+             * @default true
+             */
+            tools: boolean;
+        };
+        /** TextEvent */
+        TextEvent: {
+            /** Delta */
+            delta: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+        };
         /** TimeEntryIn */
         TimeEntryIn: {
             /** Minutes */
@@ -6175,6 +6779,28 @@ export interface components {
              * @description Blocks of the last days that ended without an answer
              */
             unconfirmed: components["schemas"]["BlockOut"][];
+        };
+        /** ToolEvent */
+        ToolEvent: {
+            /**
+             * Id
+             * @description Pairs `running` with `done`
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "done";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "tool";
         };
         /** TrashItem */
         TrashItem: {
@@ -6285,6 +6911,27 @@ export interface components {
             prop: string;
             /** Value */
             value?: string | number | boolean | string[] | null;
+        };
+        /**
+         * ViewIn
+         * @description What the user is looking at. Ids that do not exist any more are ignored.
+         */
+        ViewIn: {
+            /** Course Id */
+            course_id?: string | null;
+            /** Date */
+            date?: string | null;
+            /** Page Id */
+            page_id?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /**
+             * Route
+             * @default
+             */
+            route: string;
+            /** Task Id */
+            task_id?: string | null;
         };
         /** ViewSort */
         ViewSort: {
@@ -6484,6 +7131,14 @@ export interface components {
             /** Needs */
             needs: components["schemas"]["NeedOut"][];
         };
+        /** WorkspaceDeletion */
+        WorkspaceDeletion: {
+            /**
+             * Confirm
+             * @constant
+             */
+            confirm: "delete";
+        };
     };
     responses: never;
     parameters: never;
@@ -6606,6 +7261,331 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_approve_actions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionIds"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_approve_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_reject_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_undo_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_list_conversations: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_create_conversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConversationIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_get_conversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_delete_conversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_send_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageIn"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events; every `data:` line holds one `event` object */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["StreamEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_assistant_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+        };
+    };
+    assistant_test_provider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestOut"];
                 };
             };
         };
@@ -9882,6 +10862,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanStatus"];
+                };
+            };
+        };
+    };
+    portability_export_workspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    portability_restore_workspace: {
+        parameters: {
+            query?: {
+                mode?: "merge" | "replace";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_portability_restore_workspace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restored"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portability_export_tasks_csv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    portability_delete_workspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceDeletion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

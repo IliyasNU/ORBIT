@@ -42,6 +42,7 @@ export const common: Pick<Dictionary, 'common' | 'dates' | 'hues' | 'kinds' | 'p
     unsupported_file: 'This format is not supported yet', file_too_large: 'The file is too large', invalid_calendar_url: 'That does not look like a calendar address', calendar_unreachable: 'The calendar does not respond at this address',
     calendar_too_large: 'The calendar is too large', not_a_calendar: 'There is no calendar at this address', cross_origin: 'The request was blocked for security reasons',
     ai_auth: 'The provider rejected the key', ai_rate_limited: 'The provider asks to wait', ai_unavailable: 'The provider is unavailable right now', ai_refused: 'The model declined to answer',
+    ai_key_missing: 'The API key is missing', ai_model_missing: 'The model is missing', ai_address_not_allowed: 'This address cannot be used', invalid_push_endpoint: 'The browser sent an unsuitable address', push_unreachable: 'The notification service is unavailable', file_missing: 'The file is not in the storage', bad_upload: 'The file did not upload, please try again', 
     ai_too_long: 'The answer became too long', ai_bad_response: 'The provider sent an unexpected answer', invalid_preferences: 'This value does not work', focus_needs_task: 'Pick a task to focus on',
     bad_archive: 'This is not an ORBIT archive, or it is damaged',
   },

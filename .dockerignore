@@ -1,0 +1,14 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/dist
+**/.pytest_cache
+**/.ruff_cache
+.git
+backend/tests
+backend/data
+e2e
+docs
+*.md
+!samples/*.md
+.env

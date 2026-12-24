@@ -163,10 +163,13 @@ def test_claude_thinking_is_dropped_when_its_conversation_changed(server, claude
 
 
 def test_claude_unreadable_arguments_are_reported_not_run(server, claude_provider):
-    server.reply(claude(tool_use("add_task", '{"title": "ДЗ "3""}', "t1")))
+    server.reply(claude(tool_use("add_task", '{"title": "ДЗ 3', "t1")))
     events = visible(claude_provider.stream("S", [user("x")], [ADD]))
     call = next(e for e in events if isinstance(e, ToolCall))
-    assert call.error == "invalid_json" and call.args == {}
+    assert call.error == "invalid_json" and call.args == {}, "the SDK would have repaired it silently"
+    server.reply(claude(tool_use("add_task", '{"title": "ДЗ "3""}')), claude(tool_use("add_task", {"title": "ДЗ 3"})))
+    calls = [e for e in claude_provider.stream("S", [user("x")], [ADD]) if isinstance(e, ToolCall)]
+    assert [c.args for c in calls] == [{"title": "ДЗ 3"}], "what cannot be read at all is asked for again"
 
 
 @pytest.mark.parametrize(

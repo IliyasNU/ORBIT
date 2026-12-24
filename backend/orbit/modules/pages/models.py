@@ -3,8 +3,8 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import ForeignKey, Index, String, Text, Uuid, event, inspect
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import Column, Computed, ForeignKey, Index, String, Text, Uuid, event, inspect
+from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from orbit.core.db import Base, Entity, SoftDelete
@@ -47,6 +47,19 @@ class Page(Entity, SoftDelete, Base):
     import_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("imports.id", ondelete="SET NULL"), index=True
     )
+
+
+# Indexed words of page texts, maintained by the database and never loaded with a page. The `russian`
+# configuration stems Latin words with the English stemmer, so one vector serves both languages. The text is
+# cut because a vector cannot exceed one megabyte.
+Page.__table__.append_column(  # type: ignore[attr-defined]
+    Column(
+        "words",
+        TSVECTOR,
+        Computed("to_tsvector('russian', translate(left(text, 100000), 'ёЁ', 'еЕ'))", persisted=True),
+    )
+)
+Index("ix_pages_words", Page.__table__.c.words, postgresql_using="gin")
 
 
 class PageVersion(Entity, Base):

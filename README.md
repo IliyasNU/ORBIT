@@ -1,0 +1,53 @@
+# ORBIT
+
+Учёба, проекты и жизнь в одном плане. A personal planning, learning and life-management platform that you host yourself.
+
+Drop in your syllabi, timetable, learning roadmap and project notes, say when you like to work, and get a realistic,
+editable plan for the week and an honest outlook for the whole semester. Russian by default, English included.
+
+## What it does
+
+- **Reads your documents.** PDF, DOCX, XLSX, CSV, ICS, Markdown and plain text become courses, deadlines, grading schemes,
+  classes and steps. Everything is shown for review first, and a whole import can be undone.
+- **Plans with you, not for you.** A plan is a proposal with reasons. Exam preparation is spread out, long-term projects get
+  protected time, days are never overfilled, and what does not fit is said plainly. Repairs move only what they must.
+- **Keeps everything connected.** Assignments, exams, project tasks and roadmap steps are the same kind of thing, so progress,
+  time and planning work across all of them. Nothing is entered twice.
+- **Pages and databases** with blocks, templates, views, history and live task lists inside documents.
+- **Welcomes you back.** After two weeks away it asks a handful of questions with sensible answers already chosen and builds a
+  lighter plan. No red counters, no broken streaks.
+- **Works without AI.** Import, capture, planning and a command mode of the assistant are rule-based. Connect Anthropic, OpenAI
+  or a local model if you like; every change it proposes waits for your approval.
+- **Yours.** One container and a database. Full export and restore, no trackers, no external requests unless you configure them.
+
+## Run it
+
+```bash
+docker compose up -d
+```
+
+Open http://localhost:8000 and create the first account; after that, sign-up is closed (`ORBIT_SIGNUP` changes this).
+Settings such as port, public address and an optional AI provider go into `.env`, see `.env.example`.
+
+For access from other devices put a reverse proxy with HTTPS in front and set `ORBIT_PUBLIC_URL=https://…`. HTTPS is also
+what browsers require for notifications and for installing ORBIT as an app. If the proxy runs on another machine or in
+another container, set `FORWARDED_ALLOW_IPS` to its address.
+
+**Backups.** Settings → Data → Download everything gives a complete archive that can be restored on any ORBIT server. For the
+whole instance: `docker compose exec db pg_dump -U orbit orbit > orbit.sql` and a copy of the `data` volume (uploaded files and
+the key that encrypts stored API keys).
+
+**Updates.** `git pull && docker compose up -d --build`. The database is migrated at start.
+
+## Develop
+
+Python 3.12+ with [uv](https://docs.astral.sh/uv/), Node 22+, PostgreSQL 15+.
+
+```bash
+createuser orbit --createdb --pwprompt && createdb -O orbit orbit      # password: orbit
+cd backend && uv sync && uv run alembic upgrade head && uv run uvicorn orbit.main:app --reload
+cd frontend && npm install && npm run dev                              # http://localhost:5173
+```
+
+`CLAUDE.md` is the working guide, `docs/architecture.md` explains the decisions, `docs/design.md` the design language and
+`docs/STATUS.md` the current state.

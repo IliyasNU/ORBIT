@@ -14,7 +14,7 @@ _FAMILIES: tuple[tuple[str, str, str], ...] = (
     (
         "presentation",
         "presentation",
-        r"(?:(?:oral|final|group|poster|project|individual|team|student)\s+)*presentations?|(?:project|poster|final)\s+(?:demos?|defen[cs]es?)"
+        r"(?:(?:oral|final|group|poster|project|individual|team|student)\s+)*presentations?|(?:(?:final|group|team|course)\s+)*(?:project|poster|final)\s+(?:demos?|defen[cs]es?)"
         r"|demo\s+day|poster\s+session|защит\w+\s+(?:(?:группов\w+|итогов\w+|курсов\w+|лаб\w+\.?|индивидуальн\w+|командн\w+)\s+)?(?:проект\w*|работ\w*|курсов\w+)"
         r"|(?:(?:итогов\w+|группов\w+|финальн\w+|устн\w+)\s+)?(?:презентаци\w+|доклад(?:а|у|ом|е|ы|ов|ам|ах)?|выступлени\w+)",
     ),
@@ -64,13 +64,13 @@ _FAMILIES: tuple[tuple[str, str, str], ...] = (
         "quiz",
         "quiz",
         r"(?:(?:reading|pop|weekly|online|vocabulary|short|moodle|in-class|map)\s+)*quiz(?:zes)?|(?:(?:unit|chapter|class|in-class|progress|vocabulary|online)\s+)?tests?(?=\s*(?:#|№|\d|$|[|,:;.(—–-]|on\b|is\b|will\b|due\b|at\b))"
-        r"|(?:мини-?)?контрольн\w+\s+(?:работ\w*|раб\.)|контрольн(?:ая|ую|ые)(?!\s+[а-я]{4})|к/р|(?-i:КР)(?=\s*(?:№|-?\d|$|[|,:;(—–-]))|кр(?=\s*(?:№|-?\d))|квиз(?:а|у|ом|е|ы|ов)?"
+        r"|(?:мини-?)?контрольн\w+\s+(?:работ\w*|раб\.)|контрольн(?:ая|ую|ые)(?!\s+(?:сумм|вопрос|точк|цифр|групп|закуп|мероприят|недел|лист|панел|срок|карт|задани|провер))|к/р|(?-i:КР)(?=\s*(?:№|-?\d|$|[|,:;(—–-]))|кр(?=\s*(?:№|-?\d))|квиз(?:а|у|ом|е|ы|ов)?"
         r"|(?:(?:мини|онлайн|экспресс)-?\s?|итогов\w+\s+)?тест(?:а|у|ом|е|ы|ов|ам|ах|ирование|ирования|ированию)?|диктант(?:а|у|ы|ов)?",
     ),
     (
         "homework",
         "assignment",
-        r"home[\s-]?works?|hws?(?=\b|\d)|home\s+assignments?|(?:problem|exercise)\s+sets?|p-?sets?(?=\b|\d)|ps(?=\s?#?\d)"
+        r"home[\s-]?works?|hws?(?=\b|\d)|home\s+assignments?|(?:problem|exercise)\s+sets?|(?:(?:exercise|problem|homework)\s+)?sheets?(?=\s*#?\d)|p-?sets?(?=\b|\d)|ps(?=\s?#?\d)"
         r"|(?:письменн\w+\s+)?домашн\w+\s+(?:задани\w+|работ\w*|контрольн\w+)|домашк\w+|дз(?=\b|\d)|д/з|д\.\s?з\.|дом\.\s*(?:зад|раб)\w*\.?",
     ),
     (

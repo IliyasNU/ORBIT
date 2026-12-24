@@ -80,7 +80,7 @@ function Body({ view }: { view: TodayData }) {
       </div>
       <Hints view={view} />
       <div className="mt-6 grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_292px]">
-        <div className="min-w-0">
+        <div className="@container min-w-0">
           <Section title={t.today.schedule} className="mt-0!" action={allDay.length > 0 && <span className="truncate text-sm text-ink-2">{allDay.map((e) => e.title).join(', ')}</span>}>
             {rows.length ? <Agenda rows={rows} /> : (
               <div className="py-2"><p className="font-medium">{t.today.freeDay}</p><p className="text-ink-2">{t.today.freeDayText}</p></div>
@@ -143,7 +143,7 @@ function sameOffset(a: string, b: string) {
 function Hint({ title, text, action, onHide }: { title: string; text?: string; action: ReactNode; onHide: () => void }) {
   const t = useT()
   return (
-    <div className="mt-4 flex items-center gap-3 rounded-lg bg-sunken py-2 pl-4 pr-2 max-sm:flex-wrap">
+    <div className="mt-4 flex items-center gap-3 rounded-lg bg-sunken py-2 pl-4 pr-2">
       <div className="min-w-0 flex-1"><span className="font-medium">{title}</span>{text && <span className="text-ink-2 max-sm:block sm:ml-2">{text}</span>}</div>
       {action}
       <IconButton icon={X} size="sm" label={t.today.notNow} onClick={onHide} />
@@ -164,11 +164,11 @@ function Decide({ tasks }: { tasks: Task[] }) {
     <Section title={t.today.decide(tasks.length)} action={tasks.length > 3 && <Button size="sm" variant="ghost" onClick={() => bulk.mutate({ ids: tasks.map((x) => x.id), patch: { due_date: isoDay(today) } })}>{`${t.today.reschedule}: ${t.dates.today.toLowerCase()}`}</Button>}>
       <p className="-mt-1 mb-1 text-sm text-ink-3">{t.today.decideText}</p>
       {tasks.map((x) => (
-        <div key={x.id} data-hue={contextOf(x)?.hue} className="group/row -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-hover max-sm:flex-wrap max-sm:py-2">
-          <button type="button" onClick={() => show(x.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left max-sm:basis-full">
+        <div key={x.id} data-hue={contextOf(x)?.hue} className="group/row -mx-2 flex min-h-11 items-center gap-x-3 gap-y-1 rounded-lg px-2 hover:bg-hover @max-[520px]:flex-wrap @max-[520px]:py-2">
+          <button type="button" onClick={() => show(x.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left @max-[520px]:basis-full">
             <span className="size-1.5 shrink-0 rounded-full bg-(--hue,var(--ink-4))" /><span className="truncate">{x.title}</span><span className="shrink-0 text-sm text-ink-3">{f.dayShort(x.due_date!)}</span>
           </button>
-          <div className="flex gap-1">
+          <div className="flex gap-1 @max-[520px]:pl-3.5">
             <Button size="sm" onClick={() => toggle(x, true)}>{t.today.markDone}</Button>
             <DatePicker value={null} withTime={false} align="end" onChange={(d) => d && update.mutate({ id: x.id, due_date: d })}><Button size="sm" variant="ghost">{t.today.reschedule}</Button></DatePicker>
             <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: x.id, status: 'dropped' })}>{t.today.letGo}</Button>

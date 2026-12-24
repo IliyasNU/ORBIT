@@ -63,7 +63,7 @@ _COMPACT_DAYS = {"m": 1, "t": 2, "tu": 2, "w": 3, "th": 4, "r": 4, "f": 5, "sa":
 ORDINALS = {
     word: n
     for n, words in enumerate(
-        ("перв first", "втор second", "трет third", "четверт fourth", "пят fifth", "шест sixth", "седьм seventh",
+        ("перв first", "втор second", "трет third", "четверт четвёрт fourth", "пят fifth", "шест sixth", "седьм seventh",
          "восьм eighth", "девят ninth", "десят tenth", "одиннадцат eleventh", "двенадцат twelfth",
          "тринадцат thirteenth", "четырнадцат fourteenth", "пятнадцат fifteenth", "шестнадцат sixteenth"),
         start=1,
@@ -216,7 +216,7 @@ _NUMBERED_NOUN = _i(
     r"|модул\w*|тем\w*|лекци\w*|семинар\w*|заняти\w*|урок\w*|глав\w*|раздел\w*|част\w*|этап\w*|шаг\w*|упражнени\w*|задач\w*"
     r"|отч[её]т\w*|доклад\w*|недел\w*|нед|hws?|homework\w*|labs?|quiz\w*|tests?|exams?|midterms?|finals?|essays?|assignments?"
     r"|projects?|papers?|reports?|weeks?|wk|modules?|topics?|lectures?|lessons?|units?|chapters?|parts?|sections?|steps?|stages?"
-    r"|milestones?|sets?|problems?|exercises?|sprints?|спринт\w*))\.?\s*$"
+    r"|milestones?|sets?|sheets?|problems?|exercises?|sprints?|спринт\w*))\.?\s*(?:[-–]|№|#)?\s*$"
 )
 _BEFORE_DATE = _i(
     r"\b(?:с|со|от|до|к|по|на|from|between|on|by|due|until|before|the|dates?|даты?|дней|период\w*|сроки?|сдать|сдача"
@@ -507,7 +507,7 @@ _CLOCK = rf"(\d{{1,2}})(?:([:.])([0-5]\d))?{_AMPM}"
 _TIME_RANGE = _i(
     rf"(?<![\d.:,/])(?<!\d{DASH}){_CLOCK}\s*(?:{DASH}|…|\.\.\.?|\bto\b|\btill\b|\buntil\b|\bдо\b|\bпо\b)\s*{_CLOCK}(?![\d:%]|\.\d)"
 )
-_TIME = _i(r"(?<![\d.:,/])(\d{1,2}):([0-5]\d)(?::[0-5]\d)?(?:\s?([ap])\.?\s?m\b\.?)?(?![\d:])")
+_TIME = _i(r"(?<![\d.:,/])(\d{1,2}):([0-5]\d)(?::[0-5]\d)?(?:\s?([ap])\.?\s?m\b\.?)?(?!\d|:\d)")
 _HOUR_AMPM = _i(r"(?<![\d.:,/])(\d{1,2})(?:\.([0-5]\d))?\s?([ap])\.?\s?m\b\.?")
 _DOTTED_TIME = _i(rf"\b(?:в|к|до|с|at|by|from|начало|начала)\s*:?\s+(\d{{1,2}})(?:\.|{DASH})([0-5]\d)(?!\d|\.\d|\s*%)")
 _HOUR_RU = _i(
@@ -715,6 +715,7 @@ _WEEKS = (
     _i(r"\b(?:конц\w*|конец|начал\w*|end\s+of|beginning\s+of)\s+(\d{1,2})\s*(?:недели|нед\b\.?)"),
 )  # fmt: skip
 _WEEK_WORD = _i(rf"\b(?P<w>{'|'.join(ORDINALS)})(?:\w{{0,3}})\s+(?:учебн\w+\s+|teaching\s+)?(?:недел[яиюе]\w?|week)\b")
+_LABEL_THEN_WEEK = re.compile(rf"\d{{1,2}}\s+{DASH}\s+(?=\d)")
 MAX_WEEK = 30
 
 
@@ -723,10 +724,14 @@ def find_weeks(text: str) -> list[WeekHit]:
     hits: list[WeekHit] = []
     for pattern in _WEEKS:
         for m in pattern.finditer(text):
-            weeks = _week_numbers(m[1])
-            if weeks and not any(m.start() < h.end and m.end() > h.start for h in hits):
+            listed, start = m[1], m.start()
+            if start == m.start(1) and (spaced := _LABEL_THEN_WEEK.match(listed)) and _NUMBERED_NOUN.search(text, 0, start):
+                # "Рубежный контроль 1 — 7 неделя": the first number belongs to the exam.
+                listed, start = listed[spaced.end() :], start + spaced.end()
+            weeks = _week_numbers(listed)
+            if weeks and not any(start < h.end and m.end() > h.start for h in hits):
                 end = m.end() if text[m.end() - 1 : m.end()] != " " else m.end() - 1
-                hits.append(WeekHit(m.start(), end, weeks))
+                hits.append(WeekHit(start, end, weeks))
     for m in _WEEK_WORD.finditer(text):
         if not any(m.start() < h.end and m.end() > h.start for h in hits):
             hits.append(WeekHit(m.start(), m.end(), (ORDINALS[m["w"].casefold()],)))

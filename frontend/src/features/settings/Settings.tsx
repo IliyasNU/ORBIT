@@ -240,14 +240,18 @@ function AssistantSettings() {
   const [key, setKey] = useState('')
   const set = (patch: Partial<Preferences['assistant']>) => { save({ assistant: patch as never }); void queryClient.invalidateQueries({ queryKey: ['assistant-status'] }) }
   const saveKey = (llm_api_key: string) => void data(http.PATCH('/api/me', { body: { llm_api_key } })).then((u) => { queryClient.setQueryData(keys.me, u as User); setKey(''); void refresh('assistant-status') }, toast.error)
-  const test = useMutation({ mutationFn: () => data(http.POST('/api/assistant/test' as never)) as Promise<{ ok: boolean; error?: string }>, onSuccess: (r) => (r.ok ? toast.show(a.ok) : toast.show((t.errors as Record<string, string>)[r.error ?? ''] ?? t.errors.ai_unavailable)) })
+  const [models, setModels] = useState<string[]>([])
+  const test = useMutation({
+    mutationFn: () => data(http.POST('/api/assistant/test')),
+    onSuccess: (r) => { setModels(r.models ?? []); toast.show(r.ok ? a.ok : ((t.errors as Record<string, string>)[r.code ?? ''] ?? t.errors.ai_unavailable), r.ok ? (r.tools === false ? a.noTools : r.model) : r.detail || undefined) },
+  })
   const own = p.provider === 'anthropic' || p.provider === 'openai'
   return (
     <>
       <Rows>
         <Field inline label={a.enabled} hint={a.enabledHint}><Switch checked={p.enabled} onChange={(enabled) => set({ enabled })} label={a.enabled} /></Field>
         <Field inline label={a.provider} hint={a.providerHints[p.provider]}><Select label={a.provider} value={p.provider} onChange={(provider) => set({ provider })} options={(['server', 'anthropic', 'openai', 'none'] as const).map((v) => ({ value: v, label: a.providers[v] }))} /></Field>
-        {own && <Field inline label={a.model} hint={p.provider === 'anthropic' ? a.modelHint : undefined}><QuietInput value={p.model} label={a.model} placeholder="—" onSave={(model) => set({ model })} className="w-60 text-right" /></Field>}
+        {own && <Field inline label={a.model} hint={p.provider === 'anthropic' ? a.modelHint : undefined}><span className="flex items-center"><QuietInput value={p.model} label={a.model} placeholder="—" onSave={(model) => set({ model })} className="w-60 text-right" />{models.length > 0 && <Combo align="end" items={models.map((m) => ({ id: m, label: m }))} value={p.model} onPick={(model) => set({ model })} trigger={<Button size="sm" variant="ghost">{t.common.select}</Button>} />}</span></Field>}
         {own && <Field inline label={a.baseUrl} hint={a.modelHint}><QuietInput value={p.base_url} label={a.baseUrl} placeholder="https://" onSave={(base_url) => set({ base_url })} className="w-72 text-right max-sm:w-44" /></Field>}
         {own && (
           <Field inline label={a.key} hint={a.keyHint}>

@@ -25,7 +25,7 @@ export const settings: Pick<Dictionary, 'settings'> = {
     },
     ai: {
       enabled: 'Turn on the assistant', enabledHint: 'Works without a model too: it understands simple commands', provider: 'Model', providers: { server: 'As set on the server', anthropic: 'Anthropic', openai: 'OpenAI-compatible', none: 'No model' }, providerHints: { server: 'Set by the administrator', anthropic: 'Needs an API key', openai: 'OpenAI, OpenRouter, Ollama, LM Studio and others', none: 'Built-in commands only, nothing leaves the server' },
-      model: 'Model name', modelHint: 'Empty: the default', baseUrl: 'API address', key: 'API key', keySaved: 'A key is saved', keyHint: 'Stored encrypted and never shown', removeKey: 'Remove key', test: 'Test connection', ok: 'Connected', approvals: 'Changes', approval: { confirm: 'Always ask', auto_safe: 'Add right away' }, approvalHints: { confirm: 'Every change waits for your consent', auto_safe: 'New things are added at once, the rest asks first. Everything can be undone' },
+      model: 'Model name', modelHint: 'Empty: the default', baseUrl: 'API address', key: 'API key', keySaved: 'A key is saved', keyHint: 'Stored encrypted and never shown', removeKey: 'Remove key', test: 'Test connection', ok: 'Connected', noTools: 'This model can only talk, it cannot change the workspace', approvals: 'Changes', approval: { confirm: 'Always ask', auto_safe: 'Add right away' }, approvalHints: { confirm: 'Every change waits for your consent', auto_safe: 'New things are added at once, the rest asks first. Everything can be undone' },
       imports: 'Help with import', importsHint: 'The model refines what the rules found. The document text is sent to the provider',
     },
     data: {

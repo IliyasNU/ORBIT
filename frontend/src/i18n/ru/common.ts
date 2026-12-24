@@ -46,6 +46,7 @@ export const common = {
     unsupported_file: 'Такой формат пока не поддерживается', file_too_large: 'Файл слишком большой', invalid_calendar_url: 'Это не похоже на адрес календаря', calendar_unreachable: 'Календарь не отвечает по этому адресу',
     calendar_too_large: 'Календарь слишком большой', not_a_calendar: 'По этому адресу не календарь', cross_origin: 'Запрос отклонён из соображений безопасности',
     ai_auth: 'Провайдер не принял ключ', ai_rate_limited: 'Провайдер просит подождать', ai_unavailable: 'Провайдер сейчас недоступен', ai_refused: 'Модель отказалась отвечать',
+    ai_key_missing: 'Не указан ключ API', ai_model_missing: 'Не указана модель', ai_address_not_allowed: 'Этот адрес нельзя использовать', invalid_push_endpoint: 'Браузер передал неподходящий адрес', push_unreachable: 'Служба уведомлений недоступна', file_missing: 'Файл не найден в хранилище', bad_upload: 'Файл не загрузился, попробуйте ещё раз', 
     ai_too_long: 'Ответ получился слишком длинным', ai_bad_response: 'Провайдер ответил непонятно', invalid_preferences: 'Такое значение не подходит', focus_needs_task: 'Выберите задачу для фокуса',
     bad_archive: 'Это не архив ORBIT или он повреждён',
   },

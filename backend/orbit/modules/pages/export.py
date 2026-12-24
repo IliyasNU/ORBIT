@@ -45,9 +45,14 @@ class _Entry:
 
 class MarkdownExport:
     def __init__(
-        self, db: Session, user_id: uuid.UUID, prefs: Preferences, roots: Sequence[uuid.UUID] | None = None
+        self,
+        db: Session,
+        user_id: uuid.UUID,
+        prefs: Preferences,
+        roots: Sequence[uuid.UUID] | None = None,
+        folder: str = "",
     ) -> None:
-        """Without `roots` all pages of the user are exported."""
+        """Without `roots` all pages of the user are exported. `folder` is put before the paths of pages."""
         self.db, self.user_id, self.prefs = db, user_id, prefs
         self.words = _WORDS[prefs.locale]
         self.style = databases.STYLES[prefs.locale]
@@ -57,7 +62,7 @@ class MarkdownExport:
         self.children: dict[uuid.UUID | None, list[_Entry]] = defaultdict(list)
         for page in self.pages.values():
             self.children[page.parent_id if page.parent_id in self.pages else None].append(page)
-        self._lay_out()
+        self._lay_out(folder)
 
     def _load(self, roots: Sequence[uuid.UUID] | None) -> dict[uuid.UUID, _Entry]:
         empty = func.jsonb_array_length(Page.content) == 0
@@ -70,8 +75,8 @@ class MarkdownExport:
         rows = self.db.execute(stmt.order_by(Page.position, Page.created_at, Page.id))
         return {row[0]: _Entry(*row) for row in rows}
 
-    def _lay_out(self) -> None:
-        stack = [(page, "") for page in reversed(self.children[None])]
+    def _lay_out(self, root: str) -> None:
+        stack = [(page, root) for page in reversed(self.children[None])]
         while stack:
             page, folder = stack.pop()
             name = safe_filename(page.title, self.words["untitled"])
@@ -148,7 +153,18 @@ class MarkdownExport:
 
     def _find_files(self, pages: Sequence[Page]) -> None:
         wanted = {id_ for page in pages for id_ in linked_files(page.content)} - set(self.files)
-        for file in self.db.scalars(select(File).where(File.id.in_(wanted), File.user_id == self.user_id)):
+        self._attach(self.db.scalars(select(File).where(File.id.in_(wanted), File.user_id == self.user_id)))
+
+    def attach_all_files(self) -> None:
+        """Include every file of the user, not only those that pages show."""
+        self._attach(
+            self.db.scalars(
+                select(File).where(File.user_id == self.user_id).order_by(File.created_at, File.id)
+            )
+        )
+
+    def _attach(self, files: Iterable[File]) -> None:
+        for file in files:
             stem, suffix = posixpath.splitext(file.name)
             if file_path(file).is_file():
                 self.files[file.id] = (self.names.take("files/", safe_filename(stem, "file"), suffix), file)
