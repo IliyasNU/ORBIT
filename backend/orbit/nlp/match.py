@@ -268,6 +268,7 @@ def _syllabic(query: str, words: Sequence[str]) -> bool:
     return any(_syllabic(query[size:], words[1:]) for size in range(limit, 1, -1))
 
 
+@lru_cache(maxsize=16384)
 def mention_score(query: str, title: str, code: str = "") -> float:
     """How well a short handle typed after "@" names an item; 0 when it does not."""
     q = fold(query).strip()
