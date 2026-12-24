@@ -174,3 +174,14 @@
   .page-editor .bn-editor { font-size: 11pt; }
   .page-editor .bn-block-content { break-inside: avoid; }
 }
+
+/* Formulas: the text between dollar signs is hidden while the drawn formula stands in its place. */
+.page-editor .math { cursor: text; pointer-events: auto; }
+.page-editor .math .katex { font-size: 1.06em; }
+.page-editor .math-display { display: block; padding-block: 0.35em; overflow-x: auto; overflow-y: hidden; text-align: center; }
+.page-editor .math-display .katex-display { margin: 0; }
+.page-editor .math-hidden { display: none; }
+.page-editor .math-source { font-family: var(--font-mono); font-size: 0.92em; color: var(--ink-2); background: var(--hover); border-radius: 4px; padding-inline: 2px; }
+.page-editor .math-preview { position: relative; display: inline-block; width: 0; user-select: none; }
+.page-editor .math-preview > .math { position: absolute; top: 0.7em; left: -1.5em; z-index: 5; width: max-content; padding: 5px 10px; background: var(--raised); border-radius: 8px; box-shadow: var(--shadow-pop); pointer-events: none; }
+@media print { .page-editor .math-preview { display: none; } }

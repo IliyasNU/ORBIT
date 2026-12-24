@@ -14,10 +14,19 @@ const iconWeights = (): Plugin => ({
   },
 })
 
+/** Every browser that can run ORBIT reads woff2, so the older copies of the formula fonts stay out. */
+const formulaFonts = (): Plugin => ({
+  name: 'orbit-formula-fonts',
+  enforce: 'pre',
+  transform(code, id) {
+    if (id.includes('katex') && id.includes('.css')) return { code: code.replace(/,\s*url\([^)]*\.(?:woff|ttf)\)\s*format\((?:"|')?(?:woff|truetype)(?:"|')?\)/g, ''), map: null }
+  },
+})
+
 const api = process.env.ORBIT_API ?? 'http://localhost:8000'
 
 export default defineConfig({
-  plugins: [iconWeights(), react(), tailwindcss()],
+  plugins: [iconWeights(), formulaFonts(), react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { port: 5173, proxy: { '/api': { target: api, changeOrigin: false } } },
   preview: { port: 4173, proxy: { '/api': { target: api, changeOrigin: false } } },

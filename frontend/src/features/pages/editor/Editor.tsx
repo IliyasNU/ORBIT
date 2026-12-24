@@ -18,6 +18,7 @@ import { fill, pickFiles } from './files'
 import { BlockMenuProvider, blocksAt, Handles, useBlockMenu } from './Handles'
 import { paintCode } from './highlight'
 import { kit } from './kit'
+import { mathExtension } from './math'
 import { type AnyEditor, type PageScope, ScopeContext, useFollow } from './scope'
 import { useMentions, useSlash } from './slash'
 import { Suggest, type Suggestion } from './Suggest'
@@ -29,7 +30,7 @@ function useDocument(locale: Locale, initial: Doc, follow: (href: string, away?:
   const { pages: p } = dictionary()
   const words = locale === 'ru' ? ruText : enText
   return useCreateBlockNote({
-    schema, animations: false, defaultStyles: false, domAttributes: { editor: { 'aria-label': p.text } }, trailingBlock: writing, tabBehavior: 'prefer-indent',
+    extensions: [mathExtension()], schema, animations: false, defaultStyles: false, domAttributes: { editor: { 'aria-label': p.text } }, trailingBlock: writing, tabBehavior: 'prefer-indent',
     initialContent: initial.length ? (initial as never) : undefined,
     dictionary: { ...words, toggle_blocks: { ...words.toggle_blocks, add_block_button: p.toggleEmpty, toggle_button: p.toggle }, file_blocks: { ...words.file_blocks, add_button_text: { ...words.file_blocks.add_button_text, image: p.addImage, file: p.chooseFile } } },
     placeholders: {

@@ -51,7 +51,7 @@ export const pages: Pick<Dictionary, 'pages'> = {
       paragraph: 'Text', h1: 'Heading', h2: 'Subheading', h3: 'Small heading', check: 'Checklist', bullet: 'Bulleted list', number: 'Numbered list',
       toggle: 'Toggle list', quote: 'Quote', callout: 'Callout', code: 'Code',
     },
-    blocksOf: { subpage: 'Page inside', database: 'Table with views', tasks: 'Live task list', pageLink: 'Link to a page', image: 'Image', file: 'File', table: 'Simple table', divider: 'Divider', date: 'Today’s date' },
+    blocksOf: { formula: 'Formula', subpage: 'Page inside', database: 'Table with views', tasks: 'Live task list', pageLink: 'Link to a page', image: 'Image', file: 'File', table: 'Simple table', divider: 'Divider', date: 'Today’s date' },
     callout: { change: 'Callout style', info: 'Note', tip: 'Tip', warning: 'Important' },
     tasksOf: { today: 'Tasks for today', all: 'All tasks', choose: 'Choose a course or project', withDone: 'Including done', onlyOpen: 'Open only' },
   },

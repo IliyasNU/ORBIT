@@ -1,6 +1,6 @@
 import { insertOrUpdateBlockForSlashMenu } from '@blocknote/core'
 import { SuggestionMenu } from '@blocknote/core/extensions'
-import { CalendarBlank, FilePlus, type Icon, Image, LinkSimple, ListChecks, Minus, Paperclip, Plus, SquaresFour, Table } from '@phosphor-icons/react'
+import { CalendarBlank, FilePlus, type Icon, Image, LinkSimple, ListChecks, MathOperations, Minus, Paperclip, Plus, SquaresFour, Table } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router'
 import { createPage } from '@/api/pages'
 import { useT } from '@/i18n'
@@ -12,6 +12,7 @@ import { match, toast } from '@/ui'
 import { textOf, otherLayout } from './doc'
 import { insertFiles, pickFiles } from './files'
 import { KINDS } from './kinds'
+import { insertFormula } from './math'
 import { type AnyEditor, useScope } from './scope'
 import { type Suggestion, type Target, useTargets } from './Suggest'
 
@@ -28,7 +29,7 @@ export const search = <T extends { words: string[] }>(items: T[], query: string)
 const MORE: Record<string, string> = {
   paragraph: 'text plain абзац', h1: 'h1 title #', h2: 'h2 ##', h3: 'h3 ###', check: 'todo checkbox check галочка чек-лист []', bullet: 'ul bullet точки -', number: 'ol numbered 1.', toggle: 'accordion collapse спойлер',
   quote: 'blockquote >', callout: 'info note important важно заметка совет', code: 'snippet ``` программа', subpage: 'page страница подстраница child', database: 'database db база board kanban доска календарь', tasks: 'tasks задачи дела live',
-  pageLink: 'link ссылка [[ @', image: 'picture photo фото изображение img', file: 'attachment pdf вложение документ', table: 'grid таблица', divider: 'hr line линия ---', date: 'today now сегодня число',
+  formula: 'math latex tex katex equation уравнение матан физика $ $$', pageLink: 'link ссылка [[ @', image: 'picture photo фото изображение img', file: 'attachment pdf вложение документ', table: 'grid таблица', divider: 'hr line линия ---', date: 'today now сегодня число',
 }
 
 const insert = (editor: AnyEditor, block: object) => insertOrUpdateBlockForSlashMenu(editor, block as never)
@@ -66,6 +67,7 @@ export function useSlash(editor: AnyEditor) {
     entry(rest, 'image', Image, () => pickFiles('image', (files) => void insertFiles(editor, files))),
     entry(rest, 'file', Paperclip, () => pickFiles('file', (files) => void insertFiles(editor, files))),
     entry(rest, 'table', Table, () => insert(editor, { type: 'table', content: { type: 'tableContent', headerRows: 1, rows: [{ cells }, { cells }, { cells }] } })),
+    entry(rest, 'formula', MathOperations, () => insertFormula(editor.prosemirrorView), '$x$'),
     entry(rest, 'divider', Minus, () => insert(editor, { type: 'divider' }), '---'),
     entry(rest, 'date', CalendarBlank, () => editor.insertInlineContent([{ type: 'text', text: f.day(today), styles: {} }], { updateSelection: true }), f.dayShort(today)),
   ]
