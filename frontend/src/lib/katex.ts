@@ -9,5 +9,6 @@ export const hasKatex = () => katex !== null
 
 /** Draws a formula into an element. One that cannot be read is shown as it was written. */
 export function drawFormula(el: HTMLElement, tex: string, display: boolean) {
-  katex?.render(tex, el, { displayMode: display, throwOnError: false, errorColor: 'var(--ink-3)', maxSize: 20, maxExpand: 200 })
+  // Not strict: words in Cyrillic inside of a formula are fine.
+  katex?.render(tex, el, { displayMode: display, throwOnError: false, strict: false, errorColor: 'var(--ink-3)', maxSize: 20, maxExpand: 200 })
 }

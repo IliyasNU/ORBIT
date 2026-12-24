@@ -130,9 +130,10 @@ function LoadChart({ weeks, series, picked, onPick }: { weeks: Week[]; series: S
               const now = today >= start && today < addDays(start, 7)
               let at = 0
               const parts = series.filter((s) => (w.by_group[s.id] ?? 0) > 0)
-              const label = i === 0 || !isSameMonth(start, toDate(weeks[i - 1]!.week))
+              const month = i === 0 || !isSameMonth(start, toDate(weeks[i - 1]!.week))
+              const label = now ? t.plan.term.today : month ? f.monthShort(start) : ''
               return (
-                <g key={w.week} role="button" tabIndex={0} aria-label={`${f.span(start, addDays(start, 6))}: ${f.hours(w.demand)} / ${f.hours(w.capacity)}`} onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => onPick(w)} onKeyDown={(e) => e.key === 'Enter' && onPick(w)} className="outline-none">
+                <g key={w.week} role="button" tabIndex={0} aria-label={`${label} ${f.span(start, addDays(start, 6))}: ${f.hours(w.demand)} / ${f.hours(w.capacity)}`.trim()} onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => onPick(w)} onKeyDown={(e) => e.key === 'Enter' && onPick(w)} className="outline-none">
                   <rect x={AXIS + i * step} y={0} width={step} height={H + 24} fill={hover === i || picked === w.week ? 'var(--hover)' : 'transparent'} rx={6} />
                   {parts.map((s, k) => {
                     const m = w.by_group[s.id]!
@@ -142,7 +143,7 @@ function LoadChart({ weeks, series, picked, onPick }: { weeks: Week[]; series: S
                     const r = k === parts.length - 1 ? Math.min(4, h) : 0
                     return <path key={s.id} data-hue={s.hue} fill={s.norm ? 'var(--hue-soft)' : 'var(--hue)'} stroke={s.norm ? 'var(--hue-line)' : undefined} d={`M${x} ${y1 + h}V${y1 + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${y1 + h}Z`} />
                   })}
-                  {(label || now) && <text x={AXIS + i * step + step / 2} y={H + 18} textAnchor="middle" className={cx('text-[11px]', now ? 'fill-sun-ink font-medium' : 'fill-ink-3')}>{now ? t.plan.term.today : f.monthShort(start)}</text>}
+                  {label && <text x={AXIS + i * step + step / 2} y={H + 18} textAnchor="middle" className={cx('text-[11px]', now ? 'fill-sun-ink font-medium' : 'fill-ink-3')}>{label}</text>}
                 </g>
               )
             })}

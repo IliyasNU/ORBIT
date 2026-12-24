@@ -256,7 +256,7 @@ function ItemView({
   const lines = Math.max(1, Math.floor((height - (tight ? 4 : 7)) / 16))
   return (
     <div
-      ref={ref} data-hue={item.hue} data-item={item.key} role="button" tabIndex={0} aria-label={[item.title, `${label}${place && !compact ? ` · ${place}` : ''}`].join(', ')} style={style}
+      ref={ref} data-hue={item.hue} data-item={item.key} role="button" tabIndex={0} aria-label={[item.title, `${label}${place && !compact ? ` · ${place}` : ''}`].join(' ')} style={style}
       onPointerDown={onPointerDown} onClick={() => onPick(ref.current!)}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(ref.current!) } }}
       className={cx(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import time
 import uuid
 import zipfile
@@ -241,6 +242,48 @@ def test_a_named_week_is_not_a_doubt(api):
     assert (analysis["due_date"], analysis["due_time"]) == ("2027-02-12", "18:00:00")
     assert analysis["confidence"] >= 0.65 and not analysis["by_week"]
     assert all(i["by_week"] for i in items.values() if i["kind"] == "reading" and i["due_date"])
+
+
+def equation(inner: str, *, own_line: bool = False) -> str:
+    math = f'<m:oMath xmlns:m="{MATH}">{inner}</m:oMath>'
+    return f'<m:oMathPara xmlns:m="{MATH}">{math}</m:oMathPara>' if own_line else math
+
+
+MATH = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+WORD = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+
+def r(text: str) -> str:
+    return f"<m:r><m:t>{text}</m:t></m:r>"
+
+
+def test_equations_of_word_notes_become_latex(api):
+    square = f"<m:sSup><m:e>{r('r')}</m:e><m:sup>{r('2')}</m:sup></m:sSup>"
+    coulomb = f"{r('F=k∙')}<m:f><m:num>{r('q')}</m:num><m:den>{square}</m:den></m:f>"
+    basel = (
+        f'<m:nary><m:naryPr><m:chr m:val="∑"/></m:naryPr><m:sub>{r("n=1")}</m:sub><m:sup>{r("∞")}</m:sup><m:e><m:rad><m:radPr><m:degHide m:val="1"/></m:radPr>'
+        f"<m:deg/><m:e>{r('n')}</m:e></m:rad></m:e></m:nary>{r('=')}<m:d><m:e><m:func><m:fName>{r('sin')}</m:fName><m:e>{r('x')}</m:e></m:func></m:e></m:d>"
+    )
+    document = Document()
+    document.add_heading("Электростатика", 1)
+    for before, math, after in (("Закон Кулона: ", equation(coulomb), ", где q — заряд."), ("- напряжённость ", equation(square), ""), ("", equation(basel, own_line=True), "")):
+        p = document.add_paragraph()
+        for part in (before, math, after):
+            if part.startswith("<"):
+                p._p.append(parse_xml(part))
+            elif part:
+                p._p.append(parse_xml(f'<w:r xmlns:w="{WORD}"><w:t xml:space="preserve">{part}</w:t></w:r>'))
+    stream = io.BytesIO()
+    document.save(stream)
+    [row] = api.ok("POST", "/api/imports/parse", files=[("files", ("Лекция.docx", stream.getvalue()))], data={"kind": "notes"})
+    text = row["draft"]["markdown"]
+    assert r"Закон Кулона: $F=k\cdot \frac{q}{r^{2}}$, где q — заряд." in text
+    assert "- напряжённость $r^{2}$" in text
+    assert r"$$\sum_{n=1}^{∞} \sqrt{n} =\left( \sin x \right)$$" in text
+    page = api.get_(f"/api/pages/{apply(api, row)['result']['page_id']}")
+    assert r"$F=k\\cdot \\frac{q}{r^{2}}$" in json.dumps(page["content"], ensure_ascii=False), "the page keeps the formula as it is"
+    # Parsers of grading schemes keep reading plain text.
+    assert "$" not in extract("x.docx", stream.getvalue()).text and "(q)/r2" in extract("x.docx", stream.getvalue()).text
 
 
 def test_notes_become_a_page(api):

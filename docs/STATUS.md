@@ -36,7 +36,7 @@ Read this first when continuing the work. Update it at every checkpoint.
 
 - AI providers and push services were tested against local stand-ins that speak their protocols, not against the real services
 - Scanned PDFs without a text layer are recognised as such and refused; there is no OCR
-- Equations inside Word documents are skipped on import; in pages formulas are LaTeX between dollar signs
+- Equations of Word notes become LaTeX (in pages: text between dollar signs); in tables and in PDFs they stay plain text
 - One process serves everything; several workers are possible (`ORBIT_WORKERS`), the background jobs then run in one of them
 
 ## Ideas for later

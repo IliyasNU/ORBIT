@@ -22,7 +22,7 @@ def parse_notes(doc: Extracted, *, name: str = "") -> NotesDraft:
     elif lines and len(lines) > 1 and len(lines[0].text) <= 80 and lines[0].kind == "text" and not lines[0].text.endswith((".", ",", ";", ":")):
         title = lines[0].text
         lines = lines[1:]
-    source = doc.text if doc.meta.get("format") in ("md", "markdown") else to_markdown(lines)
+    source = doc.text if doc.meta.get("format") in ("md", "markdown") else to_markdown(lines, equations=True)
     if doc.meta.get("format") in ("md", "markdown") and title:
         source = re.sub(r"\A\s*#{1,6}\s+.*\n+", "", source, count=1)
     if not title:

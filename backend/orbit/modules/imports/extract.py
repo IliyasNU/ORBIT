@@ -17,6 +17,7 @@ from orbit.core.errors import OrbitError
 from orbit.nlp.text import clean, squash
 
 from .document import Builder, Extracted, Line, read_text
+from .equations import to_latex
 from .pdf import read_pdf
 
 MAX_CHARS = 400_000
@@ -171,15 +172,15 @@ class _DocxReader:
     def paragraph(self, p: Any) -> None:
         for box in p.iter(W + "txbxContent"):
             self.body(box)
-        text, links = self._text(p)
+        text, rich, links = self._text(p)
         if not text.strip():
             return
         level = self._heading_level(p)
         bold = self._bold(p)
-        parts = text.split("\n")
+        parts, riches = text.split("\n"), rich.split("\n")
         listed = self._list(p)
         for i, part in enumerate(parts):
-            line = Line(squash(part), links=links if i == 0 else [])
+            line = Line(squash(part), links=links if i == 0 else [], rich=squash(riches[i]) if rich and len(riches) == len(parts) else "")
             if not line.text:
                 continue
             if level:
@@ -192,38 +193,49 @@ class _DocxReader:
                     line.kind, line.level, line.text = "heading", 3, line.text.rstrip(":")
             self.out.add(line)
 
-    def _text(self, p: Any) -> tuple[str, list[tuple[str, str]]]:
-        chunks: list[str] = []
+    def _text(self, p: Any) -> tuple[str, str, list[tuple[str, str]]]:
+        """The text, the same with its equations as LaTeX (empty when there are none), and the links."""
+        chunks: list[tuple[str, str]] = []
         links: list[tuple[str, str]] = []
+
+        def put(text: str) -> None:
+            chunks.append((text, text))
 
         def walk(node: Any) -> None:
             for child in node.iterchildren():
                 tag = child.tag
                 if tag in (W + "t", _M + "t"):
-                    chunks.append(child.text or "")
+                    put(child.text or "")
+                elif tag == _M + "oMath":
+                    start = len(chunks)
+                    walk(child)
+                    plain, latex = "".join(x for x, _ in chunks[start:]), to_latex(child)
+                    fence = "$$" if node.tag == _M + "oMathPara" else "$"
+                    chunks[start:] = [(plain, f"{fence}{latex}{fence}" if latex else plain)]
                 elif tag == _M + "f":
                     for name, before, after in (("num", "(", ")/"), ("den", "", "")):
-                        chunks.append(before)
+                        put(before)
                         if (piece := child.find(_M + name)) is not None:
                             walk(piece)
-                        chunks.append(after)
+                        put(after)
                 elif tag in (W + "tab", W + "ptab"):
-                    chunks.append("\t")
+                    put("\t")
                 elif tag in (W + "br", W + "cr"):
-                    chunks.append("\n")
+                    put("\n")
                 elif tag == W + "noBreakHyphen":
-                    chunks.append("-")
+                    put("-")
                 elif tag == W + "hyperlink":
-                    before = len(chunks)
+                    begin = len(chunks)
                     walk(child)
                     url = self._target(child.get(_R_ID))
                     if url:
-                        links.append((squash("".join(chunks[before:])), url))
+                        links.append((squash("".join(x for x, _ in chunks[begin:])), url))
                 elif tag not in (W + "del", W + "txbxContent", W + "pPr", W + "rPr", W + "instrText"):
                     walk(child)
 
         walk(p)
-        return clean("".join(chunks)), links
+        plain, rich = ("".join(part) for part in zip(*chunks, strict=True)) if chunks else ("", "")
+        return clean(plain), clean(rich) if rich != plain else "", links
 
     def _target(self, rel_id: str | None) -> str:
         rel = self.part.rels.get(rel_id) if rel_id else None
@@ -351,6 +363,7 @@ def _recognise_marker(line: Line) -> None:
     typed = plain_line(line.text)
     if typed.kind == "bullet":
         line.kind, line.text, line.marker, line.done = "bullet", typed.text, typed.marker, typed.done
+        line.rich = plain_line(line.rich).text if line.rich else ""
 
 
 def _read_xlsx(data: bytes) -> Extracted:

@@ -26,6 +26,7 @@ class Line:
     marker: str = ""  # "3." of a numbered item
     done: bool | None = None  # state of a checkbox
     links: list[tuple[str, str]] = field(default_factory=list)  # (title, url)
+    rich: str = ""  # the text with its equations as LaTeX, when it has any
     cells: list[str] = field(default_factory=list)  # table rows only
     table: int = -1
 
@@ -468,7 +469,8 @@ def _cell(text: str) -> str:
     return re.sub(r"\s*\n\s*", "<br>", text.strip()).replace("|", "\\|")
 
 
-def to_markdown(lines: Sequence[Line]) -> str:
+def to_markdown(lines: Sequence[Line], *, equations: bool = False) -> str:
+    """With `equations` they are written as LaTeX, for notes. Everything that is parsed further needs them as plain text."""
     out: list[str] = []
     previous: Line | None = None
     for line in lines:
@@ -481,18 +483,18 @@ def to_markdown(lines: Sequence[Line]) -> str:
             if not same_table:
                 out.append("|" + " --- |" * len(line.cells))
         elif line.kind == "heading":
-            out.append("#" * min(max(line.level, 1), 6) + " " + line.text)
+            out.append("#" * min(max(line.level, 1), 6) + " " + ((equations and line.rich) or line.text))
         elif line.kind == "bullet":
             box = "" if line.done is None else ("[x] " if line.done else "[ ] ")
-            out.append("  " * line.level + (line.marker or "-") + " " + box + _with_links(line))
+            out.append("  " * line.level + (line.marker or "-") + " " + box + _with_links(line, equations))
         else:
-            out.append(_with_links(line))
+            out.append(_with_links(line, equations))
         previous = line
     return "\n".join(out).strip() + "\n"
 
 
-def _with_links(line: Line) -> str:
-    text = line.text
+def _with_links(line: Line, equations: bool) -> str:
+    text = (equations and line.rich) or line.text
     for title, url in line.links:
         if url in text:
             continue
