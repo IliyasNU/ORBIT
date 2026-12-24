@@ -11,10 +11,11 @@ const refreshPlan = () => refresh(...PLAN_VIEWS)
 const path = <K extends string>(key: K, id: string) => ({ params: { path: { [key]: id } as Record<K, string> } })
 
 export const useTodayView = () => useQuery({ queryKey: keys.today, queryFn: () => data(http.GET('/api/today')), staleTime: 15_000, refetchInterval: 5 * 60_000 })
-export const useEvents = (start: string, end: string) =>
-  useQuery({ queryKey: keys.events(start, end), queryFn: () => data(http.GET('/api/events', { params: { query: { start, end } } })), placeholderData: keepPreviousData })
-export const useBlocks = (start: string, end: string) =>
-  useQuery({ queryKey: keys.blocks(start, end), queryFn: () => data(http.GET('/api/blocks', { params: { query: { start, end } } })), placeholderData: keepPreviousData })
+const eventsIn = (start: string, end: string) => ({ queryKey: keys.events(start, end), queryFn: () => data(http.GET('/api/events', { params: { query: { start, end } } })) })
+const blocksIn = (start: string, end: string) => ({ queryKey: keys.blocks(start, end), queryFn: () => data(http.GET('/api/blocks', { params: { query: { start, end } } })) })
+export const useEvents = (start: string, end: string) => useQuery({ ...eventsIn(start, end), placeholderData: keepPreviousData })
+export const useBlocks = (start: string, end: string) => useQuery({ ...blocksIn(start, end), placeholderData: keepPreviousData })
+export const prefetchWeek = (start: string, end: string) => { void queryClient.prefetchQuery(eventsIn(start, end)); void queryClient.prefetchQuery(blocksIn(start, end)) }
 export const usePlanStatus = () => useQuery({ queryKey: keys.planStatus, queryFn: () => data(http.GET('/api/plan/status')) })
 export const useDraft = () => useQuery({ queryKey: keys.draft, queryFn: async () => (await data(http.GET('/api/plan/draft'))) ?? null })
 export const useForecast = () => useQuery({ queryKey: keys.forecast, queryFn: () => data(http.GET('/api/plan/forecast')), staleTime: 60_000 })

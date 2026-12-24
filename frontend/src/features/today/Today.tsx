@@ -15,7 +15,8 @@ import { TaskList } from '@/features/tasks/TaskList'
 import { useOpenTask } from '@/features/tasks/TaskRow'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
-import { isoDay, useFormat } from '@/lib/format'
+import { isoDay, toDate, useFormat } from '@/lib/format'
+import { useNetwork } from '@/lib/network'
 import { useNow, useToday } from '@/lib/now'
 import { Button, DatePicker, IconButton, Skeleton, TaskCheck, useCompact } from '@/ui'
 import { Agenda, entries } from './Agenda'
@@ -27,13 +28,14 @@ export default function Today() {
   const me = useMe()
   const today = useToday()
   const compact = useCompact()
+  const offline = useNetwork((s) => s.offline)
   const { data: view } = useTodayView()
 
   if (me?.away_since && me.preferences.welcome_back) return <Navigate to="/back" replace />
   return (
     <Page name={t.today.title} width="wide" actions={compact && <NotificationBell />}>
       <div className="mx-auto max-w-220">
-        <PageTitle>{f.full(today)}</PageTitle>
+        <PageTitle>{f.full(offline && view ? toDate(view.day) : today)}</PageTitle>
         {view ? <Body view={view} /> : <Loading />}
       </div>
     </Page>

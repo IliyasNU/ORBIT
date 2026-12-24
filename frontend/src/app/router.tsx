@@ -2,19 +2,27 @@ import { type ComponentType, lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, Outlet, useLocation, useParams, useRouteError } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '@/api/client'
-import { keys } from '@/api/keys'
 import type { User } from '@/api/types'
 import Auth from '@/features/auth/Auth'
 import Today from '@/features/today/Today'
 import { useT } from '@/i18n'
 import { Button, Empty, errorText, Logo } from '@/ui'
-import { useOpen } from './session'
+import { meQuery, useOpen } from './session'
 import { Shell } from './Shell'
 
 type Loader = () => Promise<{ default: ComponentType }>
+const screens: Loader[] = []
 const page = (load: Loader) => {
+  screens.push(load)
   const Lazy = lazy(load)
   return <Suspense fallback={<div className="flex-1" />}><Lazy /></Suspense>
+}
+
+/** Fetches the other screens one by one while nothing else happens, so that every one of them opens at once, also offline. */
+export function preloadScreens() {
+  const rest = [...screens]
+  const next = () => { const load = rest.shift(); if (load) void load().catch(() => undefined).then(() => setTimeout(next, 120)) }
+  setTimeout(next, 2500)
 }
 
 /** Waits for the session, then shows the app; everything inside can rely on loaded user data. */
@@ -22,9 +30,9 @@ function Gate() {
   const t = useT()
   const { pathname, search } = useLocation()
   const { data, error, refetch, isFetching } = useOpen()
-  const live = useQuery({ queryKey: keys.me, queryFn: () => null, enabled: false }).data as User | null | undefined
+  const live = useQuery({ ...meQuery, enabled: false }).data
   if (error instanceof ApiError && error.status === 401) return <Navigate to="/login" replace state={{ from: pathname + search }} />
-  if (error) return <div className="grid h-dvh place-items-center"><Empty title={errorText(error)}><Button busy={isFetching} onClick={() => void refetch()}>{t.common.retry}</Button></Empty></div>
+  if (error) return <div className="grid h-dvh place-items-center"><Empty title={error instanceof ApiError && error.code === 'network' ? t.errors.offline : errorText(error)}><Button busy={isFetching} onClick={() => void refetch()}>{t.common.retry}</Button></Empty></div>
   if (!data) return <Splash />
   if (!(live ?? (data.user as User)).preferences.onboarded && pathname !== '/welcome') return <Navigate to="/welcome" replace />
   return <Outlet />
@@ -37,10 +45,10 @@ function Problem() {
   const error = useRouteError()
   console.error(error)
   // A new version was deployed and an old chunk is gone: a reload is the right fix.
-  const stale = error instanceof Error && /dynamically imported module|Importing a module/.test(error.message)
+  const stale = error instanceof Error && /dynamically imported module|Importing a module|module script failed/.test(error.message)
   return (
     <div className="grid h-dvh flex-1 place-items-center">
-      <Empty title={t.errors.unknown}><Button variant="primary" onClick={() => location.assign(stale ? location.href : '/')}>{stale ? t.common.retry : t.nav.today}</Button></Empty>
+      <Empty title={navigator.onLine ? t.errors.unknown : t.errors.offline}><Button variant="primary" onClick={() => location.assign(stale ? location.href : '/')}>{stale ? t.common.retry : t.nav.today}</Button></Empty>
     </div>
   )
 }

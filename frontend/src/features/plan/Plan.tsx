@@ -52,7 +52,9 @@ export default function Plan() {
 
   const first = view === 'day' ? date : view === 'month' ? startOfWeek(startOfMonth(date), prefs.week_start) : startOfWeek(date, prefs.week_start)
   const days = view === 'day' ? 1 : view === 'month' ? 42 : 7
-  const range = [isoMoment(first), isoMoment(addDays(first, days))] as const
+  // A day is read together with its week, so stepping through the days never waits.
+  const from = view === 'day' ? startOfWeek(date, prefs.week_start) : first
+  const range = [isoMoment(from), isoMoment(addDays(from, Math.max(7, days)))] as const
   const { data: events = [] } = useEvents(...range)
   const { data: blocks = [] } = useBlocks(...range)
   const { data: tasks = [] } = useOpenTasks()
@@ -121,7 +123,7 @@ export default function Plan() {
   const dropTask = (task: Task, slot: Slot) => createBlock.mutate({ task_id: task.id, title: '', start_at: isoMoment(slot.start), end_at: isoMoment(slot.end) })
 
   const wake = Number(prefs.planning.wake.slice(0, 2)) * 60
-  const title = view === 'day' ? (compact ? f.day(date) : f.full(date)) : view === 'term' ? t.plan.views.term : f.month(view === 'week' ? addDays(first, 3) : date)
+  const title = view === 'day' ? (compact ? f.day(date) : f.full(date)) : view === 'term' ? t.plan.views.term : (compact ? f.monthOnly : f.month)(view === 'week' ? addDays(first, 3) : date)
   const actionLabel = status?.has_plan ? t.plan.repair : t.plan.build
   const views = (compact ? ['day', 'month', 'term'] : ['day', 'week', 'month', 'term']) as View[]
 

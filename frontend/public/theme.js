@@ -5,7 +5,7 @@
     var dark = saved === 'dark' || (saved === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     document.documentElement.lang = localStorage.getItem('orbit.locale') || 'ru'
-  } catch (e) {
+  } catch {
     document.documentElement.dataset.theme = 'light'
   }
 })()

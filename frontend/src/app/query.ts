@@ -11,12 +11,16 @@ export const queryClient = new QueryClient({
   }),
   defaultOptions: {
     queries: {
+      // Requests are always attempted: without a connection the service worker answers with what it knew last.
+      networkMode: 'always',
+      refetchOnReconnect: true,
       staleTime: 30_000,
       gcTime: 30 * 60_000,
       refetchOnWindowFocus: true,
-      retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 2,
+      retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && !(error instanceof ApiError && error.code === 'network' && !navigator.onLine) && count < 2,
     },
-    mutations: { retry: false },
+    // A change that cannot be saved says so at once instead of waiting silently in a tab that may be closed.
+    mutations: { retry: false, networkMode: 'always' },
   },
 })
 

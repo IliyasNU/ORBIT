@@ -7,6 +7,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router'
 import { data, http } from '@/api/client'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
+import { network } from '@/lib/network'
 import { Glyph, IconButton, Kbd, Logo, Menu, type MenuEntry, OrbitRing } from '@/ui'
 import { PageTree } from '@/features/pages/PageTree'
 import { NotificationBell } from '@/features/notifications/Bell'
@@ -167,7 +168,7 @@ function AccountMenu() {
     { icon: GearSix, label: t.nav.settings, onSelect: () => nav('/settings') },
     { label: t.nav.help, icon: Target, shortcut: '?', onSelect: () => ui().set({ shortcuts: true }) },
     { type: 'separator' },
-    { icon: SignOut, label: t.nav.signOut, onSelect: () => void data(http.POST('/api/auth/logout')).then(() => { queryClient.clear(); location.assign('/login') }) },
+    { icon: SignOut, label: t.nav.signOut, onSelect: () => void data(http.POST('/api/auth/logout')).then(() => { network.forget(); queryClient.clear(); location.assign('/login') }) },
   ]
   return (
     <Menu items={items} align="start">

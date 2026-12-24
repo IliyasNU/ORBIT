@@ -1,18 +1,25 @@
-import { CalendarDots, CheckCircle, List, Plus, SunHorizon } from '@phosphor-icons/react'
+import { CalendarDots, CheckCircle, List, Plus, SunHorizon, WifiSlash } from '@phosphor-icons/react'
+import { addDays, isSameDay } from 'date-fns'
 import { AnimatePresence, motion } from 'motion/react'
 import { Dialog as D } from 'radix-ui'
 import { lazy, Suspense, useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { prefetchWeek } from '@/api/planner'
 import { useNotifications } from '@/features/notifications/Bell'
 import { CaptureDialog } from '@/features/tasks/Capture'
 import { FocusPill } from '@/features/today/FocusPill'
 import { TaskPanel } from '@/features/tasks/TaskPanel'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
+import { isoMoment, startOfWeek, useFormat } from '@/lib/format'
 import { useHotkeys } from '@/lib/hotkeys'
+import { useNetwork } from '@/lib/network'
+import { useToday } from '@/lib/now'
 import { enter, leave } from '@/lib/motion'
 import { useCompact } from '@/ui'
 import { CommandPalette } from './CommandPalette'
+import { queryClient } from './query'
+import { usePrefs } from './session'
 import { Shortcuts } from './Shortcuts'
 import { Sidebar } from './Sidebar'
 import { ui, useUi } from './ui-state'
@@ -26,6 +33,14 @@ export function Shell() {
   const sidebar = useUi((s) => s.sidebar)
   const assistant = useUi((s) => s.assistant)
   const [params, setParams] = useSearchParams()
+  const today = useToday()
+  const { week_start } = usePrefs()
+  // The current week is loaded in advance: the plan opens at once, and it is there on the bus without a connection.
+  useEffect(() => {
+    const first = startOfWeek(today, week_start)
+    const timer = setTimeout(() => prefetchWeek(isoMoment(first), isoMoment(addDays(first, 7))), 1500)
+    return () => clearTimeout(timer)
+  }, [today, week_start])
   const taskId = params.get('task')
   // Text shared from another app, or the "add" shortcut of the installed app.
   const shared = params.get('capture')
@@ -63,6 +78,7 @@ export function Shell() {
       )}
       <div className={cx('relative flex min-w-0 flex-1', compact && 'pb-[calc(56px+env(safe-area-inset-bottom))]')}>
         <Outlet />
+        <Offline />
         <FocusPill />
       </div>
       {taskId ? <TaskPanel key={taskId} id={taskId} /> : assistant && <Suspense><AssistantPanel /></Suspense>}
@@ -70,6 +86,21 @@ export function Shell() {
       <CommandPalette />
       <CaptureDialog />
       <Shortcuts />
+    </div>
+  )
+}
+
+/** Said once and quietly: what is on the screen may be old, and changes cannot be saved right now. */
+function Offline() {
+  const t = useT()
+  const f = useFormat()
+  const { offline, saved } = useNetwork()
+  // biome-ignore lint: asks again as soon as the device is back online
+  useEffect(() => { const back = () => void queryClient.refetchQueries({ type: 'active' }); window.addEventListener('online', back); return () => window.removeEventListener('online', back) }, [])
+  if (!offline) return null
+  return (
+    <div role="status" className="page-in pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-end px-4 max-md:bottom-[calc(64px+env(safe-area-inset-bottom))] max-md:justify-center">
+      <span className="flex h-8 items-center gap-2 rounded-full bg-raised px-3.5 text-sm text-ink-2 shadow-pop"><WifiSlash size={15} className="text-ink-3" />{saved ? t.nav.offlineSaved(isSameDay(saved, new Date()) ? f.time(saved) : f.dayShort(saved)) : t.nav.offline}</span>
     </div>
   )
 }

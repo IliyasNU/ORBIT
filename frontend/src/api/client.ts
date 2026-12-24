@@ -1,4 +1,5 @@
 import createClient, { type Middleware } from 'openapi-fetch'
+import { network } from '@/lib/network'
 import type { components, paths } from './schema'
 
 export type Schemas = components['schemas']
@@ -17,6 +18,9 @@ export class ApiError extends Error {
 
 const problems: Middleware = {
   async onResponse({ response }) {
+    const saved = response.headers.get('x-orbit-saved')
+    if (saved === null) network.reached()
+    else network.lost(saved)
     if (response.ok) return
     let code = response.status >= 500 ? 'server' : 'unknown'
     let params: Record<string, unknown> = {}
@@ -33,6 +37,7 @@ const problems: Middleware = {
     throw new ApiError(code, response.status, params)
   },
   onError() {
+    network.lost()
     return new ApiError('network', 0)
   },
 }

@@ -35,6 +35,7 @@ export function formatter(locale: Locale) {
     /** Понедельник, 18 января */
     full: (d: Input) => cap(f(d, 'EEEE, d MMMM')),
     month: (d: Input) => cap(f(d, 'LLLL yyyy')),
+    monthOnly: (d: Input) => cap(f(d, 'LLLL')),
     monthShort: (d: Input) => cap(f(d, 'LLL')).replace('.', ''),
     time: (d: Input) => f(d, 'HH:mm'),
     range: (a: Input, b: Input) => `${f(a, 'HH:mm')}–${f(b, 'HH:mm')}`,

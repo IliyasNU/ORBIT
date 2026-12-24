@@ -13,6 +13,7 @@ import { openApp, savePrefs, useAreas, useMe, usePrefs } from '@/app/session'
 import { keys } from '@/api/keys'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
+import { network } from '@/lib/network'
 import { useFormat } from '@/lib/format'
 import { disablePush, enablePush, pushState } from '@/lib/push'
 import {
@@ -258,7 +259,7 @@ function AssistantSettings() {
             {me.has_llm_key ? <span className="flex items-center gap-2 text-ink-2">{a.keySaved}<Button size="sm" variant="ghost" onClick={() => saveKey('')}>{a.removeKey}</Button></span> : <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) saveKey(key.trim()) }}><Input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} aria-label={a.key} className="w-48" /><Button type="submit" disabled={!key.trim()}>{t.common.save}</Button></form>}
           </Field>
         )}
-        {p.provider !== 'none' && <Field inline label={a.test}><Button size="sm" busy={test.isPending} onClick={() => test.mutate()}>{a.test}</Button></Field>}
+        {p.provider !== 'none' && <Field inline label={a.connection}><Button size="sm" busy={test.isPending} onClick={() => test.mutate()}>{a.test}</Button></Field>}
         <Field inline label={a.approvals} hint={a.approvalHints[p.approvals]}><Select label={a.approvals} value={p.approvals} onChange={(approvals) => set({ approvals })} options={(['confirm', 'auto_safe'] as const).map((v) => ({ value: v, label: a.approval[v] }))} /></Field>
         <Field inline label={a.imports} hint={a.importsHint}><Switch checked={p.use_for_imports} onChange={(use_for_imports) => set({ use_for_imports })} label={a.imports} /></Field>
       </Rows>
@@ -301,7 +302,7 @@ function DataSettings() {
     trash: () => void data(http.POST('/api/trash/purge')).then(() => refresh('trash'), toast.error),
     clear: () => void data(http.DELETE('/api/portability/workspace' as never, { body: { confirm: 'delete' } } as never)).then(reload, toast.error),
   }
-  const removeAccount = useMutation({ mutationFn: () => data(http.POST('/api/me/delete', { body: { password } })), onSuccess: () => { queryClient.clear(); location.assign('/login') } })
+  const removeAccount = useMutation({ mutationFn: () => data(http.POST('/api/me/delete', { body: { password } })), onSuccess: () => { network.forget(); queryClient.clear(); location.assign('/login') } })
   useEffect(() => { if (asking !== 'account') setPassword('') }, [asking])
   return (
     <>

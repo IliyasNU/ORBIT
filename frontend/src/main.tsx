@@ -7,16 +7,19 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { queryClient } from '@/app/query'
-import { router } from '@/app/router'
+import { preloadScreens, router } from '@/app/router'
+import { network } from '@/lib/network'
 import { Toaster, TooltipProvider } from '@/ui'
 
 window.addEventListener('orbit:signed-out', () => {
+  network.forget()
   if (location.pathname !== '/login') {
     queryClient.clear()
     void router.navigate('/login', { replace: true })
   }
 })
 
+if (import.meta.env.PROD) preloadScreens()
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   void navigator.serviceWorker.register('/sw.js')
   navigator.serviceWorker.addEventListener('message', (e: MessageEvent<{ type?: string; link?: string }>) => {

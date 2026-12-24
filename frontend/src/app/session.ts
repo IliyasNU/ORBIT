@@ -23,12 +23,13 @@ export async function openApp(): Promise<OpenOut> {
 
 export const useOpen = () => useQuery({ queryKey: keys.open, queryFn: openApp, staleTime: Number.POSITIVE_INFINITY, retry: false, refetchOnWindowFocus: false })
 
-export const useMe = (): User =>
-  useQuery({ queryKey: keys.me, queryFn: () => data(http.GET('/api/me')) as Promise<User>, staleTime: 5 * 60_000 }).data as User
+// Everyone who reads this key has to bring the same function: the cache may fetch with any of them.
+export const meQuery = { queryKey: keys.me, queryFn: () => data(http.GET('/api/me')) as Promise<User>, staleTime: 5 * 60_000 }
+export const useMe = (): User => useQuery(meQuery).data as User
 
 const fallback = { locale: 'ru', theme: 'system', week_start: 1, modules: {}, assistant: {} } as Preferences
 export const usePrefs = (): Preferences =>
-  useQuery({ queryKey: keys.me, queryFn: () => data(http.GET('/api/me')) as Promise<User>, staleTime: 5 * 60_000 }).data?.preferences ?? fallback
+  useQuery(meQuery).data?.preferences ?? fallback
 
 type DeepPartial<T> = T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T
 
