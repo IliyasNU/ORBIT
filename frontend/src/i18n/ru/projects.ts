@@ -38,7 +38,7 @@ export const projects = {
       dueSet: (d: string) => `Срок: ${d}`, planned: (d: string) => `В плане: ${d}`, keys: 'Стрелки двигают срок на день, с Shift на неделю', show: 'Показать без даты',
     },
     table: {
-      title: 'Название', status: 'Статус', milestone: 'Этап', due: 'Срок', priority: 'Приоритет', estimate: 'Оценка', spent: 'Потрачено', course: 'Курс', goal: 'Цель', start: 'Не раньше', columns: 'Столбцы', selectAll: 'Выбрать всё', select: 'Выбрать', selected: (x: number) => `Выбрано: ${x}`, clear: 'Снять выделение',
+      title: 'Название', status: 'Статус', milestone: 'Этап', due: 'Срок', priority: 'Приоритет', estimate: 'Займёт', spent: 'Потрачено', course: 'Курс', goal: 'Цель', start: 'Не раньше', columns: 'Столбцы', selectAll: 'Выбрать всё', select: 'Выбрать', selected: (x: number) => `Выбрано: ${x}`, clear: 'Снять выделение',
       empty: 'Пока без задач', total: 'Всего', sort: (s: string) => `Сортировать: ${s}`,
     },
   },

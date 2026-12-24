@@ -16,7 +16,7 @@ export const insights = {
       estimates_off: (title: string, ratio: number, count: number, tasks: number) => ({
         title: ratio > 1 ? `Работа по курсу «${title}» длится дольше, чем кажется` : `С курсом «${title}» получается быстрее, чем кажется`,
         text: `По ${n(count, 'последней работе', 'последним работам', 'последним работам')} выходит ${ratio > 1 ? `${times(ratio)} дольше` : `${less(ratio)} быстрее`}, чем ожидалось. Сразу можно поправить ${n(tasks, 'открытую задачу', 'открытые задачи', 'открытых задач')}.`,
-        action: 'Поправить оценки', done: `Оценки обновлены: ${n(tasks, 'задача', 'задачи', 'задач')}`,
+        action: 'Уточнить время', done: `Время уточнено: ${n(tasks, 'задача', 'задачи', 'задач')}`,
       }),
       target_unreachable: (title: string, target: string, ceiling: string, next: string) => ({ title: `Цель по курсу «${title}» больше не сходится`, text: `Цель ${target}, а лучший возможный результат теперь ${ceiling}. Честная цель поможет вернее распределить силы.`, action: `Поставить ${next}`, done: `Новая цель: ${next}` }),
       target_tight: (title: string, needed: string, current: string, target: string) => ({ title: `По курсу «${title}» запас почти исчерпан`, text: `Сейчас ${current}. Чтобы выйти на ${target}, за оставшееся нужно в среднем ${needed}.`, action: 'Открыть курс', done: '' }),
@@ -39,10 +39,10 @@ export const insights = {
       chart: 'Работа по дням недели и часам', size: 'Чем крупнее точка, тем больше работы в этот час', all: 'всего', little: 'Судить рано: нужно хотя бы несколько часов работы с записанным временем.',
     },
     accuracy: {
-      question: 'Точны ли оценки времени?', close: 'Оценки близки к правде: работа занимает почти столько, сколько ожидается.', off: (name: string, ratio: number) => `${b(name)}: выходит ${b(ratio > 1 ? `${times(ratio)} дольше` : `${less(ratio)} быстрее`)}, чем ожидается.`,
+      question: 'Точны ли оценки времени?', close: 'Почти точно: работа занимает столько, сколько ожидается.', off: (name: string, ratio: number) => `${b(name)}: выходит ${b(ratio > 1 ? `${times(ratio)} дольше` : `${less(ratio)} быстрее`)}, чем ожидается.`,
       offCourse: (name: string, ratio: number) => `Работа по курсу «${name}» занимает ${b(ratio > 1 ? `${times(ratio)} больше` : `${less(ratio)} меньше`)} времени, чем ожидается.`,
-      offBoth: (slow: string, more: number, fast: string, fewer: number) => `Работа по курсу «${slow}» занимает ${b(`${times(more)} больше`)} времени, чем ожидается, а по курсу «${fast}» ${b(`${less(fewer)} меньше`)}.`, rest: 'Остальное близко к оценкам.',
-      longer: (r: number) => `${times(r)} дольше`, shorter: (r: number) => `${less(r)} быстрее`, exact: 'как оценено', axis: (x: number) => (x === 2 ? ['вдвое быстрее', 'вдвое дольше'] : [`в ${x} раза быстрее`, `в ${x} раза дольше`]) as [string, string], exactly: 'точно', count: (x: number) => `по ${n(x, 'работе', 'работам', 'работам')}`, what: 'Работа', real: 'На деле', based: 'Основано', courses: 'По курсам', kinds: 'По видам работы',
+      offBoth: (slow: string, more: number, fast: string, fewer: number) => `Работа по курсу «${slow}» занимает ${b(`${times(more)} больше`)} времени, чем ожидается, а по курсу «${fast}» ${b(`${less(fewer)} меньше`)}.`, rest: 'Остальное близко к ожиданиям.',
+      longer: (r: number) => `${times(r)} дольше`, shorter: (r: number) => `${less(r)} быстрее`, exact: 'как ожидалось', axis: (x: number) => (x === 2 ? ['вдвое быстрее', 'вдвое дольше'] : [`в ${x} раза быстрее`, `в ${x} раза дольше`]) as [string, string], exactly: 'точно', count: (x: number) => `по ${n(x, 'работе', 'работам', 'работам')}`, what: 'Работа', real: 'На деле', based: 'Основано', courses: 'По курсам', kinds: 'По видам работы',
       little: 'Нужны хотя бы четыре законченные задачи с оценкой и записанным временем в одном курсе или одного вида.',
     },
     ahead: {
