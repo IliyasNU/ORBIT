@@ -67,7 +67,7 @@ export function match(search: string, texts: string[]): number {
 }
 
 export const PropertyButton = ({ children, className, empty, ...rest }: React.ComponentProps<'button'> & { empty?: boolean }) => (
-  <button type="button" className={cx('-ml-2 flex min-h-8 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-hover aria-expanded:bg-active touch:min-h-10', empty && 'text-ink-4', className)} {...rest}>
+  <button type="button" className={cx('-ml-2 flex min-h-8 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-hover aria-expanded:bg-active touch:min-h-10', empty && 'text-ink-3', className)} {...rest}>
     {children}
   </button>
 )

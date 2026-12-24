@@ -65,7 +65,7 @@ function Loaded({ detail }: { detail: CourseDetail }) {
         <div className="flex items-start gap-3">
           <Popover trigger={<button type="button" aria-label={t.common.color} className="mt-2 size-4 shrink-0 rounded-full bg-hue outline-offset-3 transition-transform hover:scale-110" />}><div className="w-40"><HueSwatches value={c.color} onChange={(color) => update.mutate({ color })} /></div></Popover>
           <div className="min-w-0 flex-1">
-            <InlineEdit value={c.title} onSave={(title) => update.mutate({ title })} label={t.courses.newHint} className="text-title!" />
+            <h1 className="contents"><InlineEdit value={c.title} onSave={(title) => update.mutate({ title })} label={t.courses.newHint} className="text-title!" /></h1>
             <p className="text-ink-2">{[c.code, term?.name, week && t.courses.weekOf(...week), c.credits && t.courses.creditsCount(c.credits)].filter(Boolean).join(' · ')}</p>
           </div>
         </div>

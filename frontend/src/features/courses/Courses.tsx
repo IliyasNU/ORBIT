@@ -90,7 +90,7 @@ function CourseRow({ course: c }: { course: Course }) {
           <div className="truncate text-sm text-ink-3">{[c.code, c.instructor].filter(Boolean).join(' · ')}</div>
         </div>
         <div className="min-w-0 max-w-64 text-right max-sm:hidden">
-          <div className="truncate text-ink-2">{c.next_due_title ?? <span className="text-ink-4">{t.courses.nothingDue}</span>}</div>
+          <div className="truncate text-ink-2">{c.next_due_title ?? <span className="text-ink-3">{t.courses.nothingDue}</span>}</div>
           {c.next_due && <div className="text-sm text-ink-3">{f.relativeDay(c.next_due)}</div>}
         </div>
         <div className="w-14 text-right text-section tabular-nums">{c.grade.current !== null ? f.percent(c.grade.current) : <span className="font-normal text-ink-4">—</span>}</div>

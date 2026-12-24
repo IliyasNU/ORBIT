@@ -38,7 +38,7 @@ export default function Onboarding() {
   const [finishing, setFinishing] = useState(false)
 
   const finish = async (to: string) => { await savePrefs({ onboarded: true }); nav(to, { replace: true }) }
-  const sample = useMutation({ mutationFn: () => data(http.POST('/api/imports/sample' as never)), onSuccess: async () => { await refreshWorkspace(); await finish('/') } })
+  const sample = useMutation({ mutationFn: () => data(http.POST('/api/imports/sample')), onSuccess: async () => { await refreshWorkspace(); await finish('/') } })
 
   const saveLife = async () => {
     // Coming back to this step must not create the same areas twice.

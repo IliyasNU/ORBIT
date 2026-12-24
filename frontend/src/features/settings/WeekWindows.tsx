@@ -101,21 +101,23 @@ export function WeekWindows({ value, wake, sleep, onChange }: { value: Windows; 
             <span className={cx('w-9 text-sm', n > 5 ? 'text-ink-3' : 'text-ink-2')}>{f.weekdayShort(new Date(2024, 0, n))}</span>
             <div onPointerDown={(e) => begin(e, day, 'new', 0)} className="relative h-8 flex-1 touch-pan-y touch:h-10">
               <span className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-line-strong" />
-              {!list.length && <span className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 bg-canvas pr-2 text-sm text-ink-4">{t.settings.rhythm.free}</span>}
+              {!list.length && <span className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 bg-canvas pr-2 text-sm text-ink-3">{t.settings.rhythm.free}</span>}
               {list.map((r, k) => {
                 const active = drag?.day === day && drag.index === k
                 return (
-                  <div
-                    // biome-ignore lint: windows are positional
-                    key={k} role="slider" tabIndex={0} aria-label={`${f.weekday(new Date(2024, 0, n))} ${clock(r.from)}–${clock(r.to)}`} aria-valuemin={lo} aria-valuemax={hi} aria-valuenow={r.from} aria-valuetext={`${clock(r.from)}–${clock(r.to)}`}
-                    onPointerDown={(e) => { e.currentTarget.focus({ preventScroll: true }); begin(e, day, 'move', k) }} onKeyDown={(e) => onKey(e, day, k)} style={{ left: (r.from - lo) * px, width: (r.to - r.from) * px }}
-                    className={cx('group/w absolute inset-y-1 flex items-center justify-center rounded-md bg-[color-mix(in_oklab,var(--ink)_9%,var(--canvas))] text-xs text-ink-2 tabular-nums outline-offset-1 transition-colors hover:bg-[color-mix(in_oklab,var(--ink)_14%,var(--canvas))] dark:bg-[color-mix(in_oklab,var(--ink)_15%,var(--canvas))] dark:hover:bg-[color-mix(in_oklab,var(--ink)_21%,var(--canvas))]', active && 'z-10 bg-ink! text-inverse')}
-                  >
-                    <span onPointerDown={(e) => begin(e, day, 'from', k)} className="absolute inset-y-0 -left-1 w-3 cursor-ew-resize touch:-left-3 touch:w-6" />
-                    {(r.to - r.from) * px > 34 && <span className={cx('pointer-events-none', (r.to - r.from) * px < 130 && 'touch:group-focus/w:opacity-0')}>{(r.to - r.from) * px > 96 ? `${clock(r.from)}–${clock(r.to)}` : `${short(r.from)}–${short(r.to)}`}</span>}
-                    <span onPointerDown={(e) => begin(e, day, 'to', k)} className="absolute inset-y-0 -right-1 w-3 cursor-ew-resize touch:-right-3 touch:w-6" />
+                  // biome-ignore lint: windows are positional
+                  <div key={k} className={cx('group/w absolute inset-y-1', active && 'z-10')} style={{ left: (r.from - lo) * px, width: (r.to - r.from) * px }}>
+                    <div
+                      role="slider" tabIndex={0} aria-label={`${f.weekday(new Date(2024, 0, n))} ${clock(r.from)}–${clock(r.to)}`} aria-valuemin={lo} aria-valuemax={hi} aria-valuenow={r.from} aria-valuetext={`${clock(r.from)}–${clock(r.to)}`}
+                      onPointerDown={(e) => { e.currentTarget.focus({ preventScroll: true }); begin(e, day, 'move', k) }} onKeyDown={(e) => onKey(e, day, k)}
+                      className={cx('absolute inset-0 flex items-center justify-center rounded-md bg-[color-mix(in_oklab,var(--ink)_9%,var(--canvas))] text-xs text-ink-2 tabular-nums outline-offset-1 transition-colors group-hover/w:bg-[color-mix(in_oklab,var(--ink)_14%,var(--canvas))] dark:bg-[color-mix(in_oklab,var(--ink)_15%,var(--canvas))] dark:group-hover/w:bg-[color-mix(in_oklab,var(--ink)_21%,var(--canvas))]', active && 'bg-ink! text-inverse')}
+                    >
+                      <span onPointerDown={(e) => begin(e, day, 'from', k)} className="absolute inset-y-0 -left-1 w-3 cursor-ew-resize touch:-left-3 touch:w-6" />
+                      {(r.to - r.from) * px > 34 && <span className={cx('pointer-events-none', (r.to - r.from) * px < 130 && 'touch:group-focus-within/w:opacity-0')}>{(r.to - r.from) * px > 96 ? `${clock(r.from)}–${clock(r.to)}` : `${short(r.from)}–${short(r.to)}`}</span>}
+                      <span onPointerDown={(e) => begin(e, day, 'to', k)} className="absolute inset-y-0 -right-1 w-3 cursor-ew-resize touch:-right-3 touch:w-6" />
+                    </div>
                     {(r.to - r.from) * px > 44 && (
-                      <button type="button" aria-label={t.settings.rhythm.removeWindow} onPointerDown={(e) => e.stopPropagation()} onClick={() => save(day, list.filter((_, x) => x !== k))} className="absolute right-2 z-10 grid size-5 place-items-center rounded-full opacity-0 hover:bg-ink/15 focus-visible:opacity-100 group-hover/w:opacity-100 touch:right-1/2 touch:hidden touch:size-8 touch:translate-x-1/2 touch:group-focus/w:grid touch:group-focus/w:opacity-100"><X size={11} weight="bold" /></button>
+                      <button type="button" aria-label={t.settings.rhythm.removeWindow} onPointerDown={(e) => e.stopPropagation()} onClick={() => save(day, list.filter((_, x) => x !== k))} className="absolute right-2 top-1/2 z-10 grid size-5 -translate-y-1/2 place-items-center rounded-full opacity-0 hover:bg-ink/15 focus-visible:opacity-100 group-hover/w:opacity-100 touch:right-1/2 touch:hidden touch:size-8 touch:translate-x-1/2 touch:group-focus-within/w:grid touch:group-focus-within/w:opacity-100"><X size={11} weight="bold" /></button>
                     )}
                   </div>
                 )

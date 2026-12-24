@@ -67,12 +67,12 @@ export function Shell() {
       {!compact && (
         <AnimatePresence initial={false}>
           {sidebar && (
-            <motion.aside
-              key="sidebar" initial={{ width: 0 }} animate={{ width: 248, transition: enter }} exit={{ width: 0, transition: leave }}
+            <motion.nav
+              key="sidebar" aria-label={t.nav.menu} initial={{ width: 0 }} animate={{ width: 248, transition: enter }} exit={{ width: 0, transition: leave }}
               className="shrink-0 overflow-hidden border-r border-line bg-sunken"
             >
               <div className="h-full w-62"><Sidebar /></div>
-            </motion.aside>
+            </motion.nav>
           )}
         </AnimatePresence>
       )}

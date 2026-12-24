@@ -92,7 +92,7 @@ export function Select<T extends string>({
         )}
       >
         {current?.hue && <span data-hue={current.hue} className="size-2.5 shrink-0 rounded-full bg-hue" />}
-        <span className={cx('min-w-0 flex-1 truncate text-left', !current && 'text-ink-4')}>{current ? current.label : placeholder}</span>
+        <span className={cx('min-w-0 flex-1 truncate text-left', !current && 'text-ink-3')}>{current ? current.label : placeholder}</span>
         <CaretDown size={12} className="shrink-0 text-ink-4" />
       </S.Trigger>
       <S.Portal>

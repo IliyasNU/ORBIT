@@ -100,7 +100,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </button>
         <IconButton icon={Plus} weight="bold" label={t.nav.add} shortcut="Q" onClick={() => { onNavigate?.(); ui().set({ capture: {} }) }} className="bg-ink text-inverse hover:bg-ink hover:text-inverse hover:opacity-85" />
       </div>
-      <nav className="scroll-area min-h-0 flex-1 px-2.5 pb-4" aria-label={t.nav.menu}>
+      <div className="scroll-area min-h-0 flex-1 px-2.5 pb-4">
         <NavItem to="/" end icon={SunHorizon} label={t.nav.today} />
         <NavItem to="/plan" icon={CalendarDots} label={t.nav.plan} />
         <NavItem to="/tasks" icon={CheckCircle} label={t.nav.tasks} />
@@ -140,7 +140,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         {m?.wishlist && <NavItem to="/wishlist" icon={Heart} label={t.nav.wishlist} />}
         <div className="h-4" />
         <PageTree />
-      </nav>
+      </div>
       <div className="flex shrink-0 flex-col gap-px border-t border-line p-2.5">
         {prefs.assistant?.enabled !== false && (
           <button type="button" className={itemStyle} onClick={() => { onNavigate?.(); ui().set({ assistant: !ui().assistant }) }}>

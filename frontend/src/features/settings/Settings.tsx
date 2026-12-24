@@ -297,7 +297,8 @@ function DataSettings() {
     },
     onSuccess: async () => { setArchive(null); toast.show(d.restored); await reload() },
   })
-  const sample = useMutation({ mutationFn: (add: boolean) => (add ? data(http.POST('/api/imports/sample' as never)) : data(http.DELETE('/api/imports/sample' as never))), onSuccess: async (_r, add) => { await reload(); if (add) nav('/') } })
+  const { data: state } = useQuery({ queryKey: ['sample'], queryFn: () => data(http.GET('/api/imports/sample')) })
+  const sample = useMutation({ mutationFn: (add: boolean) => (add ? data(http.POST('/api/imports/sample')) : data(http.DELETE('/api/imports/sample'))) as Promise<unknown>, onSuccess: async (_r, add) => { await Promise.all([reload(), refresh('sample')]); if (add) nav('/') } })
   const confirm = {
     trash: () => void data(http.POST('/api/trash/purge')).then(() => refresh('trash'), toast.error),
     clear: () => void data(http.DELETE('/api/portability/workspace' as never, { body: { confirm: 'delete' } } as never)).then(reload, toast.error),
@@ -313,7 +314,7 @@ function DataSettings() {
           <input ref={file} type="file" accept=".zip" hidden onChange={(e) => { setArchive(e.target.files?.[0] ?? null); e.target.value = '' }} />
           {archive ? <span className="flex gap-2"><Button size="sm" busy={upload.isPending} onClick={() => upload.mutate('merge')}>{d.merge}</Button><Button size="sm" variant="danger" disabled={upload.isPending} onClick={() => upload.mutate('replace')}>{d.replace}</Button><IconButton icon={X} size="sm" label={t.common.cancel} onClick={() => setArchive(null)} /></span> : <Button size="sm" icon={UploadSimple} onClick={() => file.current?.click()}>{d.chooseArchive}</Button>}
         </Field>
-        <Field inline label={d.sample} hint={d.sampleHint}><span className="flex gap-2"><Button size="sm" busy={sample.isPending} onClick={() => sample.mutate(true)}>{d.addSample}</Button><Button size="sm" variant="ghost" disabled={sample.isPending} onClick={() => sample.mutate(false)}>{d.removeSample}</Button></span></Field>
+        <Field inline label={d.sample} hint={d.sampleHint}>{state && <Button size="sm" busy={sample.isPending} onClick={() => sample.mutate(!state.active)}>{state.active ? d.removeSample : d.addSample}</Button>}</Field>
       </Rows>
       {!!usage?.bytes && <p className="mt-2 text-sm text-ink-3">{d.storage(`${f.number(usage.bytes / 1048576, 1)} ${f.locale === 'ru' ? 'МБ' : 'MB'}`)}</p>}
       <Title hint={d.trashHint}><span className="flex items-center justify-between">{d.trash}{trash.length > 0 && <Button size="sm" variant="ghost" icon={Trash} onClick={() => setAsking('trash')}>{d.emptyTrash}</Button>}</span></Title>

@@ -255,7 +255,7 @@ function ItemView({
   const lines = Math.max(1, Math.floor((height - (tight ? 4 : 7)) / 16))
   return (
     <div
-      ref={ref} data-hue={item.hue} data-item={item.key} role="button" tabIndex={0} aria-label={`${item.title}, ${label}`} style={style}
+      ref={ref} data-hue={item.hue} data-item={item.key} role="button" tabIndex={0} aria-label={[item.title, `${label}${place && !compact ? ` · ${place}` : ''}`].join(', ')} style={style}
       onPointerDown={onPointerDown} onClick={() => onPick(ref.current!)}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(ref.current!) } }}
       className={cx(
@@ -275,8 +275,8 @@ function ItemView({
         {draft?.change === 'moved' && <ArrowsClockwise size={11} className="mr-1 inline align-[-1px] text-ink-3" />}
         {item.title}
       </span>
-      <span className={cx('tabular-nums', item.type === 'event' ? 'opacity-75' : 'text-ink-3', compact ? 'shrink-0' : 'block truncate')}>{compact ? label.split('–')[0] : label}{!compact && place && <span className="@max-[150px]:hidden"> · {place}</span>}</span>
-      {!compact && place && lines > 3 && <span className="hidden truncate opacity-75 @max-[150px]:block">{place}</span>}
+      <span className={cx('tabular-nums', item.type === 'event' ? '' : 'text-ink-3', compact ? 'shrink-0' : 'block truncate')}>{compact ? label.split('–')[0] : label}{!compact && place && <span className="@max-[150px]:hidden"> · {place}</span>}</span>
+      {!compact && place && lines > 3 && <span className="hidden truncate @max-[150px]:block">{place}</span>}
       </div>
       {block?.pinned && !compact && !done && <PushPin size={11} className="absolute bottom-1.5 right-1.5 text-ink-4" aria-label={t.plan.pinned} />}
       {onResize && <span onPointerDown={onResize} className="absolute inset-x-0 bottom-0 h-1.75 cursor-ns-resize touch:hidden" />}

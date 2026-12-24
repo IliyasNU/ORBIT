@@ -111,7 +111,7 @@ function LoadChart({ weeks, series, picked, onPick }: { weeks: Week[]; series: S
       </div>
       <div ref={ref} className="relative" onPointerLeave={() => setHover(null)}>
         {width > 0 && (
-          <svg width={width} height={H + 26} role="img" aria-label={t.plan.term.title} className="block overflow-visible">
+          <svg width={width} height={H + 26} role="group" aria-label={t.plan.term.title} className="block overflow-visible">
             {Array.from({ length: max / unit + 1 }, (_, i) => i * unit).map((m) => (
               <g key={m}><line x1={AXIS} x2={width} y1={y(m)} y2={y(m)} stroke={m ? 'var(--line)' : 'var(--line-strong)'} /><text x={AXIS - 8} y={y(m) + 4} textAnchor="end" className="fill-ink-3 text-[11px] tabular-nums">{m / 60}</text></g>
             ))}

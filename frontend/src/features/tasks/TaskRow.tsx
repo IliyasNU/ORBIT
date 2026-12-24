@@ -105,7 +105,7 @@ export const TaskRow = memo(function TaskRow({
           {!hideDue && !closed && (
             <DatePicker value={task.due_date} time={task.due_time} withTime align="end" onChange={(d, time) => update.mutate({ id: task.id, due_date: d, due_time: time })}>
               <button
-                type="button" onClick={(e) => e.stopPropagation()} aria-label={t.tasks.due}
+                type="button" onClick={(e) => e.stopPropagation()} aria-label={due ? `${t.tasks.due}: ${due}` : t.tasks.due}
                 className={cx('-mr-1 min-w-29 rounded-sm px-1 py-0.5 text-right hover:bg-active hover:text-ink max-md:min-w-0', diff === 0 && 'text-sun-ink', !due && 'opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 max-md:hidden')}
               >
                 {due ?? t.tasks.due}
