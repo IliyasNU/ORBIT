@@ -197,7 +197,7 @@ def test_stored_rules_are_checked_as_well():
     began = time.perf_counter()
     for rule in ("FREQ=DAILY;INTERVAL=0", "FREQ=SECONDLY", "nonsense", "DTSTART:20270101T000000Z\nRRULE:FREQ=SECONDLY"):
         assert rrules.occurrences(rule, start, "Asia/Almaty", start, start + timedelta(days=30)) == [start]
-        assert rrules.next_after(rule, start.replace(tzinfo=None), start.replace(tzinfo=None)) is None
+        assert rrules.next_after(rule, start.replace(tzinfo=None), start.replace(tzinfo=None), "Asia/Almaty") is None
     assert rrules.occurrences("FREQ=DAILY;INTERVAL=7;BYDAY=TU", start, "UTC", start, start + timedelta(days=30)) == []
     assert time.perf_counter() - began < 1
 
