@@ -307,6 +307,7 @@ def upgrade() -> None:
         sa.Column("page_id", sa.Uuid(), nullable=True),
         sa.Column("title", sa.String(length=200), nullable=False),
         sa.Column("code", sa.String(length=40), nullable=False),
+        sa.Column("short_name", sa.String(length=40), nullable=False),
         sa.Column("color", sa.String(length=20), nullable=False),
         sa.Column("instructor", sa.String(length=200), nullable=False),
         sa.Column("email", sa.String(length=320), nullable=False),

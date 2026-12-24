@@ -141,7 +141,7 @@ def insights(db: Session, user: User, weeks: int) -> InsightsOut:
     )
     if prefs.insights.recommendations:
         muted = set(prefs.insights.muted)
-        out.recommendations = [r for r in _recommend(db, user, out) if r.key not in muted and r.code not in muted]
+        out.recommendations = [r for r in _recommend(db, user, out, set(forecast.flexible)) if r.key not in muted and r.code not in muted]
     return out
 
 
@@ -171,7 +171,7 @@ def _accuracy(db: Session, user: User, groups: dict) -> list[Accuracy]:
 # --- recommendations -------------------------------------------------------------------------------
 
 
-def _recommend(db: Session, user: User, data: InsightsOut) -> list[Recommendation]:
+def _recommend(db: Session, user: User, data: InsightsOut, norms: set[str]) -> list[Recommendation]:
     prefs = user_prefs(user)
     today = clock.today(prefs.timezone)
     out: list[Recommendation] = []
@@ -180,7 +180,7 @@ def _recommend(db: Session, user: User, data: InsightsOut) -> list[Recommendatio
     for i, w in enumerate(data.outlook[:8]):
         if i == 0 or not w.capacity or w.demand - w.norms < w.capacity * 1.05:
             continue
-        heavy = max(w.by_group.items(), key=lambda g: g[1], default=("", 0))[0]
+        heavy = max(((k, m) for k, m in w.by_group.items() if k not in norms), key=lambda g: g[1], default=("", 0))[0]
         out.append(
             Recommendation(
                 key=f"crunch:{w.week}", code="crunch_week", weight=90 + min(9, i),

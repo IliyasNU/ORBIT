@@ -7,7 +7,7 @@ export const today = {
     classes: (x: number) => n(x, 'занятие', 'занятия', 'занятий'), events: (x: number) => n(x, 'событие', 'события', 'событий'), blocks: (x: number) => n(x, 'блок', 'блока', 'блоков'),
     decide: (x: number) => `${n(x, 'срок', 'срока', 'сроков')} уже ${x % 10 === 1 && x % 100 !== 11 ? 'прошёл' : 'прошли'}`, decideText: 'Решите одним касанием: готово, перенести или отпустить.',
     unconfirmed: 'Получилось?', yes: 'Да', no: 'Не случилось', partly: 'Другое время', until: (time: string) => `до ${time}`, inMinutes: (d: string) => `через ${d}`,
-    startFocus: 'Начать', stopFocus: 'Остановить', stopAndFinish: 'Остановить и отметить готовой', running: (d: string) => `Идёт ${d}`, focusing: 'В фокусе', pause: 'Пауза', openPlan: 'Открыть план', buildPlan: 'Собрать план', noPlan: 'Плана пока нет',
+    startFocus: 'Начать', stopFocus: 'Остановить', stopAndFinish: 'Остановить и отметить готовой', running: (d: string) => `Идёт ${d}`, focusing: 'В фокусе', pause: 'Пауза', andMore: (x: number) => `и ещё ${x}`, openPlan: 'Открыть план', buildPlan: 'Собрать план', noPlan: 'Плана пока нет',
     noPlanText: 'ORBIT разложит задачи по свободному времени. Вы увидите предложение и решите, что принять.',
     repair: 'План немного разошёлся с жизнью', repairText: (missed: number, conflicts: number, uncovered: number) =>
       [missed && `не случилось: ${n(missed, 'блок', 'блока', 'блоков')}`, conflicts && `пересечений: ${conflicts}`, uncovered && `без места в плане: ${n(uncovered, 'задача', 'задачи', 'задач')}`].filter(Boolean).join(' · '),

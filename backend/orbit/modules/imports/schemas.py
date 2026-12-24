@@ -87,6 +87,7 @@ class ItemDraft(BaseModel):
     max_score: float | None = Field(None, gt=0, le=100_000)
     source: _text(500) = Field("", description="The line of the document this came from")
     confidence: float = Field(1, ge=0, le=1)
+    by_week: bool = Field(False, description="The document names the week only; the day follows from the timetable of the course")
 
 
 class ClassDraft(BaseModel):

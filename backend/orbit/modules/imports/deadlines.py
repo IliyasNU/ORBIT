@@ -189,7 +189,8 @@ class Finder:
                     item.at = rule.at
                 if rule.weekday and item.loose and item.day:
                     item.day += timedelta(days=rule.weekday - item.day.isoweekday())
-                    item.confidence, item.loose = min(0.8, item.confidence + 0.1), False
+                    # The week is in the document and so is the day: as good as a date, unless the first week is a guess.
+                    item.confidence, item.loose = 0.65 if self.weeks.guessed else 0.85, False
                     break
 
 
@@ -784,7 +785,7 @@ class _TableReader:
             Found(
                 title=clip(f"{label}: {text}", 300), kind="reading", family="reading", day=day,
                 source=clip(" | ".join(dict.fromkeys(squash(c) for c in row if c.strip())), 200),
-                confidence=0.75 * sure, exact=False, section=self.section, include=heavy, hint="reading",
+                confidence=0.75 * sure, exact=False, section=self.section, include=heavy, hint="reading", loose=_loose(moment),
             )
         )  # fmt: skip
 
@@ -1404,7 +1405,7 @@ def to_items(found: Sequence[Found], components: Sequence[ComponentDraft]) -> li
                 key=f"i{i}", include=item.include, title=clip(item.title, 500), kind=kind, due_date=item.day, due_time=item.at,
                 duration_min=item.minutes if item.minutes and 5 <= item.minutes <= 1440 else None, location=clip(item.location, 200),
                 estimate_min=item.estimate, component_key=component_for(item, components), max_score=item.max_score,
-                source=clip(item.source, 200), confidence=round(max(0.05, min(1.0, item.confidence)), 2),
+                source=clip(item.source, 200), confidence=round(max(0.05, min(1.0, item.confidence)), 2), by_week=item.loose and item.day is not None,
             )
         )  # fmt: skip
     return out

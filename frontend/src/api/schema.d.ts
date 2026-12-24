@@ -3544,6 +3544,11 @@ export interface components {
              * @default
              */
             office_hours: string;
+            /**
+             * Short Name
+             * @default
+             */
+            short_name: string;
             /** Target Percent */
             target_percent?: number | null;
             /** Term Id */
@@ -3602,6 +3607,14 @@ export interface components {
             passed: number;
             /** Position */
             position: number;
+            /**
+             * Short Hint
+             * @description A likely short name for a long title, offered but never applied by itself
+             * @default
+             */
+            short_hint: string;
+            /** Short Name */
+            short_name: string;
             /** Target Percent */
             target_percent: number | null;
             /**
@@ -3677,6 +3690,11 @@ export interface components {
              * @default 0
              */
             position: number;
+            /**
+             * Short Name
+             * @default
+             */
+            short_name: string;
             /** Target Percent */
             target_percent?: number | null;
             /** Term Id */
@@ -4758,6 +4776,12 @@ export interface components {
         };
         /** ItemDraft */
         ItemDraft: {
+            /**
+             * By Week
+             * @description The document names the week only; the day follows from the timetable of the course
+             * @default false
+             */
+            by_week: boolean;
             /** Component Key */
             component_key?: string | null;
             /**

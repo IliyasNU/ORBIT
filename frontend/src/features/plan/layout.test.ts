@@ -25,7 +25,7 @@ test('days outside of the range are skipped', () => {
 })
 
 test('a class shows what it is about apart from its course', () => {
-  expect(splitTitle('Физика II · практика', 'Физика II')).toEqual(['Физика II', 'практика'])
-  expect(splitTitle('Физика II', 'Физика II')).toEqual(['Физика II'])
-  expect(splitTitle('Консультация', 'Физика II')).toEqual(['Консультация'])
+  expect(splitTitle('Физика II · практика', { title: 'Физика II', name: 'Физика II' })).toEqual(['Физика II', 'практика'])
+  expect(splitTitle('Физика II', { title: 'Физика II', name: 'Физика' })).toEqual(['Физика'])
+  expect(splitTitle('Консультация', { title: 'Физика II', name: 'Физика II' })).toEqual(['Консультация'])
 })

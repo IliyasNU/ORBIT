@@ -23,7 +23,7 @@ _SUBJECTS: tuple[tuple[str, ...], ...] = (
     ("математический анализ", "матанализ", "матан", "mathematical analysis", "calculus"),
     ("линейная алгебра", "линал", "linear algebra"),
     ("аналитическая геометрия", "ангем", "analytic geometry", "analytical geometry"),
-    ("теория вероятностей", "тервер", "probability theory", "theory of probability", "probability"),
+    ("теория вероятностей", "теорвер", "тервер", "probability theory", "theory of probability", "probability"),
     ("математическая статистика", "матстат", "mathematical statistics"),
     ("дискретная математика", "дискретка", "discrete mathematics", "discrete math"),
     ("дифференциальные уравнения", "диффуры", "дифуры", "differential equations"),
@@ -342,6 +342,18 @@ def _everyday(word: str) -> tuple[str, ...] | None:
     return None
 
 
+def _by_short_name(text: str, courses: Sequence[tuple[K, str, str]]) -> tuple[K, int, int] | None:
+    """A name of one word that the user has given to a course, in any of its cases: "Матмех", "матмеху"."""
+    names = {fold(title): key for key, title, _ in courses if _WORD.fullmatch(title) and len(title) <= 12}
+    for m in _WORD.finditer(text):
+        word = fold(m.group())
+        for name, key in names.items():
+            stem = name.rstrip("аяоеьйиыу") if len(name) > 4 else name
+            if word == name or (len(stem) >= 4 and word.startswith(stem) and len(word) - len(stem) <= 2):
+                return key, m.start(), m.end()
+    return None
+
+
 def course_in_text(text: str, courses: Sequence[tuple[K, str, str]], *, study: bool = False) -> tuple[K, int, int] | None:
     """The course a sentence is about, and where it says so. None when it is unclear or two courses fit equally well.
 
@@ -350,6 +362,8 @@ def course_in_text(text: str, courses: Sequence[tuple[K, str, str]], *, study: b
     """
     if not courses:
         return None
+    if hit := _by_short_name(text, courses):
+        return hit
     for m in _CODE_LIKE.finditer(text):
         same = [k for k, _, code in courses if code.strip() and code_key(code) == code_key(m.group())]
         if len(same) == 1:
@@ -371,10 +385,34 @@ def course_in_text(text: str, courses: Sequence[tuple[K, str, str]], *, study: b
             if not about and not everyday[0] and not study:
                 continue
             query = " ".join(part for w, full in zip(said, everyday, strict=True) for part in (full or (w,)))
-            ranked = sorted(((title_score(query, title), n) for n, (_, title, _) in enumerate(courses)), reverse=True)
+            best_of: dict[K, tuple[float, int]] = {}  # a course may be listed under two names
+            for n, (key, title, _) in enumerate(courses):
+                best_of[key] = max(best_of.get(key, (0.0, 0)), (title_score(query, title), n))
+            ranked = sorted(best_of.values(), reverse=True)
             score, n = ranked[0]
             if score < (SAME_TITLE if about or everyday[0] else 0.9) or (len(ranked) > 1 and score - ranked[1][0] < 0.05):
                 continue
             if best is None or (score, size) > best[:2]:
                 best = (score, size, courses[n][0], run[0].start(), run[-1].end())
     return best[2:] if best else None
+
+
+_NICKNAMES = (
+    (r"математическ\w+ анализ", "Матан"), (r"теори\w+ вероятност", "Теорвер"), (r"математическ\w+ статистик", "Матстат"), (r"линейн\w+ алгебр", "Линал"),
+    (r"аналитическ\w+ геометри", "Ангем"), (r"дискретн\w+ математик", "Дискретка"), (r"дифференциальн\w+ уравнени", "Диффуры"), (r"теоретическ\w+ механик", "Термех"),
+    (r"сопротивлени\w+ материал", "Сопромат"), (r"физическ\w+ культур", "Физра"), (r"операционн\w+ систем", "ОС"), (r"математическ\w+ логик", "Матлог"),
+)  # fmt: skip
+
+
+def nickname(title: str) -> str:
+    """How people call a course with a long name: an everyday word, or the part before the dash. Empty when it is short anyway."""
+    title = " ".join(title.split())
+    if len(title) <= 18:
+        return ""
+    plain = fold(title)
+    for pattern, name in _NICKNAMES:
+        if re.search(pattern, plain):
+            number = re.search(r"\s([IVX]{1,4}|[1-9])$", title)
+            return f"{name} {number[1]}" if number else name
+    head = re.split(r"\s+[—–-]\s+|:\s+|\s+(?:и|and|&|for|для)\s+|,\s+|\s+\(", title)[0].strip()
+    return head if 4 <= len(head) <= 24 and len(head) < len(title) else ""

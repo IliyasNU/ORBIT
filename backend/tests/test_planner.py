@@ -344,3 +344,9 @@ def test_the_text_is_read_before_the_answer_to_it(api):
     starts = [t(b["start_at"]) for b in blocks if b["task_id"] == answer["id"]]
     assert ends and starts and max(ends) <= min(starts)
     assert {b["due_date"] for b in blocks if b["task_id"] == text["id"]} == {"2027-01-26"}
+
+
+def test_nobody_prepares_for_a_quiz_that_is_over(api):
+    quiz = api.post_("/api/tasks", {"title": "Quiz 1", "kind": "quiz", "due_date": "2027-01-18", "due_time": "09:00"})
+    api.at("2027-01-18T10:00:00+05:00")
+    assert quiz["id"] not in {b["task_id"] for b in api.post_("/api/plan/propose", {})["blocks"]}

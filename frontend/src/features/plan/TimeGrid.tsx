@@ -250,6 +250,7 @@ function ItemView({
   const skipped = block?.status === 'skipped'
   const place = [item.detail, event?.location].filter(Boolean).join(' · ')
   const compact = height < 36
+  const [start] = label.split('–')
   // Whole lines only: whatever does not fit disappears completely instead of being cut in half.
   const tight = height < 44
   const lines = Math.max(1, Math.floor((height - (tight ? 4 : 7)) / 16))
@@ -270,12 +271,12 @@ function ItemView({
     >
       {item.type === 'event' && <span className="absolute inset-y-0.75 left-0.75 w-0.75 rounded-full bg-hue" />}
       <div className={cx(compact ? 'contents' : 'overflow-hidden')} style={compact ? undefined : { maxHeight: lines * 16 }}>
-      <span className={cx('font-medium', compact || lines === 1 ? 'block truncate' : lines > 3 ? 'line-clamp-3' : 'line-clamp-2', skipped && 'line-through')}>
+      <span className={cx('font-medium', compact || lines === 1 ? 'block truncate' : lines > 3 ? 'line-clamp-3' : 'line-clamp-2', !compact && '@max-[44px]:block @max-[44px]:truncate', skipped && 'line-through')}>
         {done && <Check size={11} weight="bold" className="mr-1 inline align-[-1px]" />}
         {draft?.change === 'moved' && <ArrowsClockwise size={11} className="mr-1 inline align-[-1px] text-ink-3" />}
         {item.title}
       </span>
-      <span className={cx('tabular-nums', item.type === 'event' ? '' : 'text-ink-3', compact ? 'shrink-0' : 'block truncate')}>{compact ? label.split('–')[0] : label}{!compact && place && <span className="@max-[150px]:hidden"> · {place}</span>}</span>
+      <span className={cx('tabular-nums', item.type === 'event' ? '' : 'text-ink-3', compact ? 'shrink-0' : 'block truncate')}>{compact ? start : <><span className="@max-[44px]:hidden">{label}</span><span className="hidden @max-[44px]:inline">{start}</span></>}{!compact && place && <span className="@max-[150px]:hidden"> · {place}</span>}</span>
       {!compact && place && lines > 3 && <span className="hidden truncate @max-[150px]:block">{place}</span>}
       </div>
       {block?.pinned && !compact && !done && <PushPin size={11} className="absolute bottom-1.5 right-1.5 text-ink-4" aria-label={t.plan.pinned} />}

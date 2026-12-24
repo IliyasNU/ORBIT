@@ -404,5 +404,5 @@ TITLES = [
     ],
 )  # fmt: skip
 def test_everyday_names_of_courses(name, title):
-    rows = [SimpleNamespace(title=t, code="") for t in TITLES]
+    rows = [SimpleNamespace(title=t, code="", short_name="") for t in TITLES]
     assert [r.title for r in resolve.courses_named(name, rows)] == ([title] if title else [])

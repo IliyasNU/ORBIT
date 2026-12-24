@@ -1,4 +1,4 @@
-import { Check, Plus, WarningCircle, X } from '@phosphor-icons/react'
+import { CalendarBlank, Check, Plus, WarningCircle, X } from '@phosphor-icons/react'
 import { type ReactNode, useState } from 'react'
 import type { Draft, NotesDraft, OutlineDraft, SyllabusDraft, TimetableDraft } from '@/api/imports'
 import type { TaskKind } from '@/api/types'
@@ -10,8 +10,8 @@ import { Combo, DatePicker, DurationField, IconButton, Menu, PropertyButton, Tex
 import { QuietInput } from '../tasks/TaskPanel'
 
 type Edit<T> = { draft: T; onChange: (d: T) => void }
-/** Below this the parser guessed, and a human should look. */
-export const UNSURE = 0.65
+/** Below this the parser guessed, and a human should look. A week that is named in the document is no guess: the notice above the list says how such dates come about. Nobody collects a reading, so its day matters little. */
+export const isUnsure = (x: { confidence?: number; by_week?: boolean; due_date?: string | null; kind?: string }) => (x.confidence ?? 1) < 0.65 && !x.by_week && !!x.due_date && x.kind !== 'reading'
 
 const replace = <T,>(rows: T[], i: number, patch: Partial<T>): T[] => rows.map((r, k) => (k === i ? { ...r, ...patch } : r))
 
@@ -89,19 +89,23 @@ function Syllabus({ draft: d, onChange }: Edit<SyllabusDraft>) {
       {items.length > 0 && (
         <Part title={i.dates} count={items.filter((x) => x.include).length}>
           {items.map((x, k) => {
-            const unsure = (x.confidence ?? 1) < UNSURE
             const part = components.find((c) => c.key === x.component_key)
             const edit = (patch: Partial<typeof x>) => set({ items: replace(items, k, patch) })
             return (
-              <div key={x.key} className={cx('flex min-h-9 items-center gap-3 border-t border-line first:border-0 max-sm:flex-wrap max-sm:py-1', !x.include && 'opacity-45')}>
-                <Include on={x.include ?? true} label={x.title} onChange={(include) => edit({ include })} />
-                <div className="min-w-0 flex-1 max-sm:basis-[80%]"><QuietInput value={x.title} label={t.common.title} onSave={(title) => title && edit({ title })} /></div>
-                {unsure && <Tooltip side="top" label={<span>{i.fromLine}: «{x.source}»</span>}><button type="button" className="flex shrink-0 items-center gap-1 text-sm text-sun-ink"><WarningCircle size={14} />{i.checkOne}</button></Tooltip>}
-                <span className="flex items-center gap-1 text-sm text-ink-2 max-sm:pl-6">
-                  {components.length > 0 && <Menu items={[{ type: 'check', label: t.common.none, checked: !part, onSelect: () => edit({ component_key: null }) }, ...components.map((c) => ({ type: 'check' as const, label: c.name, checked: c.key === x.component_key, onSelect: () => edit({ component_key: c.key }) }))]}><button type="button" className={cx('w-30 truncate rounded-md px-1.5 py-1 text-right hover:bg-hover hover:text-ink max-sm:w-auto max-sm:max-w-28', part ? 'text-ink-3' : 'text-ink-4')}>{part?.name ?? i.grade}</button></Menu>}
-                  <Menu items={KINDS.map((kind) => ({ type: 'check' as const, label: t.kinds[kind], checked: x.kind === kind, onSelect: () => edit({ kind }) }))}><button type="button" className="w-28 rounded-md px-1.5 py-1 text-right hover:bg-hover max-sm:w-auto">{t.kinds[(x.kind ?? 'task') as TaskKind]}</button></Menu>
-                  <DatePicker align="end" value={x.due_date ?? null} time={x.due_time ?? null} withTime onChange={(due_date, due_time) => edit({ due_date, due_time, confidence: 1 })}>
-                    <button type="button" className={cx('w-26 rounded-md px-1.5 py-1 text-right tabular-nums hover:bg-hover', !x.due_date && 'text-ink-4')}>{x.due_date ? `${f.dayShort(x.due_date)}${x.due_time ? `, ${x.due_time.slice(0, 5)}` : ''}` : i.undated}</button>
+              <div key={x.key} className={cx('flex items-start gap-3 border-t border-line py-1.5 first:border-0', !x.include && 'opacity-45')}>
+                <span className="flex h-8 items-center"><Include on={x.include ?? true} label={x.title} onChange={(include) => edit({ include })} /></span>
+                <div className="min-w-0 flex-1">
+                  <QuietInput value={x.title} label={t.common.title} onSave={(title) => title && edit({ title })} className="-ml-2 text-ellipsis" />
+                  <div className="-ml-1.5 flex min-w-0 items-center text-sm text-ink-3">
+                    <Menu align="start" items={KINDS.map((kind) => ({ type: 'check' as const, label: t.kinds[kind], checked: x.kind === kind, onSelect: () => edit({ kind }) }))}><button type="button" className="shrink-0 rounded-md px-1.5 py-0.5 hover:bg-hover hover:text-ink">{t.kinds[(x.kind ?? 'task') as TaskKind]}</button></Menu>
+                    {components.length > 0 && <Menu align="start" items={[{ type: 'check', label: t.common.none, checked: !part, onSelect: () => edit({ component_key: null }) }, ...components.map((c) => ({ type: 'check' as const, label: c.name, checked: c.key === x.component_key, onSelect: () => edit({ component_key: c.key }) }))]}><button type="button" className={cx('min-w-0 truncate rounded-md px-1.5 py-0.5 hover:bg-hover hover:text-ink', !part && 'text-ink-4')}>{part?.name ?? i.noComponent}</button></Menu>}
+                  </div>
+                </div>
+                <span className="flex h-8 shrink-0 items-center gap-1 text-sm text-ink-2">
+                  {isUnsure(x) && <Tooltip side="top" label={<span>{i.checkOne}. {i.fromLine}: «{x.source}»</span>}><button type="button" aria-label={i.checkOne} className="grid size-7 place-items-center text-sun-ink"><WarningCircle size={16} /></button></Tooltip>}
+                  {!isUnsure(x) && x.by_week && <Tooltip side="top" label={<span>{i.byWeek}. {i.fromLine}: «{x.source}»</span>}><button type="button" aria-label={i.byWeek} className="grid size-7 place-items-center text-ink-4"><CalendarBlank size={15} /></button></Tooltip>}
+                  <DatePicker align="end" value={x.due_date ?? null} time={x.due_time ?? null} withTime onChange={(due_date, due_time) => edit({ due_date, due_time, confidence: 1, by_week: false })}>
+                    <button type="button" className={cx('min-w-26 rounded-md px-1.5 py-1 text-right tabular-nums hover:bg-hover', !x.due_date && 'text-ink-4')}>{x.due_date ? `${f.dayShort(x.due_date)}${x.due_time ? `, ${x.due_time.slice(0, 5)}` : ''}` : i.undated}</button>
                   </DatePicker>
                 </span>
               </div>

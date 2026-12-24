@@ -86,9 +86,17 @@ def course_score(name: str, title: str, code: str = "") -> float:
 
 def courses_named(name: str, rows: Iterable[Any]) -> list[Any]:
     """Courses that a code or an everyday name stands for: normally one, several when it fits them about equally."""
-    scored = sorted(((course_score(name, r.title, r.code), r) for r in rows), key=lambda s: -s[0])
+    scored = sorted(((max(course_score(name, r.title, r.code), _is_called(name, r.short_name)), r) for r in rows), key=lambda s: -s[0])
     best = scored[0][0] if scored else 0.0
     return [r for score, r in scored if best >= ENOUGH and score > best - 0.09]
+
+
+def _is_called(name: str, short_name: str) -> float:
+    """1.0 for the short name the user has given, also in another case: "теорверу"."""
+    said, known = fold(name.strip()), fold(short_name.strip())
+    if not known:
+        return 0.0
+    return float(said == known or (len(known) > 4 and said.startswith(known.rstrip("аяоеьйиы")) and len(said) - len(known) <= 2))
 
 
 def similarity(query: str, title: str, group: str = "", code: str = "") -> float:
@@ -180,7 +188,7 @@ def task(ctx: Ctx, ref: str, *, within: uuid.UUID | None = None) -> Task:
 
 def course(ctx: Ctx, ref: str) -> Course:
     ref = ref.strip()
-    rows = ctx.db.execute(live(Course, ctx.user.id).with_only_columns(Course.id, Course.title, Course.code, Course.archived)).all()
+    rows = ctx.db.execute(live(Course, ctx.user.id).with_only_columns(Course.id, Course.title, Course.code, Course.short_name, Course.archived)).all()
     if not _ID.match(ref):
         found = courses_named(ref, [r for r in rows if not r.archived])
         if len(found) == 1:

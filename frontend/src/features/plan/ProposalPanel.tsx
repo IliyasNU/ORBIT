@@ -35,7 +35,8 @@ export function ProposalPanel({ proposal }: { proposal: Proposal }) {
         <p className="text-ink-2">{p.text}</p>
         <dl className="mt-5">
           <dt className="sr-only">{p.title}</dt>
-          <dd className="text-section">{p.total(f.duration(s.focus_min ?? 0), s.tasks ?? 0)}</dd>
+          <dd className="text-section">{p.span(f.span(proposal.start_date, proposal.end_date))}</dd>
+          <dd className="mt-0.5 text-ink-2">{p.total(f.hours(s.focus_min ?? 0), s.tasks ?? 0)}</dd>
           <dd className="mt-0.5 text-ink-2">{nothing ? p.noChanges : p.changes(s.new ?? 0, s.moved ?? 0, (s.removed ?? []).length)}</dd>
           {!nothing && !!s.kept && <dd className="text-sm text-ink-3">{p.kept(s.kept)}</dd>}
         </dl>

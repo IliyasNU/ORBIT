@@ -86,6 +86,8 @@ class CourseOut(BaseModel):
     page_id: uuid.UUID | None
     title: str
     code: str
+    short_name: str
+    short_hint: str = Field("", description="A likely short name for a long title, offered but never applied by itself")
     color: Color
     instructor: str
     email: str
@@ -109,6 +111,7 @@ class CourseOut(BaseModel):
 class CourseIn(BaseModel):
     title: Name
     code: str = Field("", max_length=40)
+    short_name: str = Field("", max_length=40)
     color: Color | None = None
     term_id: uuid.UUID | None = None
     area_id: uuid.UUID | None = None

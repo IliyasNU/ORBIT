@@ -307,6 +307,12 @@ def _table_row(reader: _Reader, doc: Extracted, line: Line) -> None:
         step.resources.append(ResourceDraft(title=clip(URL.sub("", resource).strip(" :—–-") or url, 300), url=web_url(url), kind=material_kind(resource, url)))
 
 
+# "Qadam — a walking app for Astana", but not "Roadmap: backend developer".
+_NAME_AND_WHAT = _i(
+    r"(?P<name>(?!(?:roadmap|роадмап|план|проект|project|plan|дорожная\s+карта|цель|goal)\b)[^\s—–:|][^—–:|]{1,38}?)\s*(?:\s[—–|-]\s|:\s)\s*(?P<what>\S.{14,})"
+)
+
+
 def _draft(reader: _Reader, kind: Literal["roadmap", "project"], name: str) -> OutlineDraft:
     stages = [s for s in reader.stages if s.steps or s.title]
     if not any(s.steps for s in stages) and len(stages) >= 2:
@@ -344,8 +350,12 @@ def _draft(reader: _Reader, kind: Literal["roadmap", "project"], name: str) -> O
     _break_cycles(drafts)
     due = [s.due for s in stages if s.due]
     title = reader.title or re.sub(r"[_\-.]+", " ", re.sub(r"\.\w{2,5}$", "", name)).strip()
+    summary = "\n".join(reader.summary)
+    if m := _NAME_AND_WHAT.fullmatch(title):
+        # The name is repeated all over the workspace, so what the project is about moves to the description.
+        title, summary = m["name"], f"{m['what'][:1].upper()}{m['what'][1:]}\n{summary}".strip()
     return OutlineDraft(
-        kind=kind, title=clip(title[:1].upper() + title[1:], 200), summary=clip("\n".join(reader.summary), 5000),
+        kind=kind, title=clip(title[:1].upper() + title[1:], 200), summary=clip(summary, 5000),
         target_date=reader.target or (max(due) if due else None), weekly_min=reader.weekly, stages=drafts[:100], warnings=warnings,
     )  # fmt: skip
 

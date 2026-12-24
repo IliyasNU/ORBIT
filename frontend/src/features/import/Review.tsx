@@ -9,7 +9,7 @@ import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { row } from '@/lib/motion'
 import { Button, errorText, IconButton, Menu, toast } from '@/ui'
-import { Editor, UNSURE } from './Editors'
+import { Editor, isUnsure } from './Editors'
 
 export const KIND_ICON: Record<ImportKind, Icon> = { syllabus: GraduationCap, timetable: CalendarDots, roadmap: MapTrifold, project: Kanban, notes: FileText }
 const KINDS: ImportKind[] = ['syllabus', 'timetable', 'roadmap', 'project', 'notes']
@@ -36,7 +36,7 @@ function useSummary() {
   }
 }
 
-const unsure = (d?: Draft | null) => (d?.kind === 'syllabus' ? (d.items ?? []).filter((x) => x.include && (x.confidence ?? 1) < UNSURE).length : 0)
+const unsure = (d?: Draft | null) => (d?.kind === 'syllabus' ? (d.items ?? []).filter((x) => x.include && isUnsure(x)).length : 0)
 
 /** Documents as one list. Each says what it contains; details open in place and save themselves. */
 export function Review({ items, onChange, flush }: { items: ImportItem[]; onChange: (items: ImportItem[]) => void; flush: React.RefObject<() => Promise<unknown>> }) {

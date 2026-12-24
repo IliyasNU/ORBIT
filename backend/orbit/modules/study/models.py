@@ -31,6 +31,7 @@ class Course(Entity, SoftDelete, Base):
     )
     title: Mapped[str] = mapped_column(String(200))
     code: Mapped[str] = mapped_column(String(40), default="")
+    short_name: Mapped[str] = mapped_column(String(40), default="")  # what the student calls it: "Теорвер"
     color: Mapped[str] = mapped_column(String(20), default="blue")
     instructor: Mapped[str] = mapped_column(String(200), default="")
     email: Mapped[str] = mapped_column(String(320), default="")

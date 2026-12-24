@@ -83,7 +83,7 @@ export const TaskRow = memo(function TaskRow({
           <div className="min-w-0 flex-1 py-1.5">
             <div className={cx('line-clamp-2 transition-colors duration-300', closed && 'text-ink-3')}>{task.title}<Priority value={closed ? 0 : task.priority} className="ml-1.5 inline align-[-1px]" /></div>
             <div className="mt-0.5 truncate text-sm text-ink-3 tabular-nums">
-              {[!hideContext && context?.short, !closed && (task.due_time ? (task.on_day ? t.tasks.at : t.tasks.by)(task.due_time.slice(0, 5)) : task.window !== 'any' && t.tasks.windows[task.window]), !closed && task.estimate_min && f.duration(task.expected_min)].filter(Boolean).join(' · ')}
+              {[!hideContext && context?.short, !closed && (task.due_time ? (task.on_day || task.kind === 'quiz' || task.kind === 'exam' ? t.tasks.at : t.tasks.by)(task.due_time.slice(0, 5)) : task.window !== 'any' && t.tasks.windows[task.window]), !closed && task.estimate_min && f.duration(task.expected_min)].filter(Boolean).join(' · ')}
             </div>
           </div>
         ) : <>

@@ -17,6 +17,7 @@ from orbit.core.deps import Db, Me
 from orbit.modules.accounts.service import prefs as user_prefs
 from orbit.modules.areas.models import Area
 from orbit.modules.study.models import Course
+from orbit.modules.study.service import with_short_names
 from orbit.modules.work.models import Project
 from orbit.nlp.quick_add import parse_quick_add
 
@@ -60,7 +61,7 @@ class CaptureOut(BaseModel):
 def parse_capture(body: CaptureIn, user: Me, db: Db) -> CaptureOut:
     prefs = user_prefs(user)
     courses = db.execute(
-        select(Course.id, Course.title, Course.code).where(
+        select(Course.id, Course.title, Course.code, Course.short_name).where(
             Course.user_id == user.id, Course.deleted_at.is_(None), Course.archived.is_(False)
         )
     ).all()
@@ -72,7 +73,7 @@ def parse_capture(body: CaptureIn, user: Me, db: Db) -> CaptureOut:
         body.text,
         now=clock.local_now(prefs.timezone),
         tz=clock.zone(prefs.timezone),
-        courses=[tuple(c) for c in courses],
+        courses=with_short_names(courses),
         projects=[tuple(p) for p in projects],
         areas=[tuple(a) for a in areas],
         locale=prefs.locale,

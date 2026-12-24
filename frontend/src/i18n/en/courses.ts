@@ -3,7 +3,7 @@ import { en as n } from '../plural'
 
 export const courses: Pick<Dictionary, 'courses'> = {
   courses: {
-    notesTitle: (course) => `Notes: ${course}`, passed: (x) => n(x, 'date passed', 'dates passed'),
+    shortName: 'Short name', useShort: 'Use', notesTitle: (course) => `Notes: ${course}`, passed: (x) => n(x, 'date passed', 'dates passed'),
     title: 'Courses', newCourse: 'New course', newHint: 'Course title', importSyllabus: 'Import a syllabus', empty: 'Courses will live here', emptyText: 'Upload your syllabi: courses, deadlines, grades and class times appear by themselves.', byHand: 'Add by hand',
     noTerm: 'No term', archive: 'Archive', unarchive: 'Unarchive', archived: 'Archive', delete: 'Delete course', nextDue: 'Next due', nothingDue: 'Nothing due', progress: (a, b) => `${a} of ${b}`,
     term: 'Term', newTerm: 'New term', editTerm: 'Edit term', termName: 'Name', termStart: 'Starts', termEnd: 'Ends', breaks: 'Breaks', addBreak: 'Add a break', breakName: 'For example, spring break', week: (x) => `Week ${x}`, weekOf: (a, b) => `Week ${a} of ${b}`,

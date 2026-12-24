@@ -9,7 +9,7 @@ export const plan: Pick<Dictionary, 'plan'> = {
     proposal: {
       title: 'Proposal', text: 'This is only a draft. Move or remove any block.', apply: 'Accept', discard: 'Discard', applied: 'Plan accepted', auto: 'The plan was adjusted automatically', autoText: (added, moved, removed) => [added && `added: ${added}`, moved && `moved: ${moved}`, removed && `removed: ${removed}`].filter(Boolean).join(' · '), discarded: 'Proposal discarded', undone: 'Previous plan restored',
       changes: (a, m, r) => [a && `${a} new`, m && `${m} moved`, r && `${r} removed`].filter(Boolean).join(' · '), noChanges: 'The plan is fine, nothing to change', kept: (x) => `${x} unchanged`,
-      total: (d, x) => `${d} of work, ${n(x, 'task')}`, intensity: 'Pace', light: 'Lighter', normal: 'Usual', intense: 'Denser', skippedSome: (x) => `${n(x, 'block')} left out, the time is already taken`,
+      span: (days) => `Plan for ${days}`, total: (d, x) => `${d} of work, ${n(x, 'task')}`, intensity: 'Pace', light: 'Lighter', normal: 'Usual', intense: 'Denser', skippedSome: (x) => `${n(x, 'block')} left out, the time is already taken`,
       unplaced: 'Does not fit', unplacedText: 'Honestly, there is not enough time for this. What you can do:', moveDue: 'Move the date', reduce: 'Shorten it', letGo: 'Let go', missing: (d) => `${d} short`, fitsWeekly: (a, b) => `${a} of ${b} protected time fit`, nothingWeekly: (b) => `no room for ${b} of protected time`, reduceWeekly: 'Change weekly amount', moveUndone: 'Draft updated',
     },
     reasons: {
@@ -24,7 +24,7 @@ export const plan: Pick<Dictionary, 'plan'> = {
       weekdays: 'Weekdays', never: 'Does not repeat', daily: 'Every day', weekly: 'Every week', biweekly: 'Every two weeks', monthly: 'Every month', moved: 'Moved', movedTo: (day, time) => `Moved to ${/^(Today|Tomorrow|Yesterday)$/.test(day) ? day.toLowerCase() : day}, ${time}`,
     },
     term: {
-      title: 'Load by week', text: 'How much work to expect and how much time there is for it', capacity: 'fits', norm: 'project norm, gives way to due dates', demand: 'expected', deadlines: 'Due', busy: 'Busy week', week: (x) => `Week ${x}`, today: 'now', other: 'Other', breakName: 'Break',
+      title: 'Load by week', text: 'How much work to expect and how much time there is for it', capacity: 'fits', norm: 'norm', normText: 'Project norms are lighter: in dense weeks they give way to due dates.', demand: 'expected', deadlines: 'Due', busy: 'Busy week', week: (x) => `Week ${x}`, today: 'now', other: 'Other', breakName: 'Break',
       empty: 'The whole term will be visible here', emptyText: 'Add courses or import syllabi to see where busy weeks gather.', nothing: 'Nothing due', crunch: (x) => `${n(x, 'busy week')} ahead`, calm: 'No busy weeks in sight', table: 'Table', chart: 'Chart',
     },
   },

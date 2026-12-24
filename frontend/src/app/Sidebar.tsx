@@ -110,7 +110,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             {courses.map((c) => (
               <NavLink key={c.id} to={`/courses/${c.id}`} className={child} title={c.title}>
                 <span data-hue={c.color} className="mx-1 size-2 shrink-0 rounded-full bg-hue" />
-                <span className="truncate">{c.title}</span>
+                <span className="truncate">{c.short_name || c.title}</span>
               </NavLink>
             ))}
           </NavGroup>

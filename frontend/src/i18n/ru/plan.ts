@@ -8,7 +8,7 @@ export const plan = {
     proposal: {
       title: 'Предложение', text: 'Пока это только набросок. Блоки можно двигать и убирать.', apply: 'Принять', discard: 'Отклонить', applied: 'План принят', auto: 'План подправлен автоматически', autoText: (added: number, moved: number, removed: number) => [added && `добавлено: ${added}`, moved && `перенесено: ${moved}`, removed && `убрано: ${removed}`].filter(Boolean).join(' · '), discarded: 'Предложение отклонено', undone: 'Прежний план возвращён',
       changes: (a: number, m: number, r: number) => [a && `новых: ${a}`, m && `перенесено: ${m}`, r && `убрано: ${r}`].filter(Boolean).join(' · '), noChanges: 'План в порядке, менять нечего', kept: (x: number) => `без изменений: ${x}`,
-      total: (d: string, x: number) => `${d} работы, ${n(x, 'задача', 'задачи', 'задач')}`, intensity: 'Темп', light: 'Спокойнее', normal: 'Обычный', intense: 'Плотнее', skippedSome: (x: number) => `Не вошло: ${n(x, 'блок', 'блока', 'блоков')}, время уже занято`,
+      span: (days: string) => `План на ${days}`, total: (d: string, x: number) => `${d} работы, ${n(x, 'задача', 'задачи', 'задач')}`, intensity: 'Темп', light: 'Спокойнее', normal: 'Обычный', intense: 'Плотнее', skippedSome: (x: number) => `Не вошло: ${n(x, 'блок', 'блока', 'блоков')}, время уже занято`,
       unplaced: 'Не помещается', unplacedText: 'Честно: на это не хватает времени. Что можно сделать:', moveDue: 'Сдвинуть срок', reduce: 'Уменьшить время', letGo: 'Отпустить', missing: (d: string) => `не хватает ${d}`, fitsWeekly: (a: string, b: string) => `помещается ${a} из ${b} защищённого времени`, nothingWeekly: (b: string) => `не нашлось места для ${b} защищённого времени`, reduceWeekly: 'Изменить норму в неделю', moveUndone: 'Набросок обновлён',
     },
     reasons: {
@@ -23,7 +23,7 @@ export const plan = {
       weekdays: 'Дни недели', never: 'Не повторять', daily: 'Каждый день', weekly: 'Каждую неделю', biweekly: 'Раз в две недели', monthly: 'Каждый месяц', moved: 'Перенесено', movedTo: (day: string, time: string) => `Перенесено: ${day.toLowerCase()}, ${time}`,
     },
     term: {
-      title: 'Нагрузка по неделям', text: 'Сколько работы ожидается и сколько времени на неё есть', capacity: 'помещается', norm: 'норма проекта, уступает срокам', demand: 'ожидается', deadlines: 'Сроки', busy: 'Плотная неделя', week: (x: number) => `${x} неделя`, today: 'сейчас', other: 'Остальное', breakName: 'Каникулы',
+      title: 'Нагрузка по неделям', text: 'Сколько работы ожидается и сколько времени на неё есть', capacity: 'помещается', norm: 'норма', normText: 'Нормы проектов светлее: в плотные недели они уступают срокам.', demand: 'ожидается', deadlines: 'Сроки', busy: 'Плотная неделя', week: (x: number) => `${x} неделя`, today: 'сейчас', other: 'Остальное', breakName: 'Каникулы',
       empty: 'Здесь будет виден весь семестр', emptyText: 'Добавьте курсы или импортируйте силлабусы, и станет видно, где соберутся плотные недели.', nothing: 'Нет сроков', crunch: (x: number) => `${n(x, 'плотная неделя', 'плотные недели', 'плотных недель')} впереди`, calm: 'Плотных недель не видно', table: 'Таблица', chart: 'График',
     },
   },

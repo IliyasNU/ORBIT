@@ -22,6 +22,7 @@ from orbit.modules.areas.models import Area
 from orbit.modules.notifications.language import capital
 from orbit.modules.planner.models import PlanBlock
 from orbit.modules.study.models import Course
+from orbit.modules.study.service import with_short_names
 from orbit.modules.work.models import Project, Task
 from orbit.nlp.quick_add import QuickAdd, parse_quick_add
 from orbit.nlp.text import squash
@@ -125,12 +126,12 @@ class _Session:
 
     def quick(self, text: str) -> QuickAdd:
         ctx = self.ctx
-        courses = ctx.db.execute(live(Course, ctx.user.id).where(Course.archived.is_(False)).with_only_columns(Course.id, Course.title, Course.code))
+        courses = ctx.db.execute(live(Course, ctx.user.id).where(Course.archived.is_(False)).with_only_columns(Course.id, Course.title, Course.code, Course.short_name))
         projects = ctx.db.execute(live(Project, ctx.user.id).where(Project.status == "active").with_only_columns(Project.id, Project.title))
         areas = ctx.db.execute(select(Area.id, Area.name).where(Area.user_id == ctx.user.id))
         return parse_quick_add(
             text, now=ctx.now, tz=ctx.tz, locale=ctx.text.locale,
-            courses=[tuple(c) for c in courses], projects=[tuple(p) for p in projects], areas=[tuple(a) for a in areas],
+            courses=with_short_names(courses), projects=[tuple(p) for p in projects], areas=[tuple(a) for a in areas],
         )  # fmt: skip
 
     def look(self, name: str, **args: Any) -> dict[str, Any]:
@@ -161,7 +162,7 @@ class _Session:
     def named_course(self, text: str) -> str | None:
         """The course somebody mentions: usually after "по", else any longer word that names one."""
         stmt = live(Course, self.ctx.user.id).where(Course.archived.is_(False))
-        rows = self.ctx.db.execute(stmt.with_only_columns(Course.id, Course.title, Course.code)).all()
+        rows = self.ctx.db.execute(stmt.with_only_columns(Course.id, Course.title, Course.code, Course.short_name)).all()
         words = re.findall(r"[\w+-]+", text)
         tail = [i + 1 for i, w in enumerate(words) if w.lower() in ("по", "for", "in", "on")]
         phrases = [" ".join(words[i : i + size]) for i in reversed(tail) for size in (3, 2, 1)]

@@ -158,7 +158,13 @@ function StepMap({ project, milestones, all, filter }: ViewProps) {
     const k = Math.min(1, (el.clientWidth - 24) / (b.right - b.left), (el.clientHeight - top - 24) / (b.bottom - b.top))
     return around((b.left + b.right) / 2, (b.top + b.bottom) / 2, k)
   }, [around, strip])
-  const here = useCallback((n = available[0] ?? layout.nodes.at(-1)): Camera => (n ? around(n.x, n.y, 1) : whole()), [available, layout, around, whole])
+  const here = useCallback((n = available[0] ?? layout.nodes.at(-1)): Camera => {
+    if (!n) return whole()
+    const c = around(n.x, n.y, 1)
+    // From the first row if the step can be seen from there: half a label under the header looks like a mistake.
+    const [top, first] = [strip ? STRIP : 0, bounds.current.top]
+    return direction === 'right' && n.y - first + top < frame.current!.clientHeight - 120 ? { ...c, y: Math.max(c.y, top - first) } : c
+  }, [available, layout, around, whole, strip, direction])
 
   const reveal = useCallback((id: string) => {
     const n = nodes.get(id)

@@ -218,6 +218,8 @@ def _work(
         if t.due_date:
             default = time(9) if t.kind in SPREAD_KINDS else time(23, 59)
             due = clock.at(t.due_date, t.due_time or default, tz)
+            if t.kind in SPREAD_KINDS and due <= now:
+                continue  # nobody prepares for an exam that is over
         order = (milestone.position if milestone else 0) * 1000 + t.position
         w = Work(
             id=str(t.id),

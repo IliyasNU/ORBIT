@@ -1,8 +1,10 @@
 import { CalendarPlus, CaretRight, X } from '@phosphor-icons/react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { addDays } from 'date-fns'
 import { type ReactNode, useMemo, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { data, http } from '@/api/client'
+import { keys } from '@/api/keys'
 import { usePropose, useTodayView } from '@/api/planner'
 import { useBulkUpdate, useToggleTask, useUpdateTask } from '@/api/tasks'
 import type { HabitToday, Task, Today as TodayData } from '@/api/types'
@@ -10,6 +12,7 @@ import { Page, PageTitle, Section } from '@/app/Page'
 import { refresh } from '@/app/query'
 import { savePrefs, useContextOf, useMe, usePrefs } from '@/app/session'
 import { NotificationBell } from '@/features/notifications/Bell'
+import { splitTitle } from '@/features/plan/model'
 import { InlineCapture } from '@/features/tasks/Capture'
 import { TaskList } from '@/features/tasks/TaskList'
 import { useOpenTask } from '@/features/tasks/TaskRow'
@@ -90,6 +93,7 @@ function Body({ view }: { view: TodayData }) {
               <div className="py-2"><p className="font-medium">{t.today.freeDay}</p><p className="text-ink-2">{t.today.freeDayText}</p></div>
             )}
           </Section>
+          <Tomorrow after={rows} />
           {view.decide.length > 0 && <Decide tasks={view.decide} />}
         </div>
         <div className="min-w-0 max-lg:mt-8">
@@ -105,6 +109,40 @@ function Body({ view }: { view: TodayData }) {
         </div>
       </div>
     </>
+  )
+}
+
+/** In the evening, or when the day is over early, the question is when tomorrow begins and what to bring. */
+function Tomorrow({ after }: { after: ReturnType<typeof entries> }) {
+  const t = useT()
+  const f = useFormat()
+  const nav = useNavigate()
+  const contextOf = useContextOf()
+  const now = useNow()
+  const day = isoDay(addDays(useToday(), 1))
+  const over = now.getHours() >= 18 || (after.length > 0 && after.every((e) => e.end <= now))
+  const { data: view } = useQuery({ queryKey: [...keys.today, day], enabled: over, staleTime: 60_000, queryFn: () => data(http.GET('/api/today', { params: { query: { day } } })) })
+  const rows = over && view ? entries(view.events, view.blocks) : []
+  if (!rows.length) return null
+  return (
+    <Section title={t.tasks.groups.tomorrow} action={<Button size="sm" variant="ghost" onClick={() => nav(`/plan?view=day&date=${day}`)}>{t.today.openPlan}</Button>}>
+      <ul>
+        {rows.slice(0, 4).map((e) => {
+          const item = e.type === 'event' ? e.event : e.block
+          const context = contextOf(item)
+          const [title, detail] = e.type === 'event' ? splitTitle(item.title, context) : [item.title]
+          return (
+            <li key={`${e.type}${item.id}${+e.start}`} data-hue={context?.hue ?? item.color ?? 'slate'} className="flex min-h-9 items-center gap-3">
+              <span className="w-23 shrink-0 text-sm text-ink-3 tabular-nums">{f.time(e.start)}</span>
+              <span className={cx('h-5 w-0.75 shrink-0 rounded-full', e.type === 'event' ? 'bg-hue' : 'shadow-[inset_0_0_0_1px_var(--hue)]')} />
+              <span className="min-w-0 truncate text-ink-2">{title}</span>
+              <span className="shrink-0 text-sm text-ink-3">{[detail, e.type === 'event' && e.event.location].filter(Boolean).join(' · ')}</span>
+            </li>
+          )
+        })}
+      </ul>
+      {rows.length > 4 && <p className="pl-29.75 text-sm text-ink-3">{t.today.andMore(rows.length - 4)}</p>}
+    </Section>
   )
 }
 

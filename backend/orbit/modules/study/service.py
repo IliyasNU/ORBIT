@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import timedelta
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,6 +16,7 @@ from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import prefs as user_prefs
 from orbit.modules.work.models import Project, Task
 from orbit.modules.work.service import OPEN, deadline
+from orbit.nlp.match import nickname
 
 from .models import Course, GradeComponent, Term
 from .schemas import ComponentOut, CourseOut, GradeSummary
@@ -102,6 +104,7 @@ def courses_out(db: Session, user: User, courses: Sequence[Course]) -> list[Cour
                 {
                     **{k.key: getattr(c, k.key) for k in Course.__table__.columns},
                     "components": components,
+                    "short_hint": "" if c.short_name else nickname(c.title),
                     "grade": grade,
                     "tasks_total": len(counted),
                     "tasks_done": sum(t.status == "done" for t in counted),
@@ -129,3 +132,13 @@ def new_course_color(db: Session, user: User) -> str:
     used = list(db.scalars(live(Course, user.id).where(Course.archived.is_(False)).with_only_columns(Course.color)))
     used += list(db.scalars(live(Project, user.id).with_only_columns(Project.color)))
     return pick_color(used)
+
+
+def with_short_names(rows: Iterable[Any]) -> list[tuple[uuid.UUID, str, str]]:
+    """Courses for the text parsers. One with a short name is listed under both names."""
+    out = []
+    for c in rows:
+        out.append((c.id, c.title, c.code))
+        if c.short_name:
+            out.append((c.id, c.short_name, ""))
+    return out

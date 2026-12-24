@@ -57,3 +57,28 @@ def test_materials(api, stranger):
     assert api.patch_(f"/api/materials/{m['id']}", {"done": True})["done"] is True
     assert stranger.patch(f"/api/materials/{m['id']}", json={"done": True}).status_code == 404
     assert api.post("/api/materials", json={"title": "x", "url": "javascript:alert(1)", "course_id": c["id"]}).json()["url"].startswith("https://")
+
+
+def test_a_course_answers_to_its_short_name(api):
+    c = api.post_("/api/courses", {"title": "Механика сплошных сред и основы реологии", "code": "MECH 401"})
+    assert c["short_hint"] == "Механика сплошных сред"
+    api.patch_(f"/api/courses/{c['id']}", {"short_name": "Матмех"})
+    said = api.post_("/api/capture/parse", {"text": "экзамен по матмеху 20 мая"})
+    assert (said["course_id"], said["title"]) == (c["id"], "экзамен по матмеху")
+    assert [h["id"] for h in api.get_("/api/search", params={"q": "матмех"})] == [c["id"]]
+    long = api.post_("/api/courses", {"title": "Теория вероятностей и математическая статистика"})
+    assert long["short_hint"] == "Теорвер"
+    assert api.post_("/api/capture/parse", {"text": "дз по теорверу завтра"})["course_id"] == long["id"]
+
+
+def test_work_whose_date_has_passed_is_not_the_next_thing(api):
+    c = api.post_("/api/courses", {"title": "Физика"})
+    api.post_("/api/tasks", {"title": "Лаба 1", "kind": "lab", "course_id": c["id"], "due_date": "2027-01-15"})
+    api.post_("/api/tasks", {"title": "Тест", "kind": "quiz", "course_id": c["id"], "due_date": "2027-01-18", "due_time": "09:00", "duration_min": 30})
+    api.post_("/api/tasks", {"title": "Лаба 2", "kind": "lab", "course_id": c["id"], "due_date": "2027-01-22"})
+    facts = lambda: [(x["next_due_title"], x["passed"]) for x in api.get_("/api/courses")]  # noqa: E731
+    assert facts() == [("Тест", 1)]
+    api.at("2027-01-18T09:15:00+05:00")
+    assert facts() == [("Тест", 1)], "it is still going on"
+    api.at("2027-01-18T18:00:00+05:00")
+    assert facts() == [("Лаба 2", 2)]

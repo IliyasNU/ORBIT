@@ -6,6 +6,7 @@ import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { Button, Combo, Dialog, DurationField, HUES, IconPicker, Input, Segmented, Switch, TimeField } from '@/ui'
 import { WeekdayPicker } from '../plan/EventDialog'
+import { readRhythm } from './phrase'
 
 type When = 'any' | 'morning' | 'day' | 'evening' | 'exact'
 
@@ -18,15 +19,17 @@ export function HabitDialog({ habit, title: initial = '', used, onClose }: { hab
   const create = useCreateHabit()
   const update = useUpdateHabit()
   const remove = useDeleteHabit()
-  const [title, setTitle] = useState(habit?.title ?? initial)
+  // «Казахский по будням 20 мин» already says everything the form would ask.
+  const [said] = useState(() => (habit ? null : readRhythm(initial)))
+  const [title, setTitle] = useState(habit?.title ?? said?.title ?? '')
   const [color, setColor] = useState(habit?.color ?? (HUES.slice(0, 8).find((h) => !used.includes(h)) ?? 'green'))
   const [icon, setIcon] = useState(habit?.icon ?? '')
-  const [mode, setMode] = useState<'count' | 'days'>(habit?.weekdays.length ? 'days' : 'count')
-  const [perWeek, setPerWeek] = useState(habit?.per_week ?? 3)
-  const [weekdays, setWeekdays] = useState<number[]>(habit?.weekdays.length ? habit.weekdays : [1, 3, 5])
-  const [duration, setDuration] = useState(habit?.duration_min ?? 30)
-  const [when, setWhen] = useState<When>(habit?.fixed_time ? 'exact' : (habit?.window ?? 'any'))
-  const [time, setTime] = useState(habit?.fixed_time?.slice(0, 5) ?? '08:00')
+  const [mode, setMode] = useState<'count' | 'days'>(habit?.weekdays.length || said?.weekdays ? 'days' : 'count')
+  const [perWeek, setPerWeek] = useState(habit?.per_week ?? said?.perWeek ?? 3)
+  const [weekdays, setWeekdays] = useState<number[]>(habit?.weekdays.length ? habit.weekdays : (said?.weekdays ?? [1, 3, 5]))
+  const [duration, setDuration] = useState(habit?.duration_min ?? said?.minutes ?? 30)
+  const [when, setWhen] = useState<When>(habit?.fixed_time || said?.time ? 'exact' : (habit?.window ?? said?.window ?? 'any'))
+  const [time, setTime] = useState(habit?.fixed_time?.slice(0, 5) ?? said?.time ?? '08:00')
   const [inPlan, setInPlan] = useState(habit?.in_plan ?? false)
   const [paused, setPaused] = useState(habit?.paused ?? false)
   const [goalId, setGoalId] = useState(habit?.goal_id ?? null)
@@ -36,6 +39,14 @@ export function HabitDialog({ habit, title: initial = '', used, onClose }: { hab
   const goal = goals.find((x) => x.id === goalId)
   const area = areas.find((x) => x.id === areaId)
 
+  const understand = () => {
+    const x = habit ? null : readRhythm(title)
+    if (!x || x.title === title.trim()) return
+    setTitle(x.title)
+    if (x.weekdays) { setMode('days'); setWeekdays(x.weekdays) } else if (x.perWeek) { setMode('count'); setPerWeek(x.perWeek) }
+    if (x.minutes) setDuration(x.minutes)
+    if (x.time) { setWhen('exact'); setTime(x.time) } else if (x.window) setWhen(x.window)
+  }
   const save = () => {
     if (!title.trim()) { setInvalid(true); return }
     const body: HabitFields & { title: string } = {
@@ -60,7 +71,7 @@ export function HabitDialog({ habit, title: initial = '', used, onClose }: { hab
       <form ref={(el) => { if (el && touch && !el.contains(document.activeElement)) el.focus() }} tabIndex={-1} className="outline-none" onSubmit={(x) => { x.preventDefault(); save() }}>
         <div className="flex items-center gap-2">
           <span className="-ml-1.5"><IconPicker value={icon || 'circle'} onChange={(i) => setIcon(i === 'circle' ? '' : i)} hue={color} onHue={setColor} size={22} /></span>
-          <Input autoFocus={!touch} value={title} maxLength={160} aria-invalid={invalid && !title.trim()} aria-label={e.title} placeholder={e.title} onChange={(x) => setTitle(x.target.value)} className="h-10" />
+          <Input autoFocus={!touch} value={title} maxLength={160} aria-invalid={invalid && !title.trim()} aria-label={e.title} placeholder={e.title} onChange={(x) => setTitle(x.target.value)} onBlur={understand} className="h-10" />
         </div>
 
         <div className="mt-4 divide-y divide-line">

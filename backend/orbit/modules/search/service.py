@@ -235,7 +235,7 @@ SOURCES: tuple[Source, ...] = (
             "kind": r.kind, "icon": r.icon, "link": f"/p/{r.id}", "color": r.course_color or r.project_color,
             "subtitle": r.parent_title or _course_name(r) or r.project_title or "",
         },
-        around=(_Parent.title, Course.code, Course.title, Project.title),
+        around=(_Parent.title, Course.short_name, Course.code, Course.title, Project.title),
     ),
     Source(
         "task",
@@ -248,7 +248,7 @@ SOURCES: tuple[Source, ...] = (
             "done": r.status in ("done", "dropped"), "subtitle": _names(_course_name(r), r.project_title),
         },
         own=(func.array_to_string(Task.tags, " "), Task.location, Task.notes),
-        around=(Course.code, Course.title, Project.title),
+        around=(Course.short_name, Course.code, Course.title, Project.title),
     ),
     Source(
         "course",
@@ -258,7 +258,7 @@ SOURCES: tuple[Source, ...] = (
             "kind": "course", "link": f"/courses/{r.id}", "color": r.color, "done": r.archived,
             "subtitle": _names(r.code, r.instructor),
         },
-        own=(Course.code, Course.instructor, Course.description),
+        own=(Course.short_name, Course.code, Course.instructor, Course.description),
     ),
     Source(
         "project",
@@ -271,7 +271,7 @@ SOURCES: tuple[Source, ...] = (
             "done": r.status in ("done", "archived"), "subtitle": _course_name(r) or "",
         },
         own=(Project.summary,),
-        around=(Course.code, Course.title),
+        around=(Course.short_name, Course.code, Course.title),
     ),
     Source(
         "event",
@@ -286,7 +286,7 @@ SOURCES: tuple[Source, ...] = (
             "date": (r.until if r.rrule and r.until else r.start_at).astimezone(clock.zone(r.timezone)).date(),
         },
         own=(Event.location, Event.notes),
-        around=(Course.code, Course.title, Project.title),
+        around=(Course.short_name, Course.code, Course.title, Project.title),
     ),
     Source(
         "goal",
@@ -327,7 +327,7 @@ SOURCES: tuple[Source, ...] = (
             "subtitle": _names(_course_name(r), r.project_title, r.task_title),
         },
         own=(Material.url,),
-        around=(Course.code, Course.title, Project.title, _ParentTask.title),
+        around=(Course.short_name, Course.code, Course.title, Project.title, _ParentTask.title),
     ),
     Source(
         "wish",

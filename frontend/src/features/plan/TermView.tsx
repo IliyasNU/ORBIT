@@ -47,7 +47,7 @@ export function TermView({ onWeek }: { onWeek: (d: Date) => void }) {
         <div className="flex items-start justify-between gap-4 pt-4">
           <div>
             <h2 className="text-section">{t.plan.term.title}</h2>
-            <p className="text-ink-2">{heavy ? t.plan.term.crunch(heavy) : t.plan.term.calm}</p>
+            <p className="text-ink-2">{heavy ? t.plan.term.crunch(heavy) : t.plan.term.calm}.{series.some((s) => s.norm) && ` ${t.plan.term.normText}`}</p>
           </div>
           <Segmented size="sm" label={t.plan.term.title} value={table ? 'table' : 'chart'} onChange={(v) => setTable(v === 'table')} options={[{ value: 'chart', label: t.plan.term.chart }, { value: 'table', label: t.plan.term.table }]} />
         </div>

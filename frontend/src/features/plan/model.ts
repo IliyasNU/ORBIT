@@ -16,18 +16,21 @@ export type Item = {
   draft?: ProposedBlock
 }
 
-/** "Физика II · практика" says the course twice next to its colour; the calendar shows the second half on its own line. */
-export function splitTitle(title: string, course: string | undefined): [string, string?] {
-  if (!course || !title.startsWith(course)) return [title]
-  const rest = title.slice(course.length).match(/^\s*[·:,–—-]\s*(.+)$/)?.[1]
-  return rest ? [course, rest] : [title]
+type Named = { title: string; name: string }
+/** "Физика II · практика" says the course twice next to its colour: the course becomes the title, under its short name if it has one, and the rest a detail. */
+export function splitTitle(title: string, course: Named | undefined): [string, string?] {
+  if (!course || !title.startsWith(course.title)) return [title]
+  const rest = title.slice(course.title.length)
+  if (!rest) return [course.name]
+  const detail = rest.match(/^\s*[·:,–—-]\s*(.+)$/)?.[1]
+  return detail ? [course.name, detail] : [title]
 }
 
 type HueOf = (x: { course_id?: string | null; project_id?: string | null; color?: string | null }, fallback: string) => string
 
-export function buildItems(events: EventItem[], blocks: Block[], proposal: Proposal | null | undefined, hueOf: HueOf, nameOf: (x: EventItem) => string | undefined = () => undefined): Item[] {
+export function buildItems(events: EventItem[], blocks: Block[], proposal: Proposal | null | undefined, hueOf: HueOf, courseOf: (x: EventItem) => Named | undefined = () => undefined): Item[] {
   const out: Item[] = events.filter((e) => !e.all_day).map((event) => ({
-    key: `e${event.id}${event.occurrence}`, type: 'event', title: splitTitle(event.title, nameOf(event))[0], detail: splitTitle(event.title, nameOf(event))[1], start: new Date(event.start_at), end: new Date(event.end_at), hue: hueOf(event, 'slate'), movable: !event.readonly && !event.task_id, event,
+    key: `e${event.id}${event.occurrence}`, type: 'event', title: splitTitle(event.title, courseOf(event))[0], detail: splitTitle(event.title, courseOf(event))[1], start: new Date(event.start_at), end: new Date(event.end_at), hue: hueOf(event, 'slate'), movable: !event.readonly && !event.task_id, event,
   }))
   const now = new Date()
   // While a proposal is open, it replaces the movable part of the plan inside its period.

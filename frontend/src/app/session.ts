@@ -65,7 +65,8 @@ export const useTerms = (): Term[] => useQuery({ queryKey: keys.terms, queryFn: 
 export const useCourses = (): Course[] => useQuery({ queryKey: keys.courses, queryFn: () => data(http.GET('/api/courses')) }).data ?? []
 export const useProjects = (): Project[] => useQuery({ queryKey: keys.projects, queryFn: () => data(http.GET('/api/projects')) }).data ?? []
 
-export type Context = { id: string; type: 'course' | 'project' | 'roadmap'; title: string; short: string; hue: string; link: string }
+/** `title` in full, `name` as the student calls it, `short` for the narrowest places. */
+export type Context = { id: string; type: 'course' | 'project' | 'roadmap'; title: string; name: string; short: string; hue: string; link: string }
 
 /** Looks up what a task, block or event belongs to: its title, colour and page. */
 export function useContextOf() {
@@ -73,8 +74,8 @@ export function useContextOf() {
   const projects = useProjects()
   const map = useMemo(() => {
     const m = new Map<string, Context>()
-    for (const c of courses) m.set(c.id, { id: c.id, type: 'course', title: c.title, short: c.code || c.title, hue: c.color, link: `/courses/${c.id}` })
-    for (const p of projects) m.set(p.id, { id: p.id, type: p.kind, title: p.title, short: p.title, hue: p.color, link: `/${p.kind === 'roadmap' ? 'roadmaps' : 'projects'}/${p.id}` })
+    for (const c of courses) m.set(c.id, { id: c.id, type: 'course', title: c.title, name: c.short_name || c.title, short: c.short_name || c.code || c.title, hue: c.color, link: `/courses/${c.id}` })
+    for (const p of projects) m.set(p.id, { id: p.id, type: p.kind, title: p.title, name: p.title, short: p.title, hue: p.color, link: `/${p.kind === 'roadmap' ? 'roadmaps' : 'projects'}/${p.id}` })
     return m
   }, [courses, projects])
   return useCallback(

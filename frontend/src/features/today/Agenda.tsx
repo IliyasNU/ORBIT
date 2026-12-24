@@ -71,7 +71,7 @@ function AgendaRow({ entry: e, now, next }: { entry: Entry; now: Date; next: boo
   const toggle = useToggleTask()
   const item = e.type === 'event' ? e.event : e.block
   const context = contextOf(item)
-  const [title, detail] = e.type === 'event' ? splitTitle(item.title, context?.title) : [item.title]
+  const [title, detail] = e.type === 'event' ? splitTitle(item.title, context) : [item.title]
   const hue = context?.hue ?? item.color ?? 'slate'
   const current = e.start <= now && e.end > now
   const over = e.end <= now
@@ -80,7 +80,7 @@ function AgendaRow({ entry: e, now, next }: { entry: Entry; now: Date; next: boo
   const taskId = e.type === 'event' ? e.event.task_id : e.block.task_id
   const sub = [
     current ? t.today.until(f.time(e.end)) : next && wait < 180 ? t.today.inMinutes(f.duration(Math.max(1, wait))) : null,
-    context && !item.title.startsWith(context.title) ? context.title : detail ?? (e.type === 'event' && e.event.kind !== 'event' ? t.kinds[e.event.kind as 'class'] : null),
+    context && !item.title.startsWith(context.title) ? context.name : detail ?? (e.type === 'event' && e.event.kind !== 'event' ? t.kinds[e.event.kind as 'class'] : null),
   ].filter(Boolean)
 
   return (

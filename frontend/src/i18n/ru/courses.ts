@@ -2,7 +2,7 @@ import { ru as n } from '../plural'
 
 export const courses = {
   courses: {
-    notesTitle: (course: string) => `Конспект: ${course}`, passed: (x: number) => `${n(x, 'срок прошёл', 'срока прошло', 'сроков прошло')}`,
+    shortName: 'Коротко', useShort: 'Принять', notesTitle: (course: string) => `Конспект: ${course}`, passed: (x: number) => `${n(x, 'срок прошёл', 'срока прошло', 'сроков прошло')}`,
     title: 'Учёба', newCourse: 'Новый курс', newHint: 'Название курса', importSyllabus: 'Импортировать силлабус', empty: 'Здесь будут курсы', emptyText: 'Загрузите силлабусы: курсы, сроки, оценки и расписание появятся сами.', byHand: 'Добавить вручную',
     noTerm: 'Без семестра', archive: 'В архив', unarchive: 'Вернуть из архива', archived: 'Архив', delete: 'Удалить курс', nextDue: 'Ближайший срок', nothingDue: 'Сроков нет', progress: (a: number, b: number) => `${a} из ${b}`,
     term: 'Семестр', newTerm: 'Новый семестр', editTerm: 'Изменить семестр', termName: 'Название', termStart: 'Начало', termEnd: 'Конец', breaks: 'Каникулы', addBreak: 'Добавить каникулы', breakName: 'Например, Наурыз', week: (x: number) => `${x}-я неделя`, weekOf: (a: number, b: number) => `${a}-я неделя из ${b}`,

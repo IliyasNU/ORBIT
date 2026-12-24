@@ -17,6 +17,7 @@ import { InlineCapture } from '../tasks/Capture'
 import { TaskList } from '../tasks/TaskList'
 import { materialIcon, QuietInput } from '../tasks/TaskPanel'
 import { EventDialog } from '../plan/EventDialog'
+import { splitTitle } from '../plan/model'
 import { useCourseMenu } from './Courses'
 import { Grade } from './Grade'
 import { termWeek } from './TermDialog'
@@ -151,7 +152,7 @@ function Classes({ detail }: { detail: CourseDetail }) {
       {detail.classes.map((k) => (
         <button key={k.id} type="button" onClick={() => nav(`/plan?date=${isoDay(today)}`)} className="-mx-2 flex w-[calc(100%+16px)] items-start gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-hover">
           <span className="w-16 shrink-0 font-medium">{k.weekdays.map((d) => f.weekdayShort(new Date(2024, 0, d))).join(', ')}</span>
-          <span className="min-w-0 flex-1"><span className="tabular-nums">{k.start}–{k.end}</span><span className="flex min-w-0 items-center gap-1 text-sm text-ink-3">{k.title !== c.title && <span className="truncate">{k.title}</span>}{k.location && <><MapPin size={12} className="shrink-0" />{k.location}</>}</span></span>
+          <span className="min-w-0 flex-1"><span className="tabular-nums">{k.start}–{k.end}</span><span className="flex min-w-0 items-center gap-1 text-sm text-ink-3">{k.title !== c.title && <span className="min-w-0 truncate">{splitTitle(k.title, { title: c.title, name: c.title })[1] ?? k.title}</span>}{k.location && <span className="flex shrink-0 items-center gap-1"><MapPin size={12} />{k.location}</span>}</span></span>
         </button>
       ))}
       {adding && <EventDialog course={c.id} title={c.title} onClose={() => setAdding(false)} />}
@@ -214,14 +215,14 @@ function Materials({ course: c, rows }: { course: CourseT; rows: Material[] }) {
 
 function About({ course: c, onSave }: { course: CourseT; onSave: (p: Partial<CourseT>) => void }) {
   const t = useT()
-  const rows: [keyof CourseT & ('code' | 'instructor' | 'email' | 'office_hours' | 'location'), string][] = [['code', t.courses.code], ['instructor', t.courses.instructor], ['email', t.courses.email], ['office_hours', t.courses.office], ['location', t.courses.room]]
+  const rows: [keyof CourseT & ('short_name' | 'code' | 'instructor' | 'email' | 'office_hours' | 'location'), string][] = [['short_name', t.courses.shortName], ['code', t.courses.code], ['instructor', t.courses.instructor], ['email', t.courses.email], ['office_hours', t.courses.office], ['location', t.courses.room]]
   return (
     <section>
       <h2 className="mb-1 flex min-h-8 items-center text-section">{t.courses.about}</h2>
       {rows.map(([k, label]) => (
         <div key={k} className="grid min-h-8 grid-cols-[104px_minmax(0,1fr)] items-center text-sm">
           <span className="text-ink-3">{label}</span>
-          <span className="-ml-2.5 flex items-center"><QuietInput value={c[k]} label={label} placeholder="—" onSave={(v) => onSave({ [k]: v })} className="text-sm!" />{k === 'email' && c.email && <a href={`mailto:${c.email}`} aria-label={t.courses.email} className="text-ink-3 hover:text-ink"><EnvelopeSimple size={15} /></a>}</span>
+          <span className="-ml-2.5 flex items-center"><QuietInput value={c[k]} label={label} placeholder={(k === 'short_name' && c.short_hint) || '—'} onSave={(v) => onSave({ [k]: v })} className="text-sm!" />{k === 'short_name' && !c.short_name && c.short_hint && <Button size="sm" variant="ghost" onClick={() => onSave({ short_name: c.short_hint })}>{t.courses.useShort}</Button>}{k === 'email' && c.email && <a href={`mailto:${c.email}`} aria-label={t.courses.email} className="text-ink-3 hover:text-ink"><EnvelopeSimple size={15} /></a>}</span>
         </div>
       ))}
     </section>
