@@ -14,7 +14,7 @@ export const tasks: Pick<Dictionary, 'tasks'> = {
     groups: { decide: 'Date has passed', today: 'Today', tomorrow: 'Tomorrow', week: 'This week', nextWeek: 'Next week', later: 'Later', none: 'No due date', done: 'Done' },
     groupBy: { label: 'Group by', due: 'Due date', context: 'Course and project', priority: 'Priority', none: 'No grouping' },
     filters: { all: 'All', study: 'Studies', projects: 'Projects', personal: 'Other', done: 'Done', waiting: 'Show waiting', waitingHint: 'Steps blocked by others' },
-    noContext: 'No course or project', waitingFor: (x) => `Waits for ${n(x, 'task')}`,
+    noContext: 'No course or project', heldBack: (x) => `${n(x, 'more step')} waiting for others. Show`, waitingFor: (x) => `Waits for ${n(x, 'task')}`,
     empty: 'Tasks will live here', emptyText: 'Just write it down: ORBIT understands dates, times and durations.', emptyFilter: 'Nothing found', emptyDone: 'Finished tasks will appear here',
     selected: (x) => `${x} selected`, clearSelection: 'Clear selection', from: 'of', addMaterial: 'Add a link', logTime: 'Log time', timeLog: 'Time log', noEntries: 'Nothing logged yet',
     repeatOptions: { none: 'Does not repeat', daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week', biweekly: 'Every two weeks', monthly: 'Every month', custom: 'Custom rule' },

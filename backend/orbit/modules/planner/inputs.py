@@ -249,6 +249,7 @@ def _pace(groups: dict[tuple, list[Work]], now: datetime, tz) -> None:
                 w.due = None  # the date has passed; treat as ordinary work until a new date is chosen
                 continue
             w.due = begin + (limit - begin) * (run / total)
+            w.soft = True
 
 
 def _limit_backlog(work: dict[str, Work], prefs: Preferences, now: datetime, end: datetime) -> None:

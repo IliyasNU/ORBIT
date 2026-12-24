@@ -14,7 +14,7 @@ type Kind = 'event' | 'class' | 'meeting' | 'work' | 'workout' | 'personal'
 type Repeat = 'never' | 'daily' | 'weekly' | 'biweekly' | 'monthly'
 
 /** Create or edit an event. For a series, the question "which ones?" comes last, once, on saving. */
-export function EventDialog({ event, slot, title: initialTitle, onClose }: { event?: EventItem; slot?: { start: Date; end: Date }; title?: string; onClose: () => void }) {
+export function EventDialog({ event, slot, title: initialTitle, course, onClose }: { event?: EventItem; slot?: { start: Date; end: Date }; title?: string; course?: string; onClose: () => void }) {
   const t = useT()
   const f = useFormat()
   const e = t.plan.event
@@ -30,21 +30,21 @@ export function EventDialog({ event, slot, title: initialTitle, onClose }: { eve
   const [from, setFrom] = useState(isoTime(start0))
   const [to, setTo] = useState(isoTime(end0))
   const [allDay, setAllDay] = useState(event?.all_day ?? false)
-  const [kind, setKind] = useState<Kind>((event?.kind as Kind) ?? 'event')
+  const [kind, setKind] = useState<Kind>((event?.kind as Kind) ?? (course ? 'class' : 'event'))
   const [where, setWhere] = useState(event?.location ?? '')
   const [notes, setNotes] = useState(event?.notes ?? '')
   const [busy, setBusy] = useState(event?.busy ?? true)
-  const [context, setContext] = useState<string | null>(event?.course_id ? `course:${event.course_id}` : event?.project_id ? `project:${event.project_id}` : null)
+  const [context, setContext] = useState<string | null>(event?.course_id ? `course:${event.course_id}` : event?.project_id ? `project:${event.project_id}` : course ? `course:${course}` : null)
   const initialRepeat = useMemo<Repeat>(() => {
     const k = repeatKey(event?.rrule)
-    if (k === 'none') return 'never'
+    if (k === 'none') return course && !event ? 'weekly' : 'never'
     if (k === 'daily' || k === 'biweekly' || k === 'monthly') return k
     return /INTERVAL=2/.test(event?.rrule ?? '') ? 'biweekly' : 'weekly'
-  }, [event?.rrule])
+  }, [event, course])
   const [repeat, setRepeat] = useState<Repeat>(initialRepeat)
   const [days, setDays] = useState<number[]>(() => { const d = rruleDays(event?.rrule); return d.length ? d : [start0.getDay() || 7] })
   const until0 = event?.rrule?.match(/UNTIL=(\d{4})(\d{2})(\d{2})/)
-  const [until, setUntil] = useState<string | null>(until0 ? `${until0[1]}-${until0[2]}-${until0[3]}` : null)
+  const [until, setUntil] = useState<string | null>(until0 ? `${until0[1]}-${until0[2]}-${until0[3]}` : course ? (terms.find((x) => x.id === courses.find((c) => c.id === course)?.term_id)?.end_date ?? null) : null)
   const [asking, setAsking] = useState(false)
   const [invalid, setInvalid] = useState(false)
 

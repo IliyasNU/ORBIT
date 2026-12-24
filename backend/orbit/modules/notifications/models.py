@@ -19,6 +19,8 @@ class Reminder(Entity, Base):
     event_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(300), default="")
     remind_at: Mapped[datetime] = mapped_column(index=True)
+    # Minutes before the deadline or event. When set, `remind_at` follows that moment if it is moved.
+    before_min: Mapped[int | None]
     fired_at: Mapped[datetime | None]
 
 

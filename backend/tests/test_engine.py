@@ -129,6 +129,12 @@ def test_overdue_work_is_offered_soon():
     assert p.blocks[0].reasons[0]["code"] == "overdue"
 
 
+def test_overdue_work_waits_for_a_free_slot_instead_of_forcing_a_rebuild():
+    busy = [Span(at(d, 0), at(d, 23, 59)) for d in range(5)]
+    p = run([Work("o", "Late essay", 60, due=MON - timedelta(days=3))], busy=busy)
+    assert total(p, "o") == 60 and not p.unplaced
+
+
 def test_due_later_today_uses_the_time_that_is_left():
     p = run([Work("t", "Quiz prep", 60, due=at(0, 12))])
     assert total(p, "t") == 60

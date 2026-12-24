@@ -13,7 +13,7 @@ export const tasks = {
     groups: { decide: 'Прошёл срок', today: 'Сегодня', tomorrow: 'Завтра', week: 'На этой неделе', nextWeek: 'На следующей', later: 'Позже', none: 'Без срока', done: 'Готово' },
     groupBy: { label: 'Группировка', due: 'По сроку', context: 'По курсам и проектам', priority: 'По приоритету', none: 'Без группировки' },
     filters: { all: 'Все', study: 'Учёба', projects: 'Проекты', personal: 'Остальное', done: 'Готовые', waiting: 'Показывать ожидающие', waitingHint: 'Шаги, которым мешают другие' },
-    noContext: 'Без курса и проекта', waitingFor: (x: number) => `Ждёт ${n(x, 'задачу', 'задачи', 'задач')}`,
+    noContext: 'Без курса и проекта', heldBack: (x: number) => `Ещё ${n(x, 'шаг ждёт', 'шага ждут', 'шагов ждут')} своей очереди. Показать`, waitingFor: (x: number) => `Ждёт ${n(x, 'задачу', 'задачи', 'задач')}`,
     empty: 'Здесь будут задачи', emptyText: 'Напишите как есть: дату, время и длительность ORBIT поймёт сам.', emptyFilter: 'Ничего не нашлось', emptyDone: 'Готовые задачи появятся здесь',
     selected: (x: number) => `Выбрано: ${x}`, clearSelection: 'Снять выделение', from: 'из', addMaterial: 'Добавить ссылку', logTime: 'Записать время', timeLog: 'Учёт времени', noEntries: 'Пока ничего не записано',
     repeatOptions: { none: 'Не повторять', daily: 'Каждый день', weekdays: 'По будням', weekly: 'Каждую неделю', biweekly: 'Раз в две недели', monthly: 'Каждый месяц', custom: 'Особое правило' },

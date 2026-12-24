@@ -65,6 +65,7 @@ class Work:
     order: float = 0.0  # stable order inside a project or roadmap
     weekly: str | None = None  # name of the protected-time budget this task is drawn from
     estimated: bool = True  # False when the duration is a default guess
+    soft: bool = False  # `due` is only a pace (interim date of a project), not a promise to anyone
 
 
 @dataclass(slots=True)
@@ -338,7 +339,7 @@ def _plan(
     blocks: list[Placed] = []
     unplaced: list[Unplaced] = []
 
-    ready, blocked = _resolve_dependencies(work)
+    ready, blocked = _resolve_dependencies(work, now)
     for w in blocked:
         unplaced.append(Unplaced(w.id, w.title, w.minutes, "blocked", w.due))
 
@@ -391,7 +392,7 @@ def _plan(
         if minutes <= 0:
             continue
         w = by_id[item]
-        if w.due and w.due <= horizon_end:
+        if w.due and now < w.due <= horizon_end and not w.soft:
             reason = "no_time_before_due"
         else:
             reason = "no_free_time"
@@ -452,7 +453,7 @@ def _anchor(
                 minutes = Span(e.start, e.end).minutes
                 late = w.due is not None and w.due > cal.now and e.end > w.due
                 early = w.not_before is not None and e.start < w.not_before
-                gives_way = yield_to is not None and e.start < yield_to and (w.due is None or w.due > yield_to)
+                gives_way = yield_to is not None and e.start < yield_to and (w.due is None or w.soft or w.due > yield_to)
                 if minutes > left + 10 or late or early or gives_way or e.start < after or not fits(e):
                     continue
                 day = e.start.astimezone(tz).date()
@@ -592,7 +593,7 @@ def _place_routine(cal: Calendar, r: Routine, day: date, old: list[Existing]) ->
 # Work
 
 
-def _resolve_dependencies(work: list[Work]) -> tuple[list[Work], list[Work]]:
+def _resolve_dependencies(work: list[Work], now: datetime) -> tuple[list[Work], list[Work]]:
     """Topological order; deadlines propagate backwards so prerequisites finish in time."""
     by_id = {w.id: w for w in work}
     children: dict[str, list[str]] = defaultdict(list)
@@ -617,13 +618,13 @@ def _resolve_dependencies(work: list[Work]) -> tuple[list[Work], list[Work]]:
     for w in reversed(topo):
         for c in children[w.id]:
             child_due = due.get(c)
-            if child_due is None:
+            if child_due is None or child_due <= now:
                 continue
-            # Leave room for the dependent work itself: a day per ~3 hours.
-            limit = child_due - timedelta(days=math.ceil(by_id[c].minutes / 180))
+            # Leave room for the dependent work itself: a day per ~3 hours, or half of what is left when time is short.
+            limit = max(child_due - timedelta(days=math.ceil(by_id[c].minutes / 180)), now + (child_due - now) / 2)
             current = due[w.id]
             due[w.id] = limit if current is None else min(current, limit)
-    return [replace(w, due=due[w.id]) for w in topo], cyclic
+    return [replace(w, due=due[w.id], soft=w.soft or w.due is None) for w in topo], cyclic
 
 
 def _sessions(cal: Calendar, work: list[Work], horizon_end: datetime) -> tuple[list[_Session], list[Unplaced]]:
@@ -687,9 +688,9 @@ def _sessions(cal: Calendar, work: list[Work], horizon_end: datetime) -> tuple[l
         overdue = w.due <= now
         if overdue:
             # Late work is still worth doing soon; it just no longer has a real limit.
-            hard = min(horizon_end, now + timedelta(days=4))
+            soon = min(horizon_end, now + timedelta(days=4))
             for i, m in enumerate(sizes):
-                out.append(_Session(w, i, n, m, earliest, hard, hard, offset(earliest) + i * 0.6, {"code": "overdue"}))
+                out.append(_Session(w, i, n, m, earliest, soon, horizon_end, offset(earliest) + i * 0.6, {"code": "overdue"}))
             continue
 
         lead = _lead_days(w, n)
@@ -1052,7 +1053,7 @@ def forecast(
         row.demand += minutes
         row.by_group[group] = row.by_group.get(group, 0) + minutes
 
-    ready, _ = _resolve_dependencies(work)
+    ready, _ = _resolve_dependencies(work, now)
     for w in ready:
         if w.minutes <= 0 or w.weekly:
             continue
