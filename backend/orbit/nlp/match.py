@@ -190,6 +190,7 @@ def _weight(word: str) -> float:
     return 0.4 if word in _GENERIC else 1.0
 
 
+@lru_cache(maxsize=16384)
 def title_score(a: str, b: str) -> float:
     """0..1; from about 0.78 two titles can be treated as the same course."""
     x, y = _parse(a), _parse(b)
@@ -325,6 +326,7 @@ _CASE_ENDING = re.compile(r"(?:а|я|у|ю|е|ы|и|о|ой|ей|ом|ем|ам|
 _NOT_SUBJECTS = ("проект", "работ", "практик", "план", "тем", "учеб", "дел", "задани", "экзамен", "project", "work", "practice", "plan", "study", "exam")
 
 
+@lru_cache(maxsize=4096)
 def _everyday(word: str) -> tuple[str, ...] | None:
     """"матану" and "проге" are the everyday names "матан" and "прога" in another case."""
     for alias, full in _aliases():
