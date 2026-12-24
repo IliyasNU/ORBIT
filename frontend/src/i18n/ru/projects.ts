@@ -11,7 +11,7 @@ export const projects = {
     status: { label: 'Статус', active: 'В работе', paused: 'На паузе', done: 'Завершён', archived: 'В архиве' },
     pause: 'Поставить на паузу', resume: 'Вернуть в работу', finish: 'Завершить', archive: 'В архив', delete: { project: 'Удалить проект', roadmap: 'Удалить роадмап' },
     summaryHint: 'Коротко о чём это', details: 'О проекте', facts: 'Сведения',
-    protect: 'Защищённое время', protectShort: 'Время в неделю', protectText: 'Столько часов в неделю план оставит этому проекту, даже когда поджимают другие сроки.', protectNone: 'Без защищённого времени', protectPace: (left: string, weeks: number) => `Осталось ${left}, это примерно ${n(weeks, 'неделя', 'недели', 'недель')}.`,
+    protect: 'Защищённое время', protectShort: 'Время в неделю', protectText: 'Столько часов в неделю план бережёт для этого проекта. Уступает только работе, которая иначе не успеет к сроку.', protectNone: 'Без защищённого времени', protectPace: (left: string, weeks: number) => `Осталось ${left}, это примерно ${n(weeks, 'неделя', 'недели', 'недель')}.`,
     goal: 'Цель', noGoal: 'Без цели', noGoals: 'Целей пока нет', openGoals: 'Открыть цели', notes: 'Заметки', createNotes: 'Создать страницу заметок', openNotes: 'Открыть заметки', detachNotes: 'Открепить заметки',
     materials: 'Материалы', materialsCount: (x: number) => n(x, 'материал', 'материала', 'материалов'), addMaterial: 'Название или ссылка', noMaterials: 'Ссылки, книги и файлы, которые нужны под рукой', upload: 'Загрузить файл', materialRemoved: (s: string) => `«${s}» убрано из материалов`,
     views: { label: 'Вид', board: 'Доска', list: 'Список', map: 'Карта', timeline: 'Таймлайн', table: 'Таблица' },
@@ -31,7 +31,7 @@ export const projects = {
     map: {
       empty: 'Здесь появится карта', emptyText: 'Добавьте первый шаг. Следующие можно вытягивать прямо из него.', first: 'Первый шаг', label: 'Карта шагов', fit: 'Показать всё', here: 'К текущему шагу', zoomIn: 'Приблизить', zoomOut: 'Отдалить', nextStep: 'Следующий шаг',
       after: (s: string) => `После «${s}»`, connect: 'Связать с шагом', connectHint: (s: string) => `Выберите шаг, который откроется после «${s}»`, disconnect: 'Убрать связь', disconnected: 'Связь убрана', handle: 'Потяните к другому шагу или нажмите, чтобы добавить следующий',
-      states: { done: 'готово', doing: 'в работе', ready: 'доступно сейчас', waiting: 'ждёт другие шаги', dropped: 'отменено' }, open: (x: number) => `Доступно сейчас: ${x}`,
+      states: { later: 'в следующем этапе', done: 'готово', doing: 'в работе', ready: 'доступно сейчас', waiting: 'ждёт другие шаги', dropped: 'отменено' }, open: (x: number) => `Доступно сейчас: ${x}`,
     },
     timeline: {
       weeks: 'Недели', months: 'Месяцы', undated: 'Без даты', undatedHint: 'Перетащите на шкалу, чтобы назначить срок', undatedEmpty: 'У всех задач есть дата', today: 'Сегодня', empty: 'Пока нечего расположить во времени', emptyText: 'Назначьте сроки задачам или этапам, и они лягут на шкалу.',

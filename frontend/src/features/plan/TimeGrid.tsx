@@ -248,7 +248,7 @@ function ItemView({
   const past = item.end <= now
   const done = block?.status === 'done'
   const skipped = block?.status === 'skipped'
-  const place = event?.location
+  const place = [item.detail, event?.location].filter(Boolean).join(' · ')
   const compact = height < 36
   // Whole lines only: whatever does not fit disappears completely instead of being cut in half.
   const tight = height < 44

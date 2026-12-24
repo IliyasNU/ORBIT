@@ -7582,8 +7582,16 @@ export interface components {
             course_id?: string | null;
             /** Due */
             due?: string | null;
-            /** Minutes */
+            /**
+             * Minutes
+             * @description How much is missing
+             */
             minutes: number;
+            /**
+             * Planned
+             * @description For weekly time: how much found its place
+             */
+            planned?: number | null;
             /** Project Id */
             project_id?: string | null;
             /** Reason */

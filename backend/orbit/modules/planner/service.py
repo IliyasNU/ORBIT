@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 
@@ -76,6 +76,29 @@ def blocks_between(db: Session, user: User, lo: datetime, hi: datetime) -> list[
 # --- proposals -------------------------------------------------------------------------------------
 
 
+def _weekly_shortfall(result: engine.Plan, data: Any) -> dict[str, tuple[int, int]]:
+    """Protected time that found its place and the amount the projects are meant to get, for projects that come up short."""
+    lanes = {w.id: w.weekly for w in data.work if w.weekly}
+    placed: dict[str, int] = defaultdict(int)
+    for b in result.blocks:
+        if b.item in lanes:
+            placed[lanes[b.item]] += int((b.end - b.start).total_seconds()) // 60
+    for span, work in data.pinned:
+        if work.weekly:
+            placed[work.weekly] += span.minutes
+    missing: dict[str, int] = defaultdict(int)
+    for u in result.unplaced:
+        if u.reason == "no_free_time" and u.item in lanes:
+            missing[lanes[u.item]] += u.minutes
+    weeks = Counter(d.day.isocalendar()[:2] for d in result.days)
+    out = {}
+    for pid, minutes in missing.items():
+        # A week that is only partly in view counts for its share, and nobody is owed more than there is work.
+        share = sum(min(1.0, n / 7) for n in weeks.values()) * data.weekly[pid]
+        out[pid] = (placed[pid], round(min(share, placed[pid] + minutes) / 30) * 30)
+    return out
+
+
 def propose(db: Session, user: User, body: ProposeIn, *, capacity: dict[date, float] | None = None) -> Proposal:
     prefs = user_prefs(user)
     days = body.days or prefs.planning.horizon_days
@@ -144,15 +167,11 @@ def propose(db: Session, user: User, body: ProposeIn, *, capacity: dict[date, fl
         for u in result.unplaced
         if u.reason == "no_time_before_due" and data.tasks[u.item].due_date
     ]  # fmt: skip
-    lanes = {w.id: w.weekly for w in data.work if w.weekly}
-    short: dict[str, int] = defaultdict(int)
-    for u in result.unplaced:
-        if u.reason == "no_free_time" and u.item in lanes:
-            short[lanes[u.item]] += u.minutes  # type: ignore[index]
     unplaced += [
-        {"task_id": None, "project_id": pid, "course_id": None, "title": names.get(pid, ""), "minutes": m, "reason": "weekly", "due": None}
-        for pid, m in short.items()
-        if m >= 60
+        {"task_id": None, "project_id": pid, "course_id": None, "title": names.get(pid, ""), "minutes": wanted - placed, "planned": placed,
+         "reason": "weekly", "due": None}
+        for pid, (placed, wanted) in _weekly_shortfall(result, data).items()
+        if wanted - placed >= 60
     ]
     proposal = Proposal(
         user_id=user.id,

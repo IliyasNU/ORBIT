@@ -1,3 +1,4 @@
+import { splitTitle } from './model'
 import { layout } from './layout'
 
 const first = new Date(2027, 1, 1)
@@ -21,4 +22,10 @@ test('an item across midnight is drawn on both days', () => {
 
 test('days outside of the range are skipped', () => {
   expect(layout([item('x', -1, 9, 10), item('y', 8, 9, 10)], first, 7)).toEqual([])
+})
+
+test('a class shows what it is about apart from its course', () => {
+  expect(splitTitle('Физика II · практика', 'Физика II')).toEqual(['Физика II', 'практика'])
+  expect(splitTitle('Физика II', 'Физика II')).toEqual(['Физика II'])
+  expect(splitTitle('Консультация', 'Физика II')).toEqual(['Консультация'])
 })

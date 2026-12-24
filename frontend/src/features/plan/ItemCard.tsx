@@ -62,7 +62,7 @@ export function ItemCard({ item, proposalId, onClose, onEdit, onOpenTask }: { it
     <div data-hue={item.hue} className="w-75">
       <div className="flex items-start gap-2 px-4 pb-1 pt-3.5">
         <div className="min-w-0 flex-1">
-          <div className="font-medium">{item.title}</div>
+          <div className="font-medium">{item.title}{item.detail && ` · ${item.detail}`}</div>
           {context && context.title !== item.title && <Link to={context.link} className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink"><span className="size-1.5 rounded-full bg-hue" />{context.title}</Link>}
         </div>
         <IconButton icon={X} size="sm" label={t.common.close} onClick={onClose} className="-mr-1.5 -mt-0.5" />

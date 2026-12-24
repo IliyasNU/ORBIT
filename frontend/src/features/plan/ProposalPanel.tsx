@@ -75,7 +75,7 @@ function Unplaced({ proposal, onChanged }: { proposal: Proposal; onChanged: () =
         return (
           <div key={taskId ?? u.project_id} data-hue={contextOf(u)?.hue} className="border-b border-line py-2.5 last:border-0">
             <button type="button" disabled={!taskId} onClick={() => taskId && show(taskId)} className="flex w-full min-w-0 items-center gap-2 text-left"><span className="size-1.5 shrink-0 rounded-full bg-(--hue,var(--ink-4))" /><span className="truncate">{u.title}</span></button>
-            <div className="mt-0.5 pl-3.5 text-sm text-ink-3">{taskId ? p.missing(f.duration(u.minutes)) : p.missingWeekly(f.duration(u.minutes))}{u.due && ` · ${f.dayShort(u.due)}`}</div>
+            <div className="mt-0.5 pl-3.5 text-sm text-ink-3">{taskId ? p.missing(f.duration(u.minutes)) : u.planned ? p.fitsWeekly(f.duration(u.planned), f.duration(u.planned + u.minutes)) : p.nothingWeekly(f.duration(u.minutes))}{u.due && ` · ${f.dayShort(u.due)}`}</div>
             <div className="mt-1 flex flex-wrap pl-1.5">
               {taskId ? (
                 <>

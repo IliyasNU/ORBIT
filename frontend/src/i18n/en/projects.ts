@@ -12,7 +12,7 @@ export const projects: Pick<Dictionary, 'projects'> = {
     status: { label: 'Status', active: 'Active', paused: 'Paused', done: 'Finished', archived: 'Archived' },
     pause: 'Pause', resume: 'Make active', finish: 'Finish', archive: 'Archive', delete: { project: 'Delete project', roadmap: 'Delete roadmap' },
     summaryHint: 'What this is about', details: 'About', facts: 'Details',
-    protect: 'Protected time', protectShort: 'Weekly time', protectText: 'The plan keeps this many hours a week for the project, even when other due dates press.', protectNone: 'No protected time', protectPace: (left, weeks) => `${left} left, about ${n(weeks, 'week')}.`,
+    protect: 'Protected time', protectShort: 'Weekly time', protectText: 'The plan keeps this many hours a week for the project. Only work that would otherwise miss its date comes first.', protectNone: 'No protected time', protectPace: (left, weeks) => `${left} left, about ${n(weeks, 'week')}.`,
     goal: 'Goal', noGoal: 'No goal', noGoals: 'No goals yet', openGoals: 'Open goals', notes: 'Notes', createNotes: 'Create a notes page', openNotes: 'Open notes', detachNotes: 'Detach notes',
     materials: 'Materials', materialsCount: (x) => n(x, 'material'), addMaterial: 'Title or link', noMaterials: 'Links, books and files to keep at hand', upload: 'Upload a file', materialRemoved: (s) => `“${s}” removed from materials`,
     views: { label: 'View', board: 'Board', list: 'List', map: 'Map', timeline: 'Timeline', table: 'Table' },
@@ -32,7 +32,7 @@ export const projects: Pick<Dictionary, 'projects'> = {
     map: {
       empty: 'The map will appear here', emptyText: 'Add the first step. The next ones can be pulled right out of it.', first: 'First step', label: 'Map of steps', fit: 'Show everything', here: 'Go to the current step', zoomIn: 'Zoom in', zoomOut: 'Zoom out', nextStep: 'Next step',
       after: (s) => `After “${s}”`, connect: 'Connect to a step', connectHint: (s) => `Pick the step that opens after “${s}”`, disconnect: 'Remove link', disconnected: 'Link removed', handle: 'Drag to another step, or click to add the next one',
-      states: { done: 'done', doing: 'in progress', ready: 'available now', waiting: 'waits for other steps', dropped: 'dropped' }, open: (x) => `Available now: ${x}`,
+      states: { later: 'in a later stage', done: 'done', doing: 'in progress', ready: 'available now', waiting: 'waits for other steps', dropped: 'dropped' }, open: (x) => `Available now: ${x}`,
     },
     timeline: {
       weeks: 'Weeks', months: 'Months', undated: 'No date', undatedHint: 'Drag onto the axis to set a due date', undatedEmpty: 'Every task has a date', today: 'Today', empty: 'Nothing to place in time yet', emptyText: 'Give tasks or stages a due date and they will settle on the axis.',

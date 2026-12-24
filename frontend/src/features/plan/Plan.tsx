@@ -75,7 +75,7 @@ export default function Plan() {
   const grid = useRef<GridHandle>(null)
 
   const hueOf = useCallback((x: { course_id?: string | null; project_id?: string | null; color?: string | null }, fallback: string) => contextOf(x)?.hue ?? x.color ?? fallback, [contextOf])
-  const items = useMemo(() => buildItems(events, blocks, draft, hueOf), [events, blocks, draft, hueOf])
+  const items = useMemo(() => buildItems(events, blocks, draft, hueOf, (e) => contextOf(e)?.title), [events, blocks, draft, hueOf, contextOf])
   const loads = useMemo(() => new Map((draft?.days ?? []).map((d) => [d.day, { focus: d.focus, capacity: d.capacity }])), [draft])
   const dayLoads = useMemo(() => {
     if (draft) return loads

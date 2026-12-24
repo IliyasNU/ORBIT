@@ -5,7 +5,7 @@ import { match } from '@/ui/Combo'
 
 export type View = Project['view']
 export const VIEWS: View[] = ['board', 'list', 'map', 'timeline', 'table']
-export type State = 'done' | 'dropped' | 'doing' | 'ready' | 'waiting'
+export type State = 'done' | 'dropped' | 'doing' | 'ready' | 'waiting' | 'later'
 export type Group = { id: string | null; milestone: Milestone | null; tasks: Task[] }
 
 export const isOpen = (x: Pick<Task, 'status'>) => x.status === 'todo' || x.status === 'doing'
@@ -21,6 +21,19 @@ export function isWaiting(task: Task, byId: Map<string, Task>): boolean {
 export function stateOf(task: Task, byId: Map<string, Task>): State {
   if (task.status === 'done' || task.status === 'dropped' || task.status === 'doing') return task.status
   return isWaiting(task, byId) ? 'waiting' : 'ready'
+}
+
+/**
+ * Where a roadmap has no drawn links, its stages are the order: steps beyond the stage being worked on are not offered yet.
+ * Following an explicit link is always possible.
+ */
+export function stagedStates(tasks: Task[], byId: Map<string, Task>, milestones: Milestone[]): Map<string, State> {
+  const at = milestones.findIndex((m) => m.id === currentMilestone([...byId.values()], milestones)?.id)
+  const stage = new Map(milestones.map((m, i) => [m.id, i]))
+  return new Map(tasks.map((x) => {
+    const state = stateOf(x, byId)
+    return [x.id, state === 'ready' && !(x.depends_on ?? []).length && at >= 0 && (stage.get(x.milestone_id ?? '') ?? 0) > at ? 'later' : state]
+  }))
 }
 
 const byPosition = (a: Task, b: Task) => a.position - b.position || a.created_at.localeCompare(b.created_at)

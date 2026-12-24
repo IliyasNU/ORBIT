@@ -5,6 +5,8 @@ export type Item = {
   key: string
   type: 'event' | 'block' | 'draft'
   title: string
+  /** What a class is about beyond its course: "практика", "лабораторная". */
+  detail?: string
   start: Date
   end: Date
   hue: string
@@ -14,11 +16,18 @@ export type Item = {
   draft?: ProposedBlock
 }
 
+/** "Физика II · практика" says the course twice next to its colour; the calendar shows the second half on its own line. */
+export function splitTitle(title: string, course: string | undefined): [string, string?] {
+  if (!course || !title.startsWith(course)) return [title]
+  const rest = title.slice(course.length).match(/^\s*[·:,–—-]\s*(.+)$/)?.[1]
+  return rest ? [course, rest] : [title]
+}
+
 type HueOf = (x: { course_id?: string | null; project_id?: string | null; color?: string | null }, fallback: string) => string
 
-export function buildItems(events: EventItem[], blocks: Block[], proposal: Proposal | null | undefined, hueOf: HueOf): Item[] {
+export function buildItems(events: EventItem[], blocks: Block[], proposal: Proposal | null | undefined, hueOf: HueOf, nameOf: (x: EventItem) => string | undefined = () => undefined): Item[] {
   const out: Item[] = events.filter((e) => !e.all_day).map((event) => ({
-    key: `e${event.id}${event.occurrence}`, type: 'event', title: event.title, start: new Date(event.start_at), end: new Date(event.end_at), hue: hueOf(event, 'slate'), movable: !event.readonly && !event.task_id, event,
+    key: `e${event.id}${event.occurrence}`, type: 'event', title: splitTitle(event.title, nameOf(event))[0], detail: splitTitle(event.title, nameOf(event))[1], start: new Date(event.start_at), end: new Date(event.end_at), hue: hueOf(event, 'slate'), movable: !event.readonly && !event.task_id, event,
   }))
   const now = new Date()
   // While a proposal is open, it replaces the movable part of the plan inside its period.

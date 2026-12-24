@@ -96,7 +96,8 @@ class UnplacedOut(BaseModel):
 
     task_id: uuid.UUID | None
     title: str
-    minutes: int
+    minutes: int = Field(description="How much is missing")
+    planned: int | None = Field(None, description="For weekly time: how much found its place")
     reason: str
     due: datetime | None = None
     course_id: uuid.UUID | None = None

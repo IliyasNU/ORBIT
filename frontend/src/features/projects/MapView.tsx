@@ -17,7 +17,7 @@ import { type Direction, layoutMap, type MapEdge, METRICS, middle, trace } from 
 import { Mark, MapNodeView } from './MapNode'
 import { linesOf } from './measure'
 import { useStepMenu } from './menu'
-import { isOpen, passes, type State, stateOf } from './model'
+import { isOpen, passes, stagedStates, type State, stateOf } from './model'
 import type { ViewProps } from './Project'
 
 type Composer = { from: string | null; milestone: string | null; x: number; y: number }
@@ -73,7 +73,7 @@ function StepMap({ project, milestones, all, filter }: ViewProps) {
   // biome-ignore lint: `shape` stands for the parts of `shown` that matter here
   const layout = useMemo(() => layoutMap(shown.map((x) => ({ id: x.id, band: x.milestone_id, deps: x.depends_on ?? [], order: x.position, lines: height(x) })), bands, direction), [shape, bands, direction])
   const nodes = useMemo(() => new Map(layout.nodes.map((n) => [n.id, n])), [layout])
-  const states = useMemo(() => new Map(shown.map((x) => [x.id, stateOf(x, byId)])), [shown, byId])
+  const states = useMemo(() => (project.kind === 'roadmap' ? stagedStates(shown, byId, milestones) : new Map(shown.map((x) => [x.id, stateOf(x, byId)] as const))), [shown, byId, milestones, project.kind])
   const available = useMemo(() => layout.nodes.filter((n) => { const s = states.get(n.id); return s === 'ready' || s === 'doing' }).sort((a, b) => Number(states.get(b.id) === 'doing') - Number(states.get(a.id) === 'doing') || a.layer - b.layer || a.y - b.y || a.x - b.x), [layout, states])
   const strip = direction === 'right' && milestones.length > 0
 
