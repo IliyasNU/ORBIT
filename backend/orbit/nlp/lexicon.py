@@ -15,21 +15,22 @@ _FAMILIES: tuple[tuple[str, str, str], ...] = (
         "presentation",
         "presentation",
         r"(?:(?:oral|final|group|poster|project|individual|team|student)\s+)*presentations?|(?:(?:final|group|team|course)\s+)*(?:project|poster|final)\s+(?:demos?|defen[cs]es?)"
-        r"|demo\s+day|poster\s+session|защит\w+\s+(?:(?:группов\w+|итогов\w+|курсов\w+|лаб\w+\.?|индивидуальн\w+|командн\w+)\s+)?(?:проект\w*|работ\w*|курсов\w+)"
-        r"|(?:(?:итогов\w+|группов\w+|финальн\w+|устн\w+)\s+)?(?:презентаци\w+|доклад(?:а|у|ом|е|ы|ов|ам|ах)?|выступлени\w+)",
+        r"|demo\s+day|poster\s+session|защит\w+\s+(?:(?:группов\w+|итогов\w+|курсов\w+|лаб\w+\.?|индивидуальн\w+|командн\w+)\s+)?(?:проект\w*|работ\w*|курсов\w+|реферат\w*|диплом\w*|отч[её]т\w*)"
+        r"|(?:(?:итогов\w+|группов\w+|финальн\w+|устн\w+)\s+)?(?:презентаци\w+|доклад(?:а|у|ом|е|ы|ов|ам|ах)?|выступлени\w+)|жоба\w*\s+қорғау\w*",
     ),
     (
         "lab",
         "lab",
         r"(?:отч[её]т\w*\s+(?:по|о)\s+)?(?:лаб(?:ораторн\w+)?\.?\s*(?:работ\w*|раб\.|практикум\w*|занят\w+)|лабораторн(?:ая|ую|ой|ые|ых|ым|ыми)|лабораторк\w+"
         r"|лаб(?:а|у|ы|е|ой|ам|ах)?|лр(?=\s*(?:№|-?\d)))|(?-i:ЛР)"
-        r"|lab(?:oratory)?\s+(?:reports?|works?|assignments?|exercises?|sessions?|sheets?)|laborator(?:y|ies)|labs?",
+        r"|lab(?:oratory)?\s+(?:reports?|works?|assignments?|exercises?|sessions?|sheets?)|laborator(?:y|ies)|labs?|зертханалық\s+жұмыс\w*",
     ),
     (
         "essay",
         "assignment",
         r"(?:(?:argumentative|reflective|research|persuasive|analytical|comparative|critical|short|final|expository|source|in-class)\s+)*essays?(?:\s+(?:outline|draft|plan|proposal))?"
-        r"|(?:(?:research|term|position|response|reaction|reflection|short|final|seminar|analysis)\s+)+papers?(?:\s+(?:outline|draft|proposal))?|papers?(?=\s*#?\d)"
+        r"|(?:(?:research|term|position|response|reaction|reflection|short|final|seminar|analysis)\s+)+papers?(?:\s+(?:outline|draft|proposal))?|papers?(?=\s*#?\d|\s*\([^()]*(?:pages?|words)|\s+(?:is|are)\s+due)|papers(?=\s*$)|(?:(?<=first )|(?<=second )|(?<=third )|(?<=fourth )|(?<=each )|(?<=two )|(?<=three ))papers?"
+        r"|(?:(?:paper|reading|article|chapter|weekly)\s+)+summar(?:y|ies)|(?:(?:case|policy|response|briefing)\s+)+memos?|memos?(?=\s*#?\d)"
         r"|(?:weekly\s+|reading\s+)?(?:reflections?|responses?)(?=\s*(?:#?\d|$|[(:,;.—–-]|due|papers?))|annotated\s+bibliograph(?:y|ies)|literature\s+review|book\s+review"
         r"|(?:first|second|rough|final|full|complete)\s+drafts?|drafts?(?=\s*#?\d)|thesis\s+statement|(?:writing\s+)?portfolios?|peer\s+reviews?"
         r"|(?:(?:аналитическ\w+|аргументативн\w+|итогов\w+)\s+)?эссе|реферат(?:а|у|ом|е|ы|ов)?|рецензи[яиюей]+|сочинени[еяйюм]+|портфолио",
@@ -37,46 +38,52 @@ _FAMILIES: tuple[tuple[str, str, str], ...] = (
     (
         "project",
         "project",
-        r"(?:(?:final|term|group|course|capstone|team|semester|research|individual|mini)[\s-]+)*projects?(?:\s+(?:proposals?|reports?|milestones?|checkpoints?|plans?|drafts?|phases?|parts?|updates?|submissions?))?"
+        r"(?:(?:final|term|group|course|capstone|team|semester|research|individual|mini)[\s-]+)*projects?(?:\s+(?:proposals?|reports?|milestones?|checkpoints?|plans?|drafts?|outlines?|phases?|parts?|updates?|submissions?))?"
         r"|(?:(?:группов\w+|итогов\w+|командн\w+|финальн\w+|индивидуальн\w+|исследовательск\w+|семестров\w+)\s+)*(?:курсов\w+\s+)?проект(?:а|у|ом|е|ы|ов|ам|ах)?"
-        r"|курсов\w+\s+(?:работ\w+|проект\w*)|курсов(?:ая|ую|ой|ик|ика|ые)",
+        r"|курсов\w+\s+(?:работ\w+|проект\w*)|курсов(?:ая|ую|ой|ик|ика|ые)|чек-?по[ий]нт\w*(?:\s+проект\w*)?|checkpoints?(?=\s*#?\d)"
+        r"|курстық\s+(?:жұмыс|жоба)\w*|(?:(?:топтық|қорытынды|жеке)\s+)*жоба(?:сы|ны|сын|лар|лары)?",
     ),
     (
         "midterm",
         "exam",
         r"(?:(?:online|written|oral|first|second)\s+)?mid[\s-]?(?:terms?|semester|sem)(?:\s+(?:exam(?:ination)?s?|tests?|assessments?))?|мидтерм\w*"
         r"|промежуточн\w+\s+(?:экзамен\w*|аттестаци\w+|контрол\w+|тест\w*)|рубежн\w+\s+(?:контрол\w+|аттестаци\w+|тест\w*|экзамен\w*)|рубежк\w+"
-        r"|рк(?=\s*(?:№|-?\s?\d))",  # on its own "РК" is the Republic of Kazakhstan
+        r"|рк(?=\s*(?:№|-?\s?\d))"  # on its own "РК" is the Republic of Kazakhstan
+        r"|end[\s-]?terms?(?:\s+(?:exam(?:ination)?s?|tests?|assessments?))?|(?:(?:first|second|1st|2nd|interim|mid-?term)\s+)?attestations?(?=\s*(?:#?\d|$|[|/,:;.()—–-]))|(?:1st|2nd)\s?att\b"
+        r"|(?-i:СОЧ|ТЖБ|SAT)(?=\s*(?:№|-?\d|$|[|,:;.(—–-]))|суммативн\w+\s+оценивани\w+\s+за\s+(?:\w+\s+)?четверт\w+|межсессионн\w+\s+аттестаци\w+|контрольн\w+\s+точк\w+(?=\s*(?:№|\d))|(?-i:КТ|АБ|RK|МТ)(?=\s*(?:№|-?\s?\d))"
+        r"|аралық\s+(?:бақылау|аттестаци|аттестатта|емтихан)\w*",
     ),
     (
         "final",
         "exam",
         r"(?:comprehensive\s+|cumulative\s+)?final\s+(?:exam(?:ination)?s?|tests?|assessments?)|(?:финальн\w+|итогов\w+)\s+(?:экзамен\w*|контрол\w+|аттестаци\w+|тест\w*)"
-        r"|finals?(?=\s*(?:$|[|,:;.(—–-]|\d|is\b|will\b|on\b|at\b))",
+        r"|finals?(?=\s*(?:$|[|,:;.(—–-]|\d|is\b|will\b|on\b|at\b))|қорытынды\s+(?:бақылау|емтихан|аттестаци|аттестатта)\w*",
     ),
     (
         "exam",
         "exam",
-        r"(?:(?:written|oral|state)\s+)?exam(?:ination)?s?|(?:(?:письменн\w+|устн\w+|государственн\w+)\s+)?экзамен(?:а|у|ом|е|ы|ов|ам|ами|ах)?|экз(?=\.|\b)"
-        r"|(?:диф(?:ференцированн\w+)?\.?\s*)?зач[её]т(?:а|у|ом|е|ы|ов)?|коллоквиум(?:а|у|ом|е|ы|ов)?|colloqui(?:um|a)",
+        r"(?:(?:written|oral|state|take-?home)\s+)?exam(?:ination)?s?|(?:(?:письменн\w+|устн\w+|государственн\w+)\s+)?экзамен(?:а|у|ом|е|ы|ов|ам|ами|ах)?|экз(?=\.|\b)"
+        r"|(?:диф(?:ференцированн\w+)?\.?\s*)?зач[её]т(?:а|у|ом|е|ы|ов)?|коллоквиум(?:а|у|ом|е|ы|ов)?|colloqui(?:um|a)|емтихан\w*|сынақ(?:тар)?|(?-i:ОСПЭ|ОСКЭ|OSCE|OSPE)",
     ),
     (
         "quiz",
         "quiz",
         r"(?:(?:reading|pop|weekly|online|vocabulary|short|moodle|in-class|map)\s+)*quiz(?:zes)?|(?:(?:unit|chapter|class|in-class|progress|vocabulary|online)\s+)?tests?(?=\s*(?:#|№|\d|$|[|,:;.(—–-]|on\b|is\b|will\b|due\b|at\b))"
-        r"|(?:мини-?)?контрольн\w+\s+(?:работ\w*|раб\.)|контрольн(?:ая|ую|ые)(?!\s+(?:сумм|вопрос|точк|цифр|групп|закуп|мероприят|недел|лист|панел|срок|карт|задани|провер))|к/р|(?-i:КР)(?=\s*(?:№|-?\d|$|[|,:;(—–-]))|кр(?=\s*(?:№|-?\d))|квиз(?:а|у|ом|е|ы|ов)?"
-        r"|(?:(?:мини|онлайн|экспресс)-?\s?|итогов\w+\s+)?тест(?:а|у|ом|е|ы|ов|ам|ах|ирование|ирования|ированию)?|диктант(?:а|у|ы|ов)?",
+        r"|(?:мини-?)?контрольн\w+\s+(?:работ\w*|раб\.)|контрольн(?:ая|ую|ые)(?!\s+(?:сумм|вопрос|точк|цифр|групп|закуп|мероприят|недел|лист|панел|срок|карт|задани|провер))|к/р|(?-i:КР)(?=\s*(?:№|-?\d|$|[|,:;(—–-]))|кр(?=\s*(?:№|-?\d)|\s+по\s)|квиз(?:а|у|ом|е|ы|ов)?"
+        r"|(?:(?:мини|онлайн|экспресс)-?\s?|итогов\w+\s+)?тест(?:а|у|ом|е|ы|ов|ам|ах|ирование|ирования|ированию)?|диктант(?:а|у|ы|ов)?|бақылау\s+жұмыс\w*|(?-i:СОР|БЖБ|SAU)(?=\s*(?:№|-?\d|$|[|,:;.(—–-]))|суммативн\w+\s+оценивани\w+\s+за\s+раздел\w*",
     ),
     (
         "homework",
         "assignment",
         r"home[\s-]?works?|hws?(?=\b|\d)|home\s+assignments?|(?:problem|exercise)\s+sets?|(?:(?:exercise|problem|homework)\s+)?sheets?(?=\s*#?\d)|p-?sets?(?=\b|\d)|ps(?=\s?#?\d)"
-        r"|(?:письменн\w+\s+)?домашн\w+\s+(?:задани\w+|работ\w*|контрольн\w+)|домашк\w+|дз(?=\b|\d)|д/з|д\.\s?з\.|дом\.\s*(?:зад|раб)\w*\.?",
+        r"|(?:письменн\w+\s+)?домашн\w+\s+(?:задани\w+|работ\w*|контрольн\w+)|домашк\w+|дз(?=\b|\d)|д/з|д\.\s?з\.|дом\.\s*(?:зад|раб)\w*\.?|үй\s+(?:тапсырма|жұмыс)\w*",
     ),
     (
         "srs",
         "assignment",
-        r"сам(?:остоятельн\w+|\.)\s+раб(?:от\w*|\.)(?:\s+(?:студент\w*|обучающ\w+))?|(?-i:СРСП|СРС|СРОП|СРО)(?=\b|\d)|срсп?(?=\s*(?:№|-?\d))|независим\w+\s+работ\w+",
+        r"сам(?:остоятельн\w+|\.)\s+раб(?:от\w*|\.)(?:\s+(?:студент\w*|обучающ\w+))?|(?-i:СРСП|СРС|СРОП|СРО)(?=\b|\d)|срсп?(?=\s*(?:№|-?\d))|независим\w+\s+работ\w+"
+        r"|(?-i:СОӨЖ|ОСӨЖ|СӨЖ|БӨЖ)(?=\b|\d)|(?-i:SIWT|SIST|TSIS|IWST|IWSP|SIW|SIS|IWS)(?=\s*(?:#|№|-?\s?\d|$|[|/,:;.()—–-]))"
+        r"|(?:students?\W{0,2}s?\s+)?independent\s+(?:study|work)(?:\s+of\s+(?:the\s+)?students?)?|(?:(?:студент\w*|алушы\w*)\s+)?өзіндік\s+жұмыс\w*",
     ),
     (
         "discussion",
@@ -88,7 +95,7 @@ _FAMILIES: tuple[tuple[str, str, str], ...] = (
         "assignment",
         r"(?:(?:programming|written|individual|group|coding|weekly|graded|practical)\s+)*assignments?|coursework|worksheets?|case\s+stud(?:y|ies)|(?:graded\s+)?exercises?(?=\s*#?\d)"
         r"|(?-i:ИДЗ|РГР|ТР|РГЗ)(?=\b|\d)|(?:индивидуальн\w+|письменн\w+|практическ\w+|контрольн\w+|группов\w+|творческ\w+|расч[её]тн\w+)\s+(?:домашн\w+\s+)?задани\w+"
-        r"|расч[её]тно-графическ\w+\s+(?:работ\w*|задани\w*)|типов\w+\s+расч[её]т\w*|практическ\w+\s+работ\w+|кейс(?:а|у|ом|е|ы|ов)?|задани(?:е|я|й|ю|ям|ях)",
+        r"|расч[её]тно-графическ\w+\s+(?:работ\w*|задани\w*)|типов\w+\s+расч[её]т\w*|практическ\w+\s+работ\w+|кейс(?:а|у|ом|е|ы|ов)?|задани(?:е|я|й|ю|ям|ях)|тапсырма(?:сы|ны|сын|лар|лары|ларды)?",
     ),
     ("report", "assignment", r"(?:(?:progress|technical|final|field|written)\s+)*reports?(?=\s*(?:#?\d|$|[|,:;.(—–-]|(?:due|on|is|are|must|will|should)\b))|отч[её]т(?:а|у|ом|е|ы|ов)?"),
     (
@@ -108,7 +115,7 @@ _PATTERN = re.compile(
 # Graded parts of a course that are not separate pieces of work.
 _PRESENCE = re.compile(
     r"\b(?:participation|attendance|engagement|class\s?work|in-class\s+work|посещаемост\w+|посещени\w+|активност\w+|участи\w+"
-    r"|работ\w+\s+(?:на|в)\s+(?:заняти\w+|семинар\w+|аудитори\w+|пар\w+|класс\w+)|аудиторн\w+\s+работ\w+)\b",
+    r"|работ\w+\s+(?:на|в)\s+(?:заняти\w+|семинар\w+|аудитори\w+|пар\w+|класс\w+)|аудиторн\w+\s+работ\w+|(?:сабаққа\s+)?қатысу\w*|белсенділі\w+)\b",
     re.IGNORECASE,
 )
 
@@ -123,7 +130,9 @@ _NUMBER_AFTER = re.compile(
 )
 _NUMBER_LIST = re.compile(rf"(?:\s*(?:,|&|\band\b|\bи\b)\s*(?:#|№)?\s*(\d{{1,2}}){_UNIT_AHEAD})", re.IGNORECASE)
 _NUMBER_BEFORE = re.compile(
-    rf"(?:(?P<ord>\b(?:{'|'.join(ORDINALS)})\w{{0,3}})|(?<![\w.,:/-])(?P<n>\d{{1,2}})\s?-?\s?(?:st|nd|rd|th|й|я|е|ый|ой|ая|ое|ую|го))\s+$", re.IGNORECASE
+    rf"(?:(?P<ord>\b(?:{'|'.join(ORDINALS)})\w{{0,3}})|(?<![\w.,:/-])(?P<n>\d{{1,2}})\s?-?\s?(?:st|nd|rd|th|й|я|е|ый|ой|ая|ое|ую|го|[іы]?н?ш[іы]))\s+$"
+    r"|(?<![\w.,:/-])(?P<bare>\d)-$",  # "1-аралық бақылау"
+    re.IGNORECASE,
 )
 _COUNT_BEFORE = re.compile(
     r"(?:(?<![\w.,:/№#-])(\d{1,2})|\b(two|three|four|five|six|seven|eight|nine|ten|twelve|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|двенадцать))"
@@ -188,13 +197,26 @@ def find_work(text: str) -> list[Work]:
             before = _NUMBER_BEFORE.search(text, floor, start)
             if before:
                 word = (before["ord"] or "").casefold()
-                n = int(before["n"]) if before["n"] else next((v for k, v in ORDINALS.items() if word.startswith(k)), 0)
+                n = int(before["n"] or before["bare"]) if before["n"] or before["bare"] else next((v for k, v in ORDINALS.items() if word.startswith(k)), 0)
                 if n:
                     numbers, start = (n,), before.start()
             elif counted := _COUNT_BEFORE.search(text, floor, start):
                 count = int(counted[1]) if counted[1] else _COUNTS[counted[2].casefold()]
         out.append(Work(start, end, family, KIND_OF[family], numbers, count, text[start:end]))
     return out
+
+
+# СРСП, СОӨЖ, SIST: hours with the teacher. What is handed in there is named after the label.
+_CONSULTATION = re.compile(
+    r"^\W*(?:(?-i:СРСП|СРОП|СРМП|СОӨЖ|ОСӨЖ|БОӨЖ|SIWT|SIST|TSIS|IWST|IWSP)|консультаци\w+|consultations?)(?:\b|(?=\d))\s*(?:№|#)?\s*(?:\d{1,2}(?:\s*[-–,]\s*\d{1,2})?)?\s*[.:)—–-]*\s*",
+    re.IGNORECASE,
+)
+
+
+def after_consultation(text: str) -> str | None:
+    """The rest of "СРСП 2. Приём СРС 1", or None when the text does not start with such a meeting."""
+    m = _CONSULTATION.match(text)
+    return text[m.end() :] if m else None
 
 
 def is_presence(text: str) -> bool:

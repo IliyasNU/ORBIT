@@ -97,6 +97,9 @@ def test_day_first_unless_the_document_proves_otherwise():
         ("09:00–10:15", "09:00-10:15"), ("9.00-10.15", "09:00-10:15"), ("с 9:00 до 10:30", "09:00-10:30"), ("9-11am", "09:00-11:00"),
         ("1:30-2:45 PM", "13:30-14:45"), ("11:30-12:45 PM", "11:30-12:45"), ("9:00 a.m. to 10:15 a.m.", "09:00-10:15"),
         ("в 12:00: 5 февраля", "12:00"), ("12.05-13.05", ""), ("главы 14-16", ""), ("за 2 часа", ""), ("25:00", ""), ("до 15.09", ""),
+        ("13.04 до 23:59", "23:59"),
+        ("13.04 - 18:00", "18:00"),
+        ("9.30-11:00", "09:30-11:00"),
     ],
 )  # fmt: skip
 def test_times(text, expected):
@@ -188,3 +191,18 @@ def test_codes_decide_before_titles():
     assert find_course("Physics", "PHYS 163", courses) is None, "a different code is a different course"
     assert find_course("Chemistry", "CHEM 101", courses) == 3
     assert find_course("Physics", "", courses) is None, "two equally good candidates are no match"
+
+
+def test_kazakh_dates_weekdays_and_weeks():
+    ref = Reference(date(2027, 1, 18), date(2027, 5, 31), date(2027, 1, 18))
+    text = "СӨЖ 1 – 12 ақпан, СӨЖ 2 – 26 наурызға дейін, емтихан 14 мамырда"
+    assert [h.date for h in find_dates(text, ref)] == [date(2027, 2, 12), date(2027, 3, 26), date(2027, 5, 14)]
+    assert [h.days for h in find_weekdays("дүйсенбі 09:00, сәрсенбіде 10:00, жұма")] == [(1,), (3,), (5,)]
+    assert [h.weeks for h in find_weeks("Аралық бақылау 1 – 8 апта")] == [(8,)]
+    assert [h.weeks for h in find_weeks("5-ші апта")] == [(5,)]
+
+
+def test_weeks_that_share_one_noun():
+    assert [h.weeks for h in find_weeks("до пятницы 7-й, 11-й и 14-й недели")] == [(7, 11, 14)]
+    assert [h.weeks for h in find_weeks("На 5-й неделе контрольная, на 10-й — коллоквиум")] == [(5,), (10,)]
+    assert [h.weeks for h in find_weeks("контроль на 8 и 15 неделях")] == [(8, 15)]

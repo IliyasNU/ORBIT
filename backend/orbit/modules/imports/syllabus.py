@@ -20,6 +20,7 @@ from .facts import (
     read_facts,
     season_of,
     season_range,
+    usual_term,
 )
 from .grading import find_grading
 from .literature import find_materials
@@ -43,7 +44,7 @@ def parse_syllabus(
 
     course = find_course(parts, facts, name)
     add_people(course, parts, facts)
-    course.credits = find_credits(parts)
+    course.credits = find_credits(parts, facts)
     course.description = find_description(parts)
 
     term.draft.breaks = find_breaks(parts, ref)
@@ -53,14 +54,23 @@ def parse_syllabus(
         if first:
             term.draft.start = first
             term.draft.end = term.draft.end or max(last for _, last in weeks.spans.values())
+    season = season_of(term.draft.name)
+    if weeks.highest and weeks.monday(1) is None and season and (usual := usual_term(*season, weeks.highest)):
+        weeks.start, weeks.guessed = usual[0], True
+        term.draft.start, term.draft.end = usual[0], term.draft.end or usual[1]
     outline = find_outline(parts, views, weeks, ref)
-    if term.draft.start is None and len(days := sorted(o.date for o in outline if o.date)) >= 3:
-        term.draft.start, term.draft.end = days[0], term.draft.end or days[-1] + timedelta(days=4)
     classes = find_classes(parts, views, ref)
     grading = find_grading(parts, views)
     found = Finder(
         parts, views, weeks, ref, classes, term.draft.breaks, week_headings(parts, ref), russian=is_cyrillic(doc.text[:6000])
     ).run()  # fmt: skip
+    guessed = weeks.guessed
+    if term.draft.start is None and len(days := sorted(o.date for o in outline if o.date)) >= 3:
+        last = days[-1] + timedelta(days=max(0, 4 - days[-1].weekday()))
+        for day in sorted(f.day for f in found if f.day and not f.loose and f.kind != "reading"):
+            if last < day <= last + timedelta(weeks=5):
+                last = day  # work goes on after the last topic; an exam much later does not belong to the teaching
+        term.draft.start, term.draft.end, guessed = days[0], term.draft.end or last, True
     if not course.location and classes and len({c.location for c in classes}) == 1:
         course.location = classes[0].location
 
@@ -69,6 +79,8 @@ def parse_syllabus(
     if grading.components and not grading.balanced:
         warnings.append(DraftWarning(code="weights_not_100", params={"sum": grading.total}))
     warnings += _date_warnings(found, term.draft.start is not None)
+    if guessed:
+        warnings.append(DraftWarning(code="term_guessed", params={"start": term.draft.start.isoformat() if term.draft.start else ""}))
     if unclear := [h for line in doc.lines for h in find_dates(line.text, ref) if h.ambiguous and not h.weak]:
         warnings.append(
             DraftWarning(code="ambiguous_dates", params={"count": len(unclear), "example": unclear[0].date.isoformat()})

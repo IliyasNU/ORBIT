@@ -165,10 +165,18 @@ def starts_new(text: str, previous: str) -> bool:
     return STARTS_DATE.match(text) is not None and _SENTENCE_END.search(previous) is not None
 
 
+# Messengers have no lists: "🔴 ИДЗ 1 — 25.01" is one when several lines start with a pictogram.
+_PICTOGRAM = re.compile(r"^(\s*)(?:(?![☐☑☒✅✔✓])[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF]\ufe0f?\s*)+(?=\S)")
+
+
+def _pictogram_lists(lines: list[str]) -> list[str]:
+    return [_PICTOGRAM.sub(r"\1• ", x) for x in lines] if sum(bool(_PICTOGRAM.match(x)) for x in lines) >= 2 else lines
+
+
 def read_text(text: str) -> Extracted:
     """Read Markdown or plain text, including aligned columns, pasted tables and hard-wrapped paragraphs."""
     text = clean(text)
-    source = _front_matter(text.split("\n"))
+    source = _pictogram_lists(_front_matter(text.split("\n")))
     reader = _TextReader(source)
     reader.run()
     if not any(line.kind == "heading" for line in reader.out.lines):

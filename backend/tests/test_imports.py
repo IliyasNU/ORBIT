@@ -5,12 +5,18 @@ from __future__ import annotations
 import io
 import uuid
 import zipfile
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 from conftest import SAMPLES, signup
-from import_snippets import RU_FORMULA
+from docx import Document
+from docx.oxml import parse_xml
+from import_snippets import ALL, EXPECTED, FORMULAS, KAZAKH_TIMETABLE, RU_FORMULA, summary, word_file
+
+from orbit.modules.imports.classify import classify
+from orbit.modules.imports.extract import extract, read_source
+from orbit.modules.imports.timetable import parse_timetable
 
 TZ = ZoneInfo("Asia/Almaty")
 SYLLABI = (
@@ -372,3 +378,56 @@ def test_sample_keeps_what_the_user_added_to_it(api):
     api.delete_("/api/imports/sample")
     assert [t["id"] for t in api.get_("/api/tasks")] == [mine["id"]]
     assert len(api.get_("/api/courses")) == 1
+
+
+# --- documents the samples do not resemble -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", EXPECTED)
+def test_documents_in_many_forms(name):
+    """The expectations are what a careful person would write down, not what the parser happened to return."""
+    doc = read_source(ALL[name])
+    got = summary(doc)
+    assert {key: got[key] for key in EXPECTED[name]} == EXPECTED[name]
+    assert classify(doc)[0] == "syllabus"
+
+
+@pytest.mark.parametrize("name", EXPECTED)
+def test_the_same_documents_typed_in_word(name):
+    got = summary(extract(f"{name}.docx", word_file(ALL[name])))
+    assert {key: got[key] for key in EXPECTED[name]} == EXPECTED[name]
+
+
+@pytest.mark.parametrize(("formula", "weights"), FORMULAS.items())
+def test_formulas_of_the_final_grade(formula, weights):
+    got = summary(read_source(f"Политика оценивания\n\n{formula}\n"))
+    assert ", ".join(got["weights"]) == weights
+
+
+def test_a_formula_typed_as_a_word_equation():
+    """Equations live in their own markup; without it the formula of most Kazakh syllabi would be empty."""
+    math = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
+    document = Document()
+    document.add_paragraph("Политика оценивания")
+    paragraph = document.add_paragraph("Итоговая оценка = ")
+    paragraph._p.append(
+        parse_xml(
+            f"<m:oMath {math}><m:f><m:num><m:r><m:t>РК1+РК2</m:t></m:r></m:num><m:den><m:r><m:t>2</m:t></m:r></m:den></m:f>"
+            "<m:r><m:t>·0,6+Экзамен·0,4</m:t></m:r></m:oMath>"
+        )
+    )
+    stream = io.BytesIO()
+    document.save(stream)
+    assert summary(extract("equation.docx", stream.getvalue()))["weights"] == ["РК 1 30", "РК 2 30", "Экзамен 40"]
+
+
+def test_kazakh_timetable_keeps_types_and_odd_weeks():
+    doc = read_source(KAZAKH_TIMETABLE)
+    assert classify(doc)[0] == "timetable"
+    draft = parse_timetable(doc, today=date(2027, 1, 18), tz=TZ)
+    assert [(e.weekdays, f"{e.start:%H:%M}", e.title, e.class_type, e.every_weeks, e.first_week, e.teacher) for e in draft.entries] == [
+        ([1], "09:00", "Операциялық жүйелер", "lecture", 1, None, "Жұмабаева Ә.Қ."),
+        ([1], "10:00", "Операциялық жүйелер", "lab", 2, "odd", "Жұмабаева Ә.Қ."),
+        ([3], "12:00", "Физика", "seminar", 2, "even", "Серіков Б.А."),
+        ([5], "09:00", "Ағылшын тілі", "seminar", 1, None, "Smith J."),
+    ]

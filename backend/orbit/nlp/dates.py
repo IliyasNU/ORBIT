@@ -19,6 +19,8 @@ from .text import DASH
 MONTHS_RU = (
     r"январ[ьяе]|янв|феврал[ьяе]|февр?|март[ае]?|мар|апрел[ьяе]|апр|ма[йя]|июн[ьяе]|июн|июл[ьяе]|июл|август[ае]?|авг"
     r"|сентябр[ьяе]|сент?|октябр[ьяе]|окт|ноябр[ьяе]|нояб?|декабр[ьяе]|дек"
+    # Kazakh, with the case endings of "5 ақпанда" and "12 сәуірге дейін"
+    r"|(?:қаңтар|ақпан|наурыз|сәуір|мамыр|маусым|шілде|тамыз|қыркүйек|қазан|қараша|желтоқсан)(?:[дт][ае]н?|[ғгқк][ае]|[дтн][ыі]ң|ы|і)?"
 )
 MONTHS_EN = (
     r"january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept?|october|oct"
@@ -27,21 +29,21 @@ MONTHS_EN = (
 _MONTH_KEYS = {
     key: number
     for number, keys in enumerate(
-        ("янв jan", "фев feb", "мар mar", "апр apr", "май мая may", "июн jun", "июл jul", "авг aug", "сен sep", "окт oct",
-         "ноя nov", "дек dec"),
+        ("янв jan қаң", "фев feb ақп", "мар mar нау", "апр apr сәу", "май мая may мам", "июн jun мау", "июл jul шіл",
+         "авг aug там", "сен sep қыр", "окт oct қаз", "ноя nov қар", "дек dec жел"),
         start=1,
     )
     for key in keys.split()
 }  # fmt: skip
 
 _WEEKDAYS_RU = {
-    1: r"понедельник(?:а|у|ом|е|и|ам|ов|ах)?|пнд?",
-    2: r"вторник(?:а|у|ом|е|и|ам|ов|ах)?|втр?",
-    3: r"сред(?:а|у|ы|е|ой|ам|ах)|срд?",
-    4: r"четверг(?:а|у|ом|е|и|ам|ов|ах)?|чтв?",
-    5: r"пятниц(?:а|у|ы|е|ей|ам|ах)?|птн?",
-    6: r"суббот(?:а|у|ы|е|ой|ам|ах)?|сбт?",
-    7: r"воскресень(?:е|я|ю|ем|ям|ях)|воскресений|вск?",
+    1: r"понедельник(?:а|у|ом|е|и|ам|ов|ах)?|пнд?|дүйсенбі(?:де|ден|ге|сі)?",
+    2: r"вторник(?:а|у|ом|е|и|ам|ов|ах)?|втр?|сейсенбі(?:де|ден|ге|сі)?",
+    3: r"сред(?:а|у|ы|е|ой|ам|ах)|срд?|сәрсенбі(?:де|ден|ге|сі)?",
+    4: r"четверг(?:а|у|ом|е|и|ам|ов|ах)?|чтв?|бейсенбі(?:де|ден|ге|сі)?",
+    5: r"пятниц(?:а|у|ы|е|ей|ам|ах)?|птн?|жұма(?:да|дан|ға|сы)?",
+    6: r"суббот(?:а|у|ы|е|ой|ам|ах)?|сбт?|сенбі(?:де|ден|ге|сі)?",
+    7: r"воскресень(?:е|я|ю|ем|ям|ях)|воскресений|вск?|жексенбі(?:де|ден|ге|сі)?",
 }
 _WEEKDAYS_EN = {
     1: r"mondays?|mon",
@@ -63,7 +65,7 @@ _COMPACT_DAYS = {"m": 1, "t": 2, "tu": 2, "w": 3, "th": 4, "r": 4, "f": 5, "sa":
 ORDINALS = {
     word: n
     for n, words in enumerate(
-        ("перв first", "втор second", "трет third", "четверт четвёрт fourth", "пят fifth", "шест sixth", "седьм seventh",
+        ("перв first бірінш", "втор second екінш", "трет third үшінш", "четверт четвёрт fourth төртінш", "пят fifth", "шест sixth", "седьм seventh",
          "восьм eighth", "девят ninth", "десят tenth", "одиннадцат eleventh", "двенадцат twelfth",
          "тринадцат thirteenth", "четырнадцат fourteenth", "пятнадцат fifteenth", "шестнадцат sixteenth"),
         start=1,
@@ -168,7 +170,7 @@ _ORD = r"(?:\s?(?:st|nd|rd|th)\b|\s?-?\s?(?:го|ого|е|ое)\b)?"
 _JOIN = rf"(?:\s*(?:{DASH}|…|\.\.\.?|,|&)\s*|\s+(?:и|and|to|through|thru|по|до)\s+)"
 _YEAR = (
     rf"(?:(?:\s*,?\s*|-)(?P<y>20\d\d)(?!\d|\s*{DASH}\s*20\d\d|/\d)|\s*'(?P<yy>\d\d)(?!\d))?"
-    r"(?:\s*(?:г\.|года\b|год\b|г\b))?"
+    r"(?:\s*(?:г\.|года\b|год\b|г\b|ж\.|жыл\w*))?"
 )
 _NOT_DAY = r"(?!\d|\s*[:.]\d|\s*%|\s*(?:am|pm|a\.m|p\.m|points?|pts|балл|hours?|hrs?|min|мин|час|pages?|стр)\b)"
 
@@ -214,7 +216,7 @@ _NUMBER_CUE = _i(
 _LABEL_WORD = re.compile(r"(?:[^\W\d_]{2,}|№|#)\.?\s*$")
 # "Лаба 3 – 15 сентября" is a numbered lab and its date, "Каникулы 3 – 15 сентября" is a range.
 _NUMBERED_NOUN = _i(
-    r"(?:№|#|\b(?:лаб\w*|работ\w*|задани\w*|дз|кр|рк|лр|срсп?|тест\w*|квиз\w*|экзамен\w*|контрол\w*|эссе|реферат\w*|проект\w*"
+    r"(?:№|#|\b(?:лаб\w*|работ\w*|задани\w*|и?дз|кр|рк|лр|кт|аб|ргр|ргз|тр|срсп?|сроп?|со?өж|sis|siw|iws|memos?|тапсырма\w*|бақылау\w*|жұмыс\w*|жоба\w*|тест\w*|квиз\w*|экзамен\w*|контрол\w*|эссе|реферат\w*|проект\w*"
     r"|модул\w*|тем\w*|лекци\w*|семинар\w*|заняти\w*|урок\w*|глав\w*|раздел\w*|част\w*|этап\w*|шаг\w*|упражнени\w*|задач\w*"
     r"|отч[её]т\w*|доклад\w*|недел\w*|нед|hws?|homework\w*|labs?|quiz\w*|tests?|exams?|midterms?|finals?|essays?|assignments?"
     r"|projects?|papers?|reports?|weeks?|wk|modules?|topics?|lectures?|lessons?|units?|chapters?|parts?|sections?|steps?|stages?"
@@ -548,6 +550,8 @@ def _range(m: re.Match[str], *, dotted: bool) -> tuple[time, time] | None:
             return None
         if not (sep1 and sep2) and "." in (sep1, sep2):
             return None  # "9-10.5" is a pair of numbers, not a schedule
+        if (sep1, sep2) == (".", ":") and not dotted and _dates_not_times(h1, m1, h1, m1):
+            return None  # "13.04 до 23:59" is a day and the hour until which it lasts
     elif a1 and not a2 and not (sep1 or sep2):
         return None
     first = _clock(int(h1), int(m1 or 0), a1 or a2)
@@ -712,15 +716,20 @@ def _join_weekdays(text: str, singles: list[WeekdayHit]) -> list[WeekdayHit]:
 
 # --- teaching weeks --------------------------------------------------------------------------------
 
-_WEEK_NUMBERS = rf"(\d{{1,2}}(?!\d|[.:]\d)(?:\s*(?:{DASH}|,|&|\band\b|\bto\b|\bи\b|\bпо\b)\s*\d{{1,2}}(?!\d|[.:]\d))*)"
+_ORDINAL_END = r"-?(?:й|я|ой|ая|ю|ую|ей|го)\b"  # "7-й, 11-й и 14-й недели"
+_WEEK_NUMBERS = rf"(\d{{1,2}}(?!\d|[.:]\d)(?:(?:{_ORDINAL_END})?\s*(?:{DASH}|,|&|\band\b|\bto\b|\bи\b|\bпо\b)\s*\d{{1,2}}(?!\d|[.:]\d))*)"
 _WEEKS = (
     _i(rf"\b(?:teaching\s+)?(?:weeks?|wks?)\.?\s*(?:#|№|no\.?\s)?\s*{_WEEK_NUMBERS}"),
     _i(rf"\b(?:учебн\w+\s+)?(?:недел[яиюеь]\w{{0,2}}|нед)\.?\s*(?:№\s*)?{_WEEK_NUMBERS}"),
     _i(rf"(?<![\w.:/-]){_WEEK_NUMBERS}\s*-?\s*(?:я|й|ая|ой|ю|ую|ей|ые|ых|th|st|nd|rd)\s+(?:учебн\w+\s+|teaching\s+)?(?:недел\w+|нед\b\.?|week)"),
-    _i(rf"(?<![\w.:/-]){_WEEK_NUMBERS}\s*-?\s*(?:неделя|неделе|неделю|нед\b\.?)(?!\w)"),
+    _i(rf"(?<![\w.:/-]){_WEEK_NUMBERS}\s*-?\s*(?:неделя|неделе|неделю|неделях|неделям|нед\b\.?)(?!\w)"),
+    _i(rf"(?<!\w)апта(?:да|ның|сы)?\s*(?:№\s*)?{_WEEK_NUMBERS}"),
+    _i(rf"(?<![\w.:/-]){_WEEK_NUMBERS}\s*-?\s*(?:[іы]?н?ш[іы]\s+)?апта\w*"),
     _i(r"\b(?:конц\w*|конец|начал\w*|end\s+of|beginning\s+of)\s+(\d{1,2})\s*(?:недели|нед\b\.?)"),
 )  # fmt: skip
 _WEEK_WORD = _i(rf"\b(?P<w>{'|'.join(ORDINALS)})(?:\w{{0,3}})\s+(?:учебн\w+\s+|teaching\s+)?(?:недел[яиюе]\w?|week)\b")
+# "На 5-й неделе контрольная, на 10-й — коллоквиум": the second number repeats the noun of the first.
+_SAME_NOUN = _i(r"\bна\s+(\d{1,2})\s*-?\s*(?:й|ой|ей)\b(?=\s*(?:[—–,.;]|-\s|$|и\s))")
 _LABEL_THEN_WEEK = re.compile(rf"\d{{1,2}}\s+{DASH}\s+(?=\d)")
 MAX_WEEK = 30
 
@@ -738,6 +747,9 @@ def find_weeks(text: str) -> list[WeekHit]:
             if weeks and not any(start < h.end and m.end() > h.start for h in hits):
                 end = m.end() if text[m.end() - 1 : m.end()] != " " else m.end() - 1
                 hits.append(WeekHit(start, end, weeks))
+    for m in _SAME_NOUN.finditer(text) if hits else ():
+        if 1 <= int(m[1]) <= MAX_WEEK and not any(m.start() < h.end and m.end() > h.start for h in hits):
+            hits.append(WeekHit(m.start(), m.end(), (int(m[1]),)))
     for m in _WEEK_WORD.finditer(text):
         if not any(m.start() < h.end and m.end() > h.start for h in hits):
             hits.append(WeekHit(m.start(), m.end(), (ORDINALS[m["w"].casefold()],)))
@@ -745,6 +757,7 @@ def find_weeks(text: str) -> list[WeekHit]:
 
 
 def _week_numbers(listed: str) -> tuple[int, ...]:
+    listed = re.sub(_ORDINAL_END, "", listed)
     values = _numbers(listed)
     if len(values) == 2 and _is_span(listed) and values[0] < values[1]:
         values = list(range(values[0], values[1] + 1))

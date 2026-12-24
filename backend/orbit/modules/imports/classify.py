@@ -63,7 +63,7 @@ def classify(doc: Extracted, name: str = "") -> tuple[ImportKind, float]:
             scores[kind] += 1.2 if kind != "notes" else 0.3
 
     # Timetable: weekdays crossed with times.
-    grids = sum(_day_columns(t) is not None or len(_read_list(t)) >= 4 or bool(_read_transposed(t)) for t in doc.tables[:12] if len(t.rows) >= 2)
+    grids = sum((_day_columns(t) is not None and any(find_times(c, dotted=True) for r in t.rows for c in r)) or len(_read_list(t)) >= 4 or bool(_read_transposed(t)) for t in doc.tables[:12] if len(t.rows) >= 2)
     timed = sum(bool(find_weekdays(x.text)) and any(t.until for t in find_times(x.text)) for x in doc.lines[:200] if x.kind != "row")
     ranges = sum(any(t.until for t in find_times(x.text)) for x in doc.lines[:200] if x.kind != "row")
     days = sum(bool(find_weekdays(x.text)) and len(x.text) < 25 for x in doc.lines[:200] if x.kind != "row")
@@ -74,6 +74,8 @@ def classify(doc: Extracted, name: str = "") -> tuple[ImportKind, float]:
         scores["syllabus"] += weight * bool(pattern.search(text))
     scores["syllabus"] += 1.0 * (percents >= 3) + 0.8 * bool(CODE.search(head)) + min(1.5, 0.3 * sum(bool(find_work(x.text)) for x in doc.lines[:150]))
     dated = sum(bool(find_work(x.text)) and bool(find_dates(x.text, _ANY)) for x in doc.lines[:200])
+    # "Подгруппа | ЛР 1 | ЛР 2 | ЛР 3" with the dates in the rows below
+    dated += sum(3 for t in doc.tables[:12] if any(len(find_work(" | ".join(r))) >= 2 for r in t.rows[:2]) and any(len(find_dates(" | ".join(r), _ANY)) >= 2 for r in t.rows[1:]))
     scores["syllabus"] += 2.2 * (dated >= 3) + 1.0 * (percents >= 3 and bool(_COURSE_LABEL.search(head)))
     if scores["syllabus"] < 4 and grids:
         scores["syllabus"] *= 0.6

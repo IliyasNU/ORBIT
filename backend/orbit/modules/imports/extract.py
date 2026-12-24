@@ -129,6 +129,7 @@ def _check_archive(data: bytes) -> None:
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _R_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+_M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"  # grading formulas are often typed as equations
 
 
 def _read_docx(data: bytes) -> Extracted:
@@ -196,8 +197,14 @@ class _DocxReader:
         def walk(node: Any) -> None:
             for child in node.iterchildren():
                 tag = child.tag
-                if tag == W + "t":
+                if tag in (W + "t", _M + "t"):
                     chunks.append(child.text or "")
+                elif tag == _M + "f":
+                    for name, before, after in (("num", "(", ")/"), ("den", "", "")):
+                        chunks.append(before)
+                        if (piece := child.find(_M + name)) is not None:
+                            walk(piece)
+                        chunks.append(after)
                 elif tag in (W + "tab", W + "ptab"):
                     chunks.append("\t")
                 elif tag in (W + "br", W + "cr"):
