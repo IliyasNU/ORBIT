@@ -132,7 +132,7 @@ def complete_task(task_id: uuid.UUID, user: Turn, db: Db) -> CompletionOut:
 
 @router.post("/tasks/{task_id}/reopen")
 def reopen_task(task_id: uuid.UUID, body: ReopenIn, user: Turn, db: Db) -> TaskOut:
-    task = service.reopen(db, user, owned(db, Task, task_id, user.id), body.restore, body.remove_task_id)
+    task = service.reopen(db, user, owned(db, Task, task_id, user.id), body.restore, body.remove_task_id, body.subtasks)
     db.commit()
     return service.task_out(db, user, task)
 

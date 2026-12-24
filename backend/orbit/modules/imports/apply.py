@@ -9,7 +9,7 @@ from collections.abc import Iterable, Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from orbit.core import clock
@@ -500,8 +500,9 @@ def _same_task(task: Task, item: ItemDraft) -> bool:
 # --- undo ------------------------------------------------------------------------------------------
 
 
-def undo(db: Session, user: User, row: Import) -> tuple[dict[str, int], dict[str, list[str]]]:
-    """Remove exactly what the import created. Rows that something else is built upon stay.
+def undo(db: Session, user: User, row: Import, *, everything: bool = False) -> tuple[dict[str, int], dict[str, list[str]]]:
+    """Remove exactly what the import created. Rows that something else is built upon stay, and so does work that has been
+    done: the button is still there at the end of a semester, when these tasks carry results. `everything` takes those too.
 
     Returns how many rows were kept, and which of them only other imports still need: they go together with the last
     of those imports, so undoing everything leaves nothing behind.
@@ -512,10 +513,15 @@ def undo(db: Session, user: User, row: Import) -> tuple[dict[str, int], dict[str
     kept: dict[str, int] = defaultdict(int)
     shared: dict[str, list[str]] = defaultdict(list)
     tasks = created.get("tasks", set())
+    if tasks and not everything:
+        spent = select(TimeEntry.task_id).where(TimeEntry.task_id.in_(tasks))
+        touched = or_(Task.completed_at.is_not(None), Task.score.is_not(None), Task.id.in_(spent))
+        done = set(db.scalars(select(Task.id).where(Task.id.in_(tasks), Task.user_id == user.id, touched)))
+        tasks -= done  # they stay, so the course and the stage they belong to do as well
+        if done:
+            kept["tasks"] = len(done)
     if tasks:
-        # Time already spent, own subtasks and own materials belong to the user, not to the import.
-        for entry in db.scalars(select(TimeEntry).where(TimeEntry.task_id.in_(tasks))):
-            entry.task_id = None
+        # Own subtasks and own materials belong to the user, not to the import.
         for sub in db.scalars(select(Task).where(Task.parent_id.in_(tasks), Task.id.not_in(tasks))):
             sub.parent_id = None
         for material in db.scalars(select(Material).where(Material.task_id.in_(tasks), Material.id.not_in(created.get("materials", {uuid.uuid4()})))):
@@ -586,14 +592,11 @@ def _in_use(db: Session, table: str, obj: Any, created: dict[str, set[uuid.UUID]
     if table == "pages":
         return obj.version > 1 or others(Page, Page.parent_id, "pages")
     if table == "components":
-        return others(Task, Task.component_id, "tasks") and db.get(Course, obj.course_id) is not None and not _going(created, obj.course_id)
+        course = db.get(Course, obj.course_id)
+        return others(Task, Task.component_id, "tasks") and course is not None and _in_use(db, "courses", course, created)
     if table == "milestones":
         return others(Task, Task.milestone_id, "tasks")
     return False
-
-
-def _going(created: dict[str, set[uuid.UUID]], course_id: uuid.UUID) -> bool:
-    return course_id in created.get("courses", set())
 
 
 def _revert_changes(db: Session, user: User, changes: Sequence[dict[str, Any]]) -> None:

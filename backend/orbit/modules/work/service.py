@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from orbit.core import clock
 from orbit.core.db import check_ref, live, owned
 from orbit.core.errors import OrbitError
-from orbit.core.rrules import next_after
+from orbit.core.rrules import next_after, one_less
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.preferences import Preferences
 from orbit.modules.accounts.service import prefs as user_prefs
@@ -321,32 +321,41 @@ def finish_task(db: Session, user: User, task: Task, status: str = "done") -> tu
 
 
 def _spawn_next(db: Session, user: User, task: Task) -> Task | None:
-    today = clock.today(user_prefs(user).timezone)
+    """The next occurrence of a repeating task, with its checklist and its reminders."""
+    from orbit.modules.notifications.reminders import carry_over
+
+    timezone = user_prefs(user).timezone
+    today = clock.today(timezone)
     base = task.due_date or today
     moment = next_after(
         task.rrule or "",
         datetime.combine(base, task.due_time or time(0)),
         datetime.combine(max(base, today - timedelta(days=1)), time(23, 59, 59)),
+        timezone,
     )
-    if moment is None:
+    rule = one_less(task.rrule or "")
+    if moment is None or rule is None:
         return None
     # One open occurrence at a time: undoing and redoing completion must not multiply tasks.
     twin = db.scalar(
         live(Task, user.id).where(
-            Task.title == task.title, Task.rrule == task.rrule, Task.status.in_(OPEN), Task.due_date == moment.date()
+            Task.title == task.title, Task.rrule == rule, Task.status.in_(OPEN), Task.due_date == moment.date()
         )
     )
     if twin:
         return twin
     keep = {
         "title", "notes", "kind", "priority", "due_time", "duration_min", "location", "estimate_min", "auto_plan",
-        "energy", "area_id", "course_id", "component_id", "project_id", "milestone_id", "goal_id", "rrule",
-        "position", "window",
+        "energy", "area_id", "course_id", "component_id", "project_id", "milestone_id", "goal_id", "position", "window",
     }  # fmt: skip
     start = moment.date() - (base - task.start_date) if task.start_date else None
-    copy = Task(user_id=user.id, tags=list(task.tags), due_date=moment.date(), start_date=start, **{k: getattr(task, k) for k in keep})
+    copy = Task(user_id=user.id, tags=list(task.tags), rrule=rule, due_date=moment.date(), start_date=start, **{k: getattr(task, k) for k in keep})
     db.add(copy)
     db.flush()
+    steps = keep - {"due_time", "milestone_id"}
+    for sub in db.scalars(live(Task, user.id).where(Task.parent_id == task.id).order_by(Task.position)):
+        db.add(Task(user_id=user.id, parent_id=copy.id, milestone_id=copy.milestone_id, tags=list(sub.tags), **{k: getattr(sub, k) for k in steps}))
+    carry_over(db, user, task, copy)
     _sync_context(db, copy)
     return copy
 
@@ -354,6 +363,7 @@ def _spawn_next(db: Session, user: User, task: Task) -> Task | None:
 def complete(db: Session, user: User, task: Task) -> CompletionOut:
     if task.status == "done":
         return CompletionOut(task=task_out(db, user, task), released=[], released_min=0, unblocked=[])
+    steps = list(db.scalars(live(Task, user.id).where(Task.parent_id == task.id, Task.status.in_(OPEN)).with_only_columns(Task.id)))
     follow_up, released = finish_task(db, user, task)
     unblocked = _newly_available(db, user, task.id)
     return CompletionOut(
@@ -362,6 +372,7 @@ def complete(db: Session, user: User, task: Task) -> CompletionOut:
         released=[ReleasedBlock(start_at=b.start_at, end_at=b.end_at, pinned=b.pinned) for b in released],
         released_min=sum(int((b.end_at - b.start_at).total_seconds() // 60) for b in released),
         unblocked=unblocked,
+        closed=steps,
     )
 
 
@@ -380,10 +391,12 @@ def _newly_available(db: Session, user: User, done_id: uuid.UUID) -> list[uuid.U
 
 
 def reopen(
-    db: Session, user: User, task: Task, restore: Iterable[ReleasedBlock], remove_task_id: uuid.UUID | None
+    db: Session, user: User, task: Task, restore: Iterable[ReleasedBlock], remove_task_id: uuid.UUID | None, subtasks: Iterable[uuid.UUID] = ()
 ) -> Task:
     task.status = "todo"
     task.completed_at = None
+    for sub in db.scalars(live(Task, user.id).where(Task.parent_id == task.id, Task.id.in_(list(subtasks)))):
+        sub.status, sub.completed_at = "todo", None
     _sync_context(db, task)
     for b in restore:
         if b.end_at > b.start_at:

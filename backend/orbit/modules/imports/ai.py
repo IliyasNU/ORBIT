@@ -309,7 +309,17 @@ def _merge_outline(old: OutlineDraft, new: Any, quotes: _Quotes) -> OutlineDraft
         }
         for i, s in enumerate(new.stages)
     ])  # fmt: skip
+    _keep_order(old, draft)
     return _checked(draft)
+
+
+def _keep_order(old: OutlineDraft, draft: OutlineDraft) -> None:
+    """The model is not asked what comes after what, so the order the rules have found is carried over by name."""
+    names = {s.key: fold(s.title) for stage in old.stages for s in stage.steps}
+    after = {names[s.key]: [names[d] for d in s.depends_on if d in names] for stage in old.stages for s in stage.steps if s.depends_on}
+    keys = {fold(s.title): s.key for stage in draft.stages for s in stage.steps}
+    for step in (s for stage in draft.stages for s in stage.steps):
+        step.depends_on = [keys[name] for name in after.get(fold(step.title), []) if name in keys and keys[name] != step.key]
 
 
 _MERGE: dict[type, Callable[[Any, Any, _Quotes], AnyDraft | None]] = {

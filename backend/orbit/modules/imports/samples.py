@@ -315,7 +315,7 @@ def remove(db: Session, user: User) -> None:
     db.execute(delete(PlanBlock).where(PlanBlock.user_id == user.id, PlanBlock.task_id.in_(tasks)))
     for item in imports:
         if item.status == "applied":
-            service.undo_import(db, user, item)
+            service.undo_import(db, user, item, everything=True)
     for table, model in (("proposals", Proposal), ("entries", TimeEntry), ("blocks", PlanBlock), ("wishes", WishItem), ("habits", Habit), ("goals", Goal)):
         if ids.get(table):
             db.execute(delete(model).where(model.user_id == user.id, model.id.in_(ids[table])))

@@ -35,6 +35,29 @@ def test_recurring_task_creates_exactly_one_next(api):
     assert len(api.get_("/api/tasks")) == 1
 
 
+def test_the_next_occurrence_has_the_same_checklist_and_reminders(api):
+    t = task(api, "Уборка", due_date="2027-01-20", due_time="18:00", rrule="FREQ=WEEKLY;COUNT=3")
+    step = task(api, "Кухня", parent_id=t["id"])
+    task(api, "Окна", parent_id=t["id"])
+    api.post_(f"/api/tasks/{step['id']}/complete")
+    api.post_("/api/reminders", {"task_id": t["id"], "before_min": 60})
+    api.post_("/api/reminders", {"task_id": t["id"], "title": "Купить средство", "remind_at": "2027-01-19T12:00:00+05:00"})
+    out = api.post_(f"/api/tasks/{t['id']}/complete")
+    after = out["next_task"]["id"]
+    assert out["next_task"]["due_date"] == "2027-01-27" and len(out["closed"]) == 1
+    steps = api.get_("/api/tasks", params={"parent_id": after})
+    assert [(s["title"], s["status"]) for s in steps] == [("Кухня", "todo"), ("Окна", "todo")]
+    pending = [r for r in api.get_("/api/reminders") if r["task_id"] == after]
+    assert sorted(r["remind_at"][:16] for r in pending) == ["2027-01-26T07:00", "2027-01-27T12:00"]
+    # Undoing brings back exactly what was there, including the step that had still been open.
+    api.post_(f"/api/tasks/{t['id']}/reopen", {"remove_task_id": after, "subtasks": out["closed"]})
+    assert [(s["title"], s["status"]) for s in api.get_("/api/tasks", params={"parent_id": t["id"], "status": "all"})] == [("Кухня", "done"), ("Окна", "todo")]
+    for due in ("2027-01-27", "2027-02-03", None):
+        follow = api.post_(f"/api/tasks/{t['id']}/complete")["next_task"]
+        assert (follow and follow["due_date"]) == due, "three times and not one more"
+        t = follow
+
+
 def test_long_overdue_recurring_task_skips_missed_dates(api):
     t = task(api, "Отчёт", due_date="2026-12-07", rrule="FREQ=WEEKLY;BYDAY=MO")
     assert api.post_(f"/api/tasks/{t['id']}/complete")["next_task"]["due_date"] == "2027-01-18"

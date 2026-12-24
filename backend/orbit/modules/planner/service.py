@@ -313,7 +313,9 @@ def _snapshot(b: PlanBlock) -> dict:
 
 def undo(db: Session, user: User, proposal: Proposal) -> Proposal:
     """Return to the plan as it was before applying. Work confirmed since then is left alone."""
-    if proposal.status != "applied":
+    # A later plan was built on this one: bringing back what was there before it would leave a mixture of both.
+    later = select(Proposal.id).where(Proposal.user_id == user.id, Proposal.status == "applied", Proposal.decided_at > proposal.decided_at)
+    if proposal.status != "applied" or db.scalar(later.limit(1)):
         raise Conflict("proposal_closed")
     open_tasks = set(db.scalars(live(Task, user.id).with_only_columns(Task.id).where(Task.status.in_(work.OPEN))))
     live_habits = set(db.scalars(live(Habit, user.id).with_only_columns(Habit.id)))

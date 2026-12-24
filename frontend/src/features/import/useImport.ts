@@ -36,9 +36,10 @@ export function useImportFlow() {
   const revert = async (rows: ImportItem[]) => {
     try {
       // Later documents may build on courses created by earlier ones, so they are taken back first.
-      for (const x of [...rows].reverse()) await undo.mutateAsync(x.id)
+      let kept = 0
+      for (const x of [...rows].reverse()) kept += (await undo.mutateAsync(x.id)).result?.kept?.tasks ?? 0
       setApplied([])
-      toast.show(t().imports.undone)
+      toast.show(t().imports.undone, kept ? t().imports.undoneKept(kept) : undefined)
     } catch { /* the mutation has already shown what went wrong */ }
   }
   return { items, setItems, read, reading, ready, confirm, applying: apply.isPending, applied, setApplied, revert, flush }

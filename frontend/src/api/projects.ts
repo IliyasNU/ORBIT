@@ -208,7 +208,7 @@ const finish = (id: string) => data(http.POST('/api/tasks/{task_id}/complete', {
 type Finished = Awaited<ReturnType<typeof finish>>
 
 function takeBack(done: Finished[]) {
-  return Promise.all(done.map((out) => data(http.POST('/api/tasks/{task_id}/reopen', { params: { path: { task_id: out.task.id } }, body: { restore: out.released, remove_task_id: out.next_task?.id ?? null } }))))
+  return Promise.all(done.map((out) => data(http.POST('/api/tasks/{task_id}/reopen', { params: { path: { task_id: out.task.id } }, body: { restore: out.released, remove_task_id: out.next_task?.id ?? null, subtasks: out.closed } }))))
 }
 
 export type Move = { task: Task; after: string | null; before: string | null; position: number; column?: Column; milestone?: string | null }

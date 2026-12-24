@@ -163,6 +163,7 @@ def _digest(db: Session, user: User, prefs: Preferences, now: datetime, since: d
         .where(Task.status.in_(work.OPEN), Task.due_date >= today, Task.due_date <= today + timedelta(days=1))
         .order_by(Task.due_date, Task.due_time.nulls_last(), Task.priority.desc())
     ).all()
+    due = [t for t in due if t.id not in {e.task_id for e in events}]  # an exam is among the events already
     text = lang(prefs.locale)
     focus = sum(int((b.end_at - b.start_at).total_seconds() // 60) for b in blocks)
     body = " ".join(filter(None, (_events_line(text, events, tz), _focus_line(text, focus), _due_line(text, due, today))))

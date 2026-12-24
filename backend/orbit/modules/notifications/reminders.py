@@ -133,6 +133,24 @@ def create(
     return row
 
 
+def carry_over(db: Session, user: User, old: Task, new: Task) -> None:
+    """The next occurrence of a repeating task is announced in the same way as the one before."""
+    zone_name = user_prefs(user).timezone
+    tz, now = clock.zone(zone_name), clock.now()
+    for r in db.scalars(select(Reminder).where(Reminder.task_id == old.id)).all():
+        if r.before_min is not None:
+            due = task_moment(new, zone_name)
+            at = due - timedelta(minutes=r.before_min) if due else None
+        elif old.due_date and new.due_date:
+            local = r.remind_at.astimezone(tz)
+            at = clock.at(local.date() + (new.due_date - old.due_date), local.time(), tz)
+        else:
+            at = None
+        if at and at > now:
+            db.add(Reminder(user_id=user.id, task_id=new.id, title=r.title, before_min=r.before_min, remind_at=at))
+    db.flush()
+
+
 def pending(db: Session, user: User, *, task_id: uuid.UUID | None = None, event_id: uuid.UUID | None = None) -> list[Reminder]:
     stmt = select(Reminder).where(Reminder.user_id == user.id, Reminder.fired_at.is_(None))
     if task_id:

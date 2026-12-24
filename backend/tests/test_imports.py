@@ -300,6 +300,21 @@ def test_undo_keeps_what_the_user_added(api):
     assert detail["classes"] == [] and detail["materials"] == [] and detail["course"]["components"] == []
 
 
+def test_undo_keeps_finished_work(api):
+    """The button is still there in May, when half of the tasks carry grades."""
+    row = apply(api, upload(api, "syllabus-calculus.docx")[0])
+    course = row["result"]["course_ids"][0]
+    graded, spent, *rest = api.get_("/api/tasks", params={"course_id": course})
+    api.post_(f"/api/tasks/{graded['id']}/complete")
+    api.patch_(f"/api/tasks/{graded['id']}", {"score": 90, "max_score": 100})
+    api.post_("/api/time", {"task_id": spent["id"], "minutes": 30})
+    undone = api.post_(f"/api/imports/{row['id']}/undo")
+    assert rest and undone["result"]["kept"]["tasks"] == 2 and undone["result"]["kept"]["courses"] == 1
+    left = {t["id"]: t for t in api.get_("/api/tasks", params={"status": "all"})}
+    assert set(left) == {graded["id"], spent["id"]} and left[spent["id"]]["spent_min"] == 30
+    assert api.get_(f"/api/courses/{course}")["course"]["grade"]["current"] == 90
+
+
 def test_undoing_one_of_two_documents_keeps_the_shared_course(api):
     syllabus = apply(api, upload(api, "syllabus-calculus.docx")[0])
     timetable = apply(api, upload(api, "timetable.xlsx")[0])

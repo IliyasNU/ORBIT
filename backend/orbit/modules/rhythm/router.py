@@ -137,12 +137,12 @@ def log_habit(habit_id: uuid.UUID, body: HabitLogIn, user: Turn, db: Db) -> Habi
     block = db.scalar(
         select(PlanBlock).where(
             PlanBlock.habit_id == habit.id,
-            PlanBlock.status.in_(("planned", "done")),
+            PlanBlock.status.in_(("planned", "done", "skipped")),
             func.date(func.timezone(service.user_prefs(user).timezone, PlanBlock.start_at)) == body.day,
         )
     )
     if block:
-        block.status = "done" if body.status == "done" else "planned"
+        block.status = body.status or "planned"
     db.commit()
     return service.habits_out(db, user, [habit])[0]
 

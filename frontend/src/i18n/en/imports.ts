@@ -20,7 +20,7 @@ export const imports: Pick<Dictionary, 'imports'> = {
       past_items: 'Past dates are not ticked, but you can bring them back',
     },
     improve: 'Read again with the model', improveHint: 'The text of the document is sent to the model provider', improved: 'The document was read again', readByModel: 'Read with the help of a model',
-    done: 'Done', doneText: 'Added to your workspace', undone: 'Import undone', buildPlan: 'Build a plan', openCourses: 'Open courses', recent: 'Recent', applied: 'added', undoneState: 'undone', sample: 'See an example', sampleText: 'A complete term with five courses, a roadmap and a project. Removed with one button.',
+    done: 'Done', doneText: 'Added to your workspace', undone: 'Import undone', undoneKept: (n) => `What you have already worked on stays: ${n} ${n === 1 ? 'task' : 'tasks'}`, buildPlan: 'Build a plan', openCourses: 'Open courses', recent: 'Recent', applied: 'added', undoneState: 'undone', sample: 'See an example', sampleText: 'A complete term with five courses, a roadmap and a project. Removed with one button.',
     created: { courses: (x) => n(x, 'course'), tasks: (x) => n(x, 'task'), events: (x) => n(x, 'class', 'classes'), projects: (x) => n(x, 'project'), pages: (x) => n(x, 'page'), materials: (x) => n(x, 'material') },
   },
 }

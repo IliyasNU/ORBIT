@@ -3275,6 +3275,11 @@ export interface components {
         };
         /** CompletionOut */
         CompletionOut: {
+            /**
+             * Closed
+             * @description Subtasks that were still open and went with it
+             */
+            closed?: string[];
             /** @description Next occurrence of a recurring task */
             next_task?: components["schemas"]["TaskOut"] | null;
             /**
@@ -6535,6 +6540,11 @@ export interface components {
             remove_task_id?: string | null;
             /** Restore */
             restore?: components["schemas"]["ReleasedBlock"][];
+            /**
+             * Subtasks
+             * @description Subtasks to open again as well
+             */
+            subtasks?: string[];
         };
         /** ReorderIn */
         ReorderIn: {

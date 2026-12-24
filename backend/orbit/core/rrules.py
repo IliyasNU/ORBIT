@@ -95,10 +95,19 @@ def _closer(rule: str, start: datetime, lo: datetime) -> datetime:
     return start + step * max(0, (lo - start) // step - 1)
 
 
-def next_after(rule: str, start: datetime, after: datetime) -> datetime | None:
+def next_after(rule: str, start: datetime, after: datetime, tz_name: str) -> datetime | None:
     """Next naive occurrence strictly after `after`; both arguments are naive local times."""
-    series = _series(rule, start)
+    series = _series(_local_until(rule, tz_name), start)
     return series.after(after) if series else None
+
+
+def one_less(rule: str) -> str | None:
+    """What is left of a rule after one of its occurrences; None when that was the last one."""
+    for part in rule.split(";"):
+        if part.startswith("COUNT="):
+            left = int(part[6:]) - 1
+            return rule.replace(part, f"COUNT={left}") if left > 0 else None
+    return rule
 
 
 def rule_until(rule: str, start: datetime, tz_name: str) -> datetime | None:

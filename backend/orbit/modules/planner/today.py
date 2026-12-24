@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from orbit.core import clock
 from orbit.core.db import live, owned
+from orbit.core.rrules import next_after
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import prefs as user_prefs
 from orbit.modules.calendar.service import calendar_events
@@ -127,7 +128,7 @@ def return_view(db: Session, user: User) -> ReturnOut:
     ).all()
     items = []
     for t, out in zip(past, work.tasks_out(db, user, past), strict=True):
-        suggestion, why, due = _suggest(t, today)
+        suggestion, why, due = _suggest(t, today, prefs.timezone)
         items.append(ReturnItem(task=out, suggestion=suggestion, why=why, suggested_due=due))
     missed = db.scalar(
         select(func.count())
@@ -150,13 +151,13 @@ def return_view(db: Session, user: User) -> ReturnOut:
     )
 
 
-def _suggest(t: Task, today: date) -> tuple[str, str, date | None]:
+def _suggest(t: Task, today: date, timezone: str) -> tuple[str, str, date | None]:
     """A sensible starting point for each item; the user can change any of them with one tap."""
     late = (today - (t.due_date or today)).days
     if t.kind in ("exam", "quiz"):
         return "done", "event_passed", None
     if t.rrule:
-        return "keep", "recurring", _next_from_rule(t, today)
+        return "keep", "recurring", _next_from_rule(t, today, timezone)
     if t.kind == "reading":  # nobody collects it, but the class has moved on
         return ("drop", "old_reading", None) if late > 5 else ("keep", "still_relevant", today + timedelta(days=2))
     if t.course_id:
@@ -167,10 +168,10 @@ def _suggest(t: Task, today: date) -> tuple[str, str, date | None]:
     return "keep", "still_relevant", None
 
 
-def _next_from_rule(t: Task, today: date) -> date | None:
-    from orbit.core.rrules import next_after
-
-    moment = next_after(t.rrule or "", datetime.combine(t.due_date or today, time(0)), datetime.combine(today, time(0)) - timedelta(seconds=1))
+def _next_from_rule(t: Task, today: date, timezone: str) -> date | None:
+    moment = next_after(
+        t.rrule or "", datetime.combine(t.due_date or today, time(0)), datetime.combine(today, time(0)) - timedelta(seconds=1), timezone
+    )
     return moment.date() if moment else None
 
 
@@ -190,12 +191,7 @@ def resolve_return(db: Session, user: User, body: ReturnResolve) -> Proposal:
                 task.due_time = None
                 task.priority = max(task.priority, 1)
         else:
-            rule, task.rrule = task.rrule, None  # closing old work must not spawn a chain of missed repeats
-            task.status = "done" if d.action == "done" else "dropped"
-            task.completed_at = now
-            work._sync_context(db, task)
-            if rule:
-                task.rrule = rule
+            work.finish_task(db, user, task, "done" if d.action == "done" else "dropped")
     for b in db.scalars(
         select(PlanBlock).where(PlanBlock.user_id == user.id, PlanBlock.status == "planned", PlanBlock.end_at <= now)
     ):

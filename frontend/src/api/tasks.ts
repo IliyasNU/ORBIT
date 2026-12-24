@@ -112,7 +112,7 @@ export const useCompleteTask = () =>
       ].filter(Boolean)
       toast.undo(d.completed(out.task.title), () => {
         void data(http.POST('/api/tasks/{task_id}/reopen', {
-          params: { path: { task_id: out.task.id } }, body: { restore: out.released, remove_task_id: out.next_task?.id ?? null },
+          params: { path: { task_id: out.task.id } }, body: { restore: out.released, remove_task_id: out.next_task?.id ?? null, subtasks: out.closed },
         })).then(refreshTasks, toast.error)
       }, facts.join(' · ') || undefined)
       setTimeout(refreshTasks, LINGER)

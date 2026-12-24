@@ -132,11 +132,13 @@ class CompletionOut(BaseModel):
     released: list[ReleasedBlock] = Field(description="Future blocks that were freed")
     released_min: int
     unblocked: list[uuid.UUID] = Field(description="Tasks that became available")
+    closed: list[uuid.UUID] = Field(default_factory=list, description="Subtasks that were still open and went with it")
 
 
 class ReopenIn(BaseModel):
     restore: list[ReleasedBlock] = Field(default_factory=list, max_length=200)
     remove_task_id: uuid.UUID | None = None
+    subtasks: list[uuid.UUID] = Field(default_factory=list, max_length=500, description="Subtasks to open again as well")
 
 
 class BulkPatch(BaseModel):

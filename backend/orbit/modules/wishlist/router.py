@@ -83,6 +83,8 @@ def drop_wish(item_id: uuid.UUID, user: Me, db: Db) -> WishlistOut:
 @router.post("/{item_id}/reconsider")
 def reconsider_wish(item_id: uuid.UUID, user: Me, db: Db) -> WishlistOut:
     row = owned(db, WishItem, item_id, user.id)
+    if row.status == "bought" and row.material_id and (m := db.get(Material, row.material_id)):
+        m.done = False  # the book is still needed
     row.status, row.bought_on, row.paid = "considering", None, None
     db.commit()
     return service.overview(db, user)

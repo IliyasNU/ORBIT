@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from test_assistant_fakes import ai, claude, claude_error, forget, server, text
+
+from orbit.modules.imports import ai as ai_reading
+from orbit.modules.imports.schemas import OutlineDraft
 
 __all__ = ["ai", "forget", "server"]
 
@@ -85,3 +89,18 @@ def test_asking_without_a_model_says_why(api):
     (row,) = parse(api, UNCLEAR)
     r = api.post(f"/api/imports/{row['id']}/improve")
     assert r.status_code == 422 and r.json()["error"]["code"] == "ai_key_missing"
+
+
+def test_order_of_steps_survives_the_model():
+    def outline(*steps):
+        return OutlineDraft.model_validate({"kind": "roadmap", "title": "Go", "stages": [{"key": "s0", "title": "Основы", "steps": list(steps)}]})
+
+    old = outline({"key": "a", "title": "Синтаксис"}, {"key": "b", "title": "Горутины", "depends_on": ["a"]})
+    new = SimpleNamespace(
+        title="", summary="", target_date=None,
+        stages=[SimpleNamespace(title="Основы", due_date=None, steps=[
+            SimpleNamespace(title=x, notes="", done=False, due_date=None, estimate_min=None, links=[]) for x in ("Установка", "Синтаксис", "Горутины")
+        ])],
+    )  # fmt: skip
+    steps = ai_reading._merge_outline(old, new, ai_reading._Quotes("Go")).stages[0].steps
+    assert [(s.title, s.depends_on) for s in steps] == [("Установка", []), ("Синтаксис", []), ("Горутины", ["s0t1"])]

@@ -236,6 +236,32 @@ def test_two_weeks_away(api):
     assert api.get_("/api/today")["decide"] == []
 
 
+def test_what_repeats_goes_on_after_a_break(api):
+    flowers = api.post_("/api/tasks", {"title": "Полить цветы", "due_date": "2027-01-18", "rrule": "FREQ=WEEKLY;BYDAY=MO"})
+    api.post_("/api/tasks", {"title": "Лейка", "parent_id": flowers["id"]})
+    api.post_("/api/open")
+    api.at("2027-02-03T09:00:00+05:00")
+    api.post_("/api/open")
+    [item] = api.get_("/api/return")["items"]
+    assert (item["suggestion"], item["suggested_due"]) == ("keep", "2027-02-08")
+    api.post_("/api/return/resolve", {"decisions": [{"task_id": flowers["id"], "action": "done"}]})
+    open_ = api.get_("/api/tasks")
+    assert sorted((t["title"], t["due_date"]) for t in open_) == [("Лейка", None), ("Полить цветы", "2027-02-08")], "one next time, not three"
+
+
+def test_only_the_latest_plan_can_be_taken_back(api):
+    workspace(api)
+    first = api.post_(f"/api/plan/proposals/{api.post_('/api/plan/propose', {})['id']}/apply")
+    before = all_blocks(api)
+    api.at("2027-01-18T08:05:00+05:00")
+    second = api.post_(f"/api/plan/proposals/{api.post_('/api/plan/propose', {'intensity': 'light'})['id']}/apply")
+    assert api.post(f"/api/plan/proposals/{first['id']}/undo").status_code == 409
+    api.post_(f"/api/plan/proposals/{second['id']}/undo")
+    assert [(b["id"], b["start_at"]) for b in all_blocks(api)] == [(b["id"], b["start_at"]) for b in before]
+    api.post_(f"/api/plan/proposals/{first['id']}/undo")
+    assert all_blocks(api) == []
+
+
 def test_short_breaks_do_not_trigger_the_return_flow(api):
     api.post_("/api/open")
     api.at((datetime(2027, 1, 18, 8, tzinfo=TZ) + timedelta(days=3)).isoformat())

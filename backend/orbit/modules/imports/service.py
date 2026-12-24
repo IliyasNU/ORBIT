@@ -248,10 +248,10 @@ def apply_all(db: Session, user: User, ids: Sequence[uuid.UUID]) -> list[Import]
     return [rows[i] for i in dict.fromkeys(ids)]
 
 
-def undo_import(db: Session, user: User, row: Import) -> Import:
+def undo_import(db: Session, user: User, row: Import, *, everything: bool = False) -> Import:
     if row.status != "applied":
         raise Conflict("import_not_applied", state=row.status)
-    kept, shared = undo(db, user, row)
+    kept, shared = undo(db, user, row, everything=everything)
     row.status = "undone"
     row.result = {"kept": kept, "shared": shared}
     row.applied_at = None
@@ -263,7 +263,7 @@ def discard(db: Session, user: User, row: Import) -> None:
     if row.status == "applied":
         raise Conflict("import_applied")
     row.status = "discarded"
-    file_id, row.file_id, row.source_text = row.file_id, None, ""
+    file_id, row.file_id, row.source_text, row.draft = row.file_id, None, "", {}
     db.flush()
     if file_id:
         drop_file(db, user, file_id)
