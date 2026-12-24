@@ -26,7 +26,7 @@ Read this first when continuing the work. Update it at every checkpoint.
 - `backend/tests` (`uv run pytest -n 4`): behaviour through HTTP; randomised invariants of the scheduler; isolation of
   accounts for every address (`test_isolation.py`); migrations against models; translations of every code
 - `frontend` (`npm run check`): types, lint, pure logic
-- `e2e` (`npm test`): eight journeys against the container image
+- `e2e` (`npm test`): twelve journeys against the container image
 - CI runs all three (`.github/workflows/ci.yml`)
 
 ## Known limits

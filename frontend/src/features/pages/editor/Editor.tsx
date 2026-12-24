@@ -88,11 +88,15 @@ function Writing({ page, locale }: { page: PageOut; locale: Locale }) {
     paintCode()
     const gone = openEditor(id, {
       put,
-      enter(text) {
+      enter(text, typed) {
         const first = editor.document[0]!
         const start = text ? editor.insertBlocks([{ type: 'paragraph', content: text }], first, 'before')[0]! : first
         editor.setTextCursorPosition(start, 'start')
         editor.focus()
+        if (!typed) return
+        const [line, ...more] = typed.split('\n')
+        editor.insertInlineContent(line!)
+        if (more.length) editor.setTextCursorPosition(editor.insertBlocks(more.map((x) => (/^[-*] /.test(x) ? { type: 'bulletListItem', content: x.slice(2) } : { type: 'paragraph', content: x })) as never, start, 'after').at(-1)!, 'end')
       },
     })
     return () => { gone(); saver.detach() }

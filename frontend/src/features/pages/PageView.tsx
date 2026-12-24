@@ -11,7 +11,7 @@ import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { Button, Combo, type ComboItem, Empty, errorText, Glyph, IconButton, Menu, type MenuEntry, Popover, PopoverClose, Skeleton, toast, Tooltip } from '@/ui'
 import { IconChoice, MoveDialog, PageGlyph, pageIcon, usePageActions } from './actions'
-import { enterText, openTitle, useBegan } from './bus'
+import { enterText, openTitle, useBegan, typeAhead } from './bus'
 import type { Saver } from './saver'
 import { flushPage, forgetPage, saverOf, useSaveState } from './savers'
 
@@ -249,7 +249,11 @@ function Title({ page, saver }: { page: PageOut; saver: Saver }) {
     const el = ref.current!
     const focus = () => { el.focus(); const s = getSelection(); s?.selectAllChildren(el); s?.collapseToEnd() }
     if (fresh) focus()
-    return openTitle(page.id, focus)
+    // Text comes from keyboards on the screen as well, which send no keys.
+    const early = (e: InputEvent) => { if (e.inputType === 'insertText' && typeAhead(page.id, { text: e.data })) e.preventDefault() }
+    el.addEventListener('beforeinput', early)
+    const close = openTitle(page.id, focus)
+    return () => { el.removeEventListener('beforeinput', early); close() }
   }, [page.id, fresh])
 
   const next = () => {
@@ -277,6 +281,7 @@ function Title({ page, saver }: { page: PageOut; saver: Saver }) {
     showPage(page.id, { title: value })
   }
   const keys = (e: KeyboardEvent<HTMLSpanElement>) => {
+    if ((e.key === 'Enter' || e.key === 'Backspace') && typeAhead(page.id, { text: '\n', back: e.key === 'Backspace' })) { e.preventDefault(); return }
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); next() }
     if (e.key === 'ArrowDown' && intoText) {
       const box = ref.current!.getBoundingClientRect()
