@@ -128,9 +128,9 @@ def update_import(import_id: uuid.UUID, body: ImportPatch, user: Me, db: Db) -> 
 @router.post("/{import_id}/improve")
 def improve_import(import_id: uuid.UUID, user: Me, db: Db) -> ImportOut:
     """Read the document again with the user's language model."""
+    row = service.locked(db, user, import_id)
     if not ai.available(user):
         raise OrbitError("ai_key_missing", status=422)
-    row = service.locked(db, user, import_id)
     if row.status != "draft":
         raise Conflict("import_not_applicable", state=row.status)
     service.ask_model(db, user, [row], strict=True)
