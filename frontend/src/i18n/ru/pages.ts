@@ -7,14 +7,14 @@ export const pages = {
 
     newInside: 'Новая страница внутри', newDatabaseInside: 'Новая таблица внутри', newDatabase: 'Новая таблица',
     favorite: 'В избранное', unfavorite: 'Убрать из избранного', copyLink: 'Копировать ссылку', expand: 'Развернуть', removeIcon: 'Убрать значок',
-    move: 'Переместить', moveTo: 'Куда переместить', topLevel: 'Верхний уровень', findPage: 'Название страницы', nothingFound: 'Ничего не нашлось',
+    dragHint: 'Переместить страницу можно через её меню.', move: 'Переместить', moveTo: 'Куда переместить', topLevel: 'Верхний уровень', findPage: 'Название страницы', nothingFound: 'Ничего не нашлось',
     movedTo: (to: string) => `Перемещено · ${to}`,
     becameRow: (page: string, table: string) => `«${page}» — теперь строка таблицы «${table}»`,
 
     // The screen with all pages
     recent: 'Недавние', templates: 'Шаблоны', trash: 'Корзина', views: 'Раздел', filter: 'Найти по названию',
     emptyTitle: 'Место для записей', emptyText: 'Конспекты, планы, заметки к проектам. Страницы вкладываются друг в друга, а задачи и курсы можно вставить прямо в текст.',
-    changedAt: (when: string) => `Изменено ${when}`, showMorePages: (x: number) => `Показать ещё ${x}`,
+    showMorePages: (x: number) => `Показать ещё ${x}`,
     ownTemplates: 'Свои', builtInTemplates: 'Готовые', useTemplate: 'Создать страницу', editTemplate: 'Изменить шаблон', removeTemplate: 'Удалить шаблон',
     templatesHint: 'Свой шаблон можно сделать из любой страницы: меню страницы, «Сохранить как шаблон».',
     trashEmpty: 'В корзине пусто', trashHint: 'Удалённые страницы можно вернуть вместе со всем, что в них было.', emptyTrash: 'Очистить корзину',
@@ -36,14 +36,14 @@ export const pages = {
     tookTheirs: 'Загружена новая версия', keptMine: 'Оставлена ваша версия',
 
     // History
-    now: 'Сейчас', words: (x: number) => n(x, 'слово', 'слова', 'слов'), noVersions: 'Пока одна версия', noVersionsText: 'Прежние версии появятся здесь после правок. Их можно посмотреть и вернуть.',
+    words: (x: number) => n(x, 'слово', 'слова', 'слов'), noVersions: 'Пока одна версия', noVersionsText: 'Прежние версии появятся здесь после правок. Их можно посмотреть и вернуть.',
     restoreVersion: 'Вернуть эту версию', restored: (when: string) => `Возвращена версия: ${when}`, emptyVersion: 'Страница была пустой', structure: 'Столбцы и виды таблицы',
 
     // Editor
     insert: 'Вставить', placeholder: 'Текст или «/» для команд', placeholderHeading: 'Заголовок', placeholderList: 'Пункт', placeholderToggle: 'Сворачиваемый пункт', placeholderQuote: 'Цитата', placeholderCallout: 'Важная мысль',
     toggleEmpty: 'Внутри пусто. Нажмите, чтобы написать', toggle: 'Развернуть или свернуть',
     addBelow: 'Вставить блок', dragBlock: 'Нажмите для меню, потяните для переноса', blocks: (x: number) => n(x, 'блок', 'блока', 'блоков'),
-    turnInto: 'Превратить в', makeTask: 'Сделать задачей', makeTasks: 'Сделать задачами', moveUp: 'Выше', moveDown: 'Ниже', textColor: 'Цвет текста', background: 'Фон', usual: 'Обычный', noBackground: 'Без фона',
+    turnInto: 'Превратить в', makeTask: 'Сделать задачей', makeTasks: 'Сделать задачами', madeTasks: (x: number) => `${n(x, 'строка стала задачей', 'строки стали задачами', 'строк стали задачами')}`, moveUp: 'Выше', moveDown: 'Ниже', textColor: 'Цвет текста', background: 'Фон', usual: 'Обычный', noBackground: 'Без фона',
     bold: 'Полужирный', italic: 'Курсив', underline: 'Подчёркнутый', strike: 'Зачёркнутый', codeStyle: 'Код', addLink: 'Ссылка', removeLink: 'Убрать ссылку', editLink: 'Изменить ссылку', linkField: 'Адрес или название страницы',
     linkTo: (what: string) => `Ссылка на ${what}`, caption: 'Подпись', replace: 'Заменить', fileName: 'Название файла', alignLeft: 'По левому краю', alignCenter: 'По центру', alignRight: 'По правому краю', openFile: 'Открыть файл',
     outdent: 'Уменьшить отступ', indent: 'Увеличить отступ', redo: 'Вернуть', hideKeyboard: 'Убрать клавиатуру', formatting: 'Оформление',

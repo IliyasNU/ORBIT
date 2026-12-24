@@ -2,31 +2,39 @@
 
 Read this first when continuing the work. Update it at every checkpoint.
 
-## Done and tested
+**Version 1.0 is feature-complete.** Everything below exists, is connected to the rest and is covered by tests.
 
-- Backend: accounts, areas, terms, courses, grades, materials, tasks, projects/roadmaps, milestones, dependencies, events with
-  recurrence and exceptions, external calendars, calendar feed, planner (proposals, repair, undo, focus, forecast, today, return
-  flow), goals, habits, insights, weekly review, wishlist, capture, files, pages, databases, templates, notifications, push, worker
-- Engine: behavioural and randomised invariant tests in `backend/tests/test_engine.py`
-- Frontend: design system, shell, command palette, capture bar, Today, Plan (day, week, month, term, proposals), Tasks, task
-  panel, Courses, course page, welcome-back flow
-
-## In progress
-
-| Part | Where | State |
+| Area | Backend (`backend/orbit/modules`) | Interface (`frontend/src/features`) |
 |---|---|---|
-| Document import | `backend/orbit/modules/imports`, `samples/` | extractors and parsers written, service/router/tests pending |
-| Search, export and restore | `backend/orbit/modules/{search,portability}` | pending |
-| Assistant | `backend/orbit/modules/assistant` | providers written; tools, conversation flow, command mode pending |
-| Import and onboarding screens | `frontend/src/features/{import,onboarding}` | in progress |
-| Projects, roadmap map | `frontend/src/features/projects` | not started |
-| Goals, insights, review, wishlist | `frontend/src/features/{goals,insights,wishlist}` | not started |
-| Pages and databases editor | `frontend/src/features/pages` | not started |
-| Settings, notifications, assistant panel | `frontend/src/features/{settings,notifications,assistant}` | not started |
+| Accounts, sessions, preferences | `accounts` | `auth`, `onboarding`, `settings` |
+| Today, plan, focus, return after a break | `planner`, engine in `planning/engine.py` | `today`, `plan` |
+| Tasks, capture | `work`, `capture`, `nlp/` | `tasks` |
+| Courses, grades, terms, materials | `study` | `courses` |
+| Projects, roadmaps (board, list, map, timeline, table) | `work` | `projects` |
+| Calendar, external calendars, feed | `calendar` | `plan`, `settings` |
+| Goals, habits | `rhythm` | `goals` |
+| Insights, recommendations, weekly review | `insights` | `insights` |
+| Pages, databases, templates, history | `pages`, `files` | `pages` |
+| Import of documents, sample workspace | `imports`, documents in `samples/` | `import`, `onboarding` |
+| Assistant: with a model or rule-based | `assistant` | `assistant` |
+| Reminders, notifications, web push | `notifications` | `notifications` |
+| Wishlist and budget | `wishlist` | `wishlist` |
+| Search, export and restore, trash | `search`, `portability`, `home` | `app/CommandPalette`, `settings` |
 
-## Before release
+## How it is checked
 
-- Regenerate the single initial migration from the final models; test `alembic upgrade head` on an empty database and that
-  models and migration agree
-- Dockerfile, compose file, README, service worker, app icons, CI
-- End-to-end journeys in `e2e/` with the sample documents; independent reviews of security, accessibility and visuals
+- `backend/tests` (`uv run pytest -n 4`): behaviour through HTTP; randomised invariants of the scheduler; isolation of
+  accounts for every address (`test_isolation.py`); migrations against models; translations of every code
+- `frontend` (`npm run check`): types, lint, pure logic
+- `e2e` (`npm test`): eight journeys against the container image
+- CI runs all three (`.github/workflows/ci.yml`)
+
+## Known limits
+
+- AI providers and push services were tested against local stand-ins that speak their protocols, not against the real services
+- Scanned PDFs without a text layer are recognised as such and refused; there is no OCR
+- One process serves everything; several workers are possible (`ORBIT_WORKERS`), the background jobs then run in one of them
+
+## Ideas for later
+
+- Two-way calendar sync (CalDAV, Google), shared workspaces, OCR for scans, native share sheets for iOS

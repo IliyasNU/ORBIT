@@ -1,0 +1,176 @@
+/* The editor's own styles sit in a layer, so everything below wins without a fight over specificity. */
+@import '@blocknote/react/style.css' layer(blocknote);
+
+.page-editor {
+  position: relative;
+  --bn-block-selection-background: var(--hover);
+  --bn-block-selection-border-color: transparent;
+  --bn-inline-selection-background: var(--active);
+}
+.page-editor .bn-editor {
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 24px;
+  caret-color: var(--sun);
+  font-variant-ligatures: contextual;
+}
+
+/* -- blocks ---------------------------------------------------------------------------------------------- */
+
+.page-editor .bn-block-outer { line-height: 24px; }
+.page-editor .bn-block-content { padding: 3px 0; }
+.page-editor .bn-block-group .bn-block-group .bn-block-outer::before { display: none; }
+.page-editor .bn-inline-content { min-width: 0; flex: 1; overflow-wrap: anywhere; word-break: normal; }
+.page-editor .bn-trailing-block { height: 0; }
+.page-editor .bn-block-content.ProseMirror-selectednode > ::after,
+.page-editor .ProseMirror-selectednode > .bn-block-content > ::after { border-radius: 8px; inset: -2px -4px; box-shadow: none; background: color-mix(in oklab, var(--sun) 13%, transparent); }
+.page-editor [data-show-selection] { background: color-mix(in oklab, var(--sun) 32%, transparent); padding: 0; }
+
+.page-editor .bn-has-placeholder.bn-block-content::after,
+.page-editor .bn-has-placeholder > .bn-block-content::after { font-style: normal; color: var(--ink-4); margin-inline: 0; }
+
+.page-editor .bn-has-placeholder .bn-inline-content { flex: none; }
+.page-editor .bn-has-placeholder.bn-block-content::after,
+.page-editor .bn-has-placeholder > .bn-block-content::after { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.page-editor [data-content-type='heading'] { --level: 22px; font-weight: 600; font-size: var(--level); line-height: 28px; letter-spacing: -0.02em; padding: 24px 0 4px; }
+.page-editor [data-content-type='heading'] :is(h1, h2, h3, h4, h5, h6) { font: inherit; letter-spacing: inherit; }
+.page-editor [data-content-type='heading'][data-level='2'] { --level: 18px; line-height: 26px; letter-spacing: -0.015em; padding: 18px 0 3px; }
+.page-editor [data-content-type='heading']:is([data-level='3'], [data-level='4'], [data-level='5'], [data-level='6']) { --level: 15px; line-height: 24px; letter-spacing: -0.01em; padding: 12px 0 2px; }
+.page-editor .bn-editor > .bn-block-group > .bn-block-outer:first-child > .bn-block > [data-content-type='heading'] { padding-top: 3px; }
+
+.page-editor [data-content-type='bulletListItem']::before { color: var(--ink-3); min-width: 24px; }
+.page-editor [data-content-type='numberedListItem']::before { color: var(--ink-3); min-width: 24px; padding-inline-end: 4px; font-variant-numeric: tabular-nums; }
+
+/* The same ring as for tasks: it thickens inwards until it is a disc of sun. */
+.page-editor [data-content-type='checkListItem'] > div:has(> input) { height: 24px; }
+.page-editor [data-content-type='checkListItem'] input {
+  appearance: none;
+  position: relative;
+  width: 16px;
+  height: 16px;
+  margin: 4px 7px 4px 1px;
+  border-radius: 50%;
+  cursor: default;
+  box-shadow: inset 0 0 0 1.5px var(--ink-4);
+  transition: box-shadow 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.page-editor [data-content-type='checkListItem'] input::before { content: ''; position: absolute; inset: -8px; }
+.page-editor [data-content-type='checkListItem'] input::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4.6 8.3 2.3 2.2 4.4-4.8' stroke='%232b1c00' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  opacity: 0;
+  scale: 0.6;
+  transition: opacity 120ms 80ms, scale 160ms 80ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.page-editor [data-content-type='checkListItem'] input:hover { box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.page-editor [data-content-type='checkListItem'] input:checked { box-shadow: inset 0 0 0 8.5px var(--sun); }
+.page-editor [data-content-type='checkListItem'] input:checked::after { opacity: 1; scale: 1; }
+.page-editor [data-content-type='checkListItem'][data-checked='true'] .bn-inline-content { text-decoration: none; color: var(--ink-3); transition: color 300ms; }
+
+.page-editor .bn-toggle-frame { grid-template-columns: 24px 1fr; }
+.page-editor .bn-toggle-button { width: 20px; height: 20px; margin-inline-start: 1px; padding: 0; align-items: center; justify-content: center; border-radius: 6px; color: var(--ink-3); transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.page-editor .bn-toggle-button > svg { display: none; }
+.page-editor .bn-toggle-button::before { content: ''; width: 16px; height: 16px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6.2 4 4 4-4 4'/%3E%3C/svg%3E"); }
+.page-editor .bn-toggle-button:hover { background: var(--hover); color: var(--ink); }
+.page-editor .bn-toggle-add-block-button { margin-inline-start: 24px; padding: 3px 0; font: inherit; color: var(--ink-4); background: none; }
+.page-editor .bn-toggle-add-block-button:hover { background: none; color: var(--ink-3); }
+
+.page-editor [data-content-type='quote'] blockquote { border-inline-start: 2px solid var(--line-strong); padding: 0 0 0 16px; color: var(--ink-2); }
+.page-editor :is([data-content-type='quote'], [data-content-type='callout']) { padding: 6px 0; }
+.page-editor [data-content-type='divider'] { padding: 0; }
+.page-editor [data-content-type='divider'] hr { margin: 15px 0; border-top: 1px solid var(--line-strong); }
+
+/* -- inside a line --------------------------------------------------------------------------------------- */
+
+.page-editor .bn-inline-content :is(strong, b) { font-weight: 600; }
+.page-editor .bn-inline-content code { font: 0.88em/1.5 var(--font-mono); padding: 2px 5px; border-radius: 5px; background: var(--active); }
+.page-editor :is(.bn-inline-content, td, th) a { color: inherit; text-decoration: underline; text-decoration-color: var(--line-strong); text-decoration-thickness: 1px; text-underline-offset: 3px; transition: text-decoration-color 100ms; cursor: pointer; }
+.page-editor :is(.bn-inline-content, td, th) a:hover { text-decoration-color: var(--ink-3); }
+/* Whole blocks that are links look like the rest of the interface. */
+.page-editor a.page-link { color: inherit; text-decoration: none; }
+/* A line that became a task carries the ring of a task. */
+.page-editor a[href^='/tasks/'] { text-decoration: none; }
+.page-editor a[href^='/tasks/']::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-inline-end: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-3); vertical-align: -1px; }
+
+
+.page-editor [data-content-type='checkListItem'] a[href^='/tasks/']::before { display: none; }
+
+/* The editor's names of colours on the hues of the interface. The colour belongs to the whole block, not to its text. */
+.page-editor .bn-block-content[data-text-color] { color: inherit; }
+.page-editor .bn-block-content[data-background-color] { background: none; }
+.page-editor :is([data-style-type='textColor'][data-value='gray'], .bn-block:has(> .bn-block-content[data-text-color='gray'])) { color: color-mix(in oklab, var(--slate) var(--mix-ink), var(--ink)); }
+.page-editor :is([data-style-type='textColor'][data-value='blue'], .bn-block:has(> .bn-block-content[data-text-color='blue'])) { color: color-mix(in oklab, var(--blue) var(--mix-ink), var(--ink)); }
+.page-editor :is([data-style-type='textColor'][data-value='green'], .bn-block:has(> .bn-block-content[data-text-color='green'])) { color: color-mix(in oklab, var(--green) var(--mix-ink), var(--ink)); }
+.page-editor :is([data-style-type='textColor'][data-value='yellow'], .bn-block:has(> .bn-block-content[data-text-color='yellow'])) { color: color-mix(in oklab, var(--amber) var(--mix-ink), var(--ink)); }
+.page-editor :is([data-style-type='textColor'][data-value='orange'], .bn-block:has(> .bn-block-content[data-text-color='orange'])) { color: color-mix(in oklab, var(--orange) var(--mix-ink), var(--ink)); }
+.page-editor :is([data-style-type='textColor'][data-value='red'], .bn-block:has(> .bn-block-content[data-text-color='red'])) { color: color-mix(in oklab, var(--red) var(--mix-ink), var(--ink)); }
+.page-editor :is([data-style-type='textColor'][data-value='pink'], .bn-block:has(> .bn-block-content[data-text-color='pink'])) { color: color-mix(in oklab, var(--pink) var(--mix-ink), var(--ink)); }
+.page-editor :is([data-style-type='textColor'][data-value='purple'], .bn-block:has(> .bn-block-content[data-text-color='purple'])) { color: color-mix(in oklab, var(--violet) var(--mix-ink), var(--ink)); }
+.page-editor :is([data-style-type='backgroundColor'][data-value='gray'], .bn-block:has(> .bn-block-content[data-background-color='gray'])) { background: color-mix(in oklab, var(--slate) var(--mix-soft), var(--canvas)); }
+.page-editor :is([data-style-type='backgroundColor'][data-value='blue'], .bn-block:has(> .bn-block-content[data-background-color='blue'])) { background: color-mix(in oklab, var(--blue) var(--mix-soft), var(--canvas)); }
+.page-editor :is([data-style-type='backgroundColor'][data-value='green'], .bn-block:has(> .bn-block-content[data-background-color='green'])) { background: color-mix(in oklab, var(--green) var(--mix-soft), var(--canvas)); }
+.page-editor :is([data-style-type='backgroundColor'][data-value='yellow'], .bn-block:has(> .bn-block-content[data-background-color='yellow'])) { background: color-mix(in oklab, var(--amber) var(--mix-soft), var(--canvas)); }
+.page-editor :is([data-style-type='backgroundColor'][data-value='orange'], .bn-block:has(> .bn-block-content[data-background-color='orange'])) { background: color-mix(in oklab, var(--orange) var(--mix-soft), var(--canvas)); }
+.page-editor :is([data-style-type='backgroundColor'][data-value='red'], .bn-block:has(> .bn-block-content[data-background-color='red'])) { background: color-mix(in oklab, var(--red) var(--mix-soft), var(--canvas)); }
+.page-editor :is([data-style-type='backgroundColor'][data-value='pink'], .bn-block:has(> .bn-block-content[data-background-color='pink'])) { background: color-mix(in oklab, var(--pink) var(--mix-soft), var(--canvas)); }
+.page-editor :is([data-style-type='backgroundColor'][data-value='purple'], .bn-block:has(> .bn-block-content[data-background-color='purple'])) { background: color-mix(in oklab, var(--violet) var(--mix-soft), var(--canvas)); }
+
+.page-editor [data-style-type='backgroundColor'][data-value] { border-radius: 3px; padding: 2px 0; }
+.page-editor .bn-block:has(> .bn-block-content[data-background-color]:not([data-background-color='default'])) { border-radius: 6px; padding-inline: 8px; margin-inline: -8px; }
+
+/* -- code ------------------------------------------------------------------------------------------------ */
+
+.page-editor [data-content-type='codeBlock'] { margin: 6px 0; padding: 0; background: var(--sunken); color: var(--ink); border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.page-editor [data-content-type='codeBlock'] > pre { padding: 12px 16px; font: 13px/20px var(--font-mono); tab-size: 4; }
+.page-editor [data-content-type='codeBlock'] > pre code { font: inherit; padding: 0; background: none; }
+.page-editor [data-content-type='codeBlock'] > div > select { top: 8px; left: auto; right: 8px; height: 24px; padding: 0 8px; font: 12px/16px var(--font-sans); color: var(--ink-3); border-radius: 6px; text-align: right; transition: opacity 100ms; }
+.page-editor [data-content-type='codeBlock']:hover > div > select, .page-editor [data-content-type='codeBlock'] > div > select:focus { opacity: 1; transition-delay: 0ms; }
+.page-editor [data-content-type='codeBlock'] > div > select:hover { background: var(--hover); color: var(--ink); }
+@media (hover: none) { .page-editor [data-content-type='codeBlock'] > div > select { opacity: 1; } }
+/* Fields on phones keep 16 px, or the system zooms into them; here the field only looks smaller. */
+@media (max-width: 819px) { .page-editor [data-content-type='codeBlock'] > div > select { transform: scale(0.75); transform-origin: top right; } }
+::highlight(code-comment) { color: var(--ink-3); }
+::highlight(code-string) { color: color-mix(in oklab, var(--green) var(--mix-ink), var(--ink)); }
+::highlight(code-keyword) { color: color-mix(in oklab, var(--violet) var(--mix-ink), var(--ink)); }
+::highlight(code-number) { color: color-mix(in oklab, var(--orange) var(--mix-ink), var(--ink)); }
+
+/* -- tables ---------------------------------------------------------------------------------------------- */
+
+.page-editor [data-content-type='table'] { font-size: 14px; line-height: 20px; }
+.page-editor [data-content-type='table'] .tableWrapper { padding: 9px 22px 22px 9px; margin: 0 -22px -14px -9px; width: calc(100% + 31px); max-width: none; }
+.page-editor [data-content-type='table'] :is(td, th) { border: 1px solid var(--line-strong); padding: 7px 10px; }
+.page-editor [data-content-type='table'] :is(td, th) > p { min-height: 20px; }
+.page-editor [data-content-type='table'] th { font-weight: 600; background: var(--sunken); }
+.page-editor .ProseMirror .selectedCell::after, .page-editor .selectedCell::after { background: color-mix(in oklab, var(--sun) 16%, transparent); }
+.page-editor .column-resize-handle { background: var(--ink-3); width: 2px; }
+.page-editor .bn-table-drop-cursor::before { background: var(--ink); }
+
+/* -- pictures -------------------------------------------------------------------------------------------- */
+
+.page-editor [data-content-type='image'] { padding: 6px 0; }
+.page-editor [data-file-block] .bn-visual-media { border-radius: 8px; }
+.page-editor [data-file-block] .bn-add-file-button { width: 100%; padding: 8px 12px; gap: 10px; border-radius: 8px; background: none; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); }
+.page-editor [data-file-block] .bn-add-file-button:hover { background: var(--hover) !important; }
+.page-editor [data-file-block] .bn-add-file-button-icon { width: 18px; height: 18px; }
+.page-editor [data-file-block] .bn-add-file-button-text { font-size: 15px; }
+.page-editor [data-file-block] .bn-file-name-with-icon { padding: 8px 12px; border-radius: 8px; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); background: none; }
+.page-editor [data-file-block] .bn-file-caption { padding: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.page-editor [data-file-block] .bn-resize-handle { width: 5px; height: 40px; border: 0; border-radius: 3px; background: rgb(0 0 0 / 55%); box-shadow: 0 0 0 1px rgb(255 255 255 / 60%); }
+
+/* Lists of tasks inside a page follow the lists of the app, not the text around them. */
+.page-editor [data-content-type='taskView'] { font-size: 14px; line-height: 20px; white-space: normal; word-break: normal; overflow-wrap: normal; }
+
+/* On paper the page is as long as its text: the window and its scrolling do not exist. */
+@media print {
+  html, body, #root, #root div:has(#content), #content { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; padding-block: 0 !important; }
+  header:has(+ #content) { display: none !important; }
+  .page-editor { print-color-adjust: exact; }
+  .page-editor .bn-editor { font-size: 11pt; }
+  .page-editor .bn-block-content { break-inside: avoid; }
+}

@@ -25,7 +25,7 @@ export const insights: Pick<Dictionary, 'insights' | 'review'> = {
       project_idle: (title, days) => ({ title: `“${title}” has been still for a while`, text: `The last movement was ${n(days, 'day')} ago. Paused, it takes no room in the plan and simply waits.`, action: 'Pause the project', done: 'Project paused' }),
       habit_target: (title, real, target, suggested) => ({ title: `“${title}” may like a calmer rhythm`, text: `Over the last month it was ${n(real, 'time')} a week, with a target of ${target}. A smaller target is easier to keep and can always be raised.`, action: `Make it ${suggested} a week`, done: `New rhythm: ${n(suggested, 'time')} a week` }),
     },
-    parts: { morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening', any: 'at any time', night: 'at night' },
+    parts: { morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening', any: 'at any time', night: 'at night' }, partNames: { night: 'night', morning: 'morning', afternoon: 'afternoon', evening: 'evening' },
     time: {
       question: 'Where did my time go?', answer: (total, daily, top, value) => `${b(total)} of work, ${daily} a day on average. ${b(`“${top}”`)} took the most: ${value}.`, only: (total, top) => `${b(total)} of work, all of it on ${b(`“${top}”`)}.`, total: (total, daily) => `${b(total)} of work, ${daily} a day on average.`,
       what: 'What', spent: 'Time', share: 'Share', other: 'Other', little: 'Not much tracked time yet. Start a focus session or confirm a planned block, and the picture will appear.',
@@ -42,7 +42,7 @@ export const insights: Pick<Dictionary, 'insights' | 'review'> = {
       question: 'Are my estimates realistic?', close: 'Estimates are close: work takes about as long as expected.', off: (name, ratio) => (ratio > 1 ? `${b(name)} takes ${b(`${times(ratio)} as long`)} as expected.` : `${b(name)} takes ${b(`${less(ratio)} less time`)} than expected.`),
       offCourse: (name, ratio) => (ratio > 1 ? `Work for “${name}” takes ${b(`${times(ratio)} as long`)} as expected.` : `Work for “${name}” takes ${b(`${less(ratio)} less time`)} than expected.`),
       offBoth: (slow, more, fast, fewer) => `Work for “${slow}” takes ${b(`${times(more)} as long`)} as expected, and work for “${fast}” takes ${b(`${less(fewer)} less`)}.`, rest: 'The rest is close to the estimates.',
-      longer: (r) => `${times(r)} as long`, shorter: (r) => `${less(r)} faster`, exact: 'as estimated', axis: ['half', 'exact', 'double'], count: (x) => `from ${n(x, 'task')}`, what: 'Work', real: 'In reality', based: 'Based on', courses: 'By course', kinds: 'By kind of work',
+      longer: (r) => `${times(r)} as long`, shorter: (r) => `${less(r)} faster`, exact: 'as estimated', axis: (x) => (x === 2 ? ['half', 'double'] : [`${x}× faster`, `${x}× longer`]), exactly: 'exact', count: (x) => `from ${n(x, 'task')}`, what: 'Work', real: 'In reality', based: 'Based on', courses: 'By course', kinds: 'By kind of work',
       little: 'It takes at least four finished tasks with an estimate and tracked time in one course or of one kind.',
     },
     ahead: {
@@ -51,7 +51,7 @@ export const insights: Pick<Dictionary, 'insights' | 'review'> = {
     },
     courses: {
       question: 'How are my courses doing?', all: 'Every graded course can still reach its target.', attention: (names, others) => `${and(names)} ${names.length > 1 ? 'ask' : 'asks'} for attention.${others ? ' The rest are on their way.' : ''}`, current: 'now', target: 'target', needed: 'needed from now',
-      secured: 'secured', possible: 'still possible', lost: 'out of reach', need: (p) => `needs ${p}`, enough: 'target secured', beyond: (p) => `at most ${p}`, noTarget: 'no target', noGrades: (names) => `Not graded yet: ${names}.`, course: 'Course', graded: 'Graded', ceiling: 'Maximum',
+      secured: 'secured', possible: 'still possible', lost: 'out of reach', need: (p) => `needs ${p}`, enough: 'target secured', beyond: (p) => `at most ${p}`, noTarget: 'no target', noGrades: (names) => `Not graded yet: ${names}.`, course: 'course', graded: 'graded', ceiling: 'maximum',
       little: 'Once the first grades arrive, you will see how much is needed to reach each target.',
     },
   },

@@ -249,9 +249,11 @@ export const useEditTasks = () =>
   useMutation({
     mutationKey: CHANGE,
     mutationFn: async ({ ids, patch }: { ids: string[]; patch: TaskPatch }) => {
-      if (patch.status === 'done') return Promise.all(ids.map(finish))
-      await data(http.PATCH('/api/tasks/bulk', { body: { ids, patch: patch as never } }))
-      return null
+      if (patch.status !== 'done') { await data(http.PATCH('/api/tasks/bulk', { body: { ids, patch: patch as never } })); return null }
+      // The optimistic change sets no completion time, so its absence tells which of them were still open.
+      const done = await Promise.all(ids.filter((id) => !findTask(id)?.completed_at).map(finish))
+      if (patch.column_id) await data(http.PATCH('/api/tasks/bulk', { body: { ids, patch: { column_id: patch.column_id } as never } }))
+      return done
     },
     onMutate: ({ ids, patch }) => {
       const fields = Object.keys(patch) as (keyof TaskPatch)[]
@@ -268,7 +270,7 @@ export const useEditTasks = () =>
     onSuccess: (done, { ids }, { before }) => {
       const undo = async () => {
         if (done) await takeBack(done)
-        else for (const [old, same] of before) await data(http.PATCH('/api/tasks/bulk', { body: { ids: same, patch: JSON.parse(old) as never } }))
+        for (const [old, same] of before) await data(http.PATCH('/api/tasks/bulk', { body: { ids: same, patch: JSON.parse(old) as never } }))
         await refresh(...TASK_VIEWS)
       }
       toast.undo(t().projects.changed(ids.length), () => void undo().catch(toast.error))

@@ -8,13 +8,13 @@ export const pages: Pick<Dictionary, 'pages'> = {
 
     newInside: 'New page inside', newDatabaseInside: 'New table inside', newDatabase: 'New table',
     favorite: 'Add to favourites', unfavorite: 'Remove from favourites', copyLink: 'Copy link', expand: 'Expand', removeIcon: 'Remove icon',
-    move: 'Move', moveTo: 'Move to', topLevel: 'Top level', findPage: 'Page title', nothingFound: 'Nothing found',
+    dragHint: 'Use the page menu to move it.', move: 'Move', moveTo: 'Move to', topLevel: 'Top level', findPage: 'Page title', nothingFound: 'Nothing found',
     movedTo: (to) => `Moved · ${to}`,
     becameRow: (page, table) => `“${page}” is now a row of “${table}”`,
 
     recent: 'Recent', templates: 'Templates', trash: 'Trash', views: 'Section', filter: 'Find by title',
     emptyTitle: 'A place for notes', emptyText: 'Lecture notes, plans, project notes. Pages nest inside each other, and tasks and courses can live right in the text.',
-    changedAt: (when) => `Edited ${when}`, showMorePages: (x) => `Show ${x} more`,
+    showMorePages: (x) => `Show ${x} more`,
     ownTemplates: 'Yours', builtInTemplates: 'Ready-made', useTemplate: 'Create page', editTemplate: 'Edit template', removeTemplate: 'Delete template',
     templatesHint: 'Any page can become a template: page menu, “Save as template”.',
     trashEmpty: 'Trash is empty', trashHint: 'Deleted pages can be restored with everything that was in them.', emptyTrash: 'Empty trash',
@@ -33,13 +33,13 @@ export const pages: Pick<Dictionary, 'pages'> = {
     conflict: 'This page changed in another window', conflictText: 'There is text here that is missing there.', takeTheirs: 'Load the new version', keepMine: 'Keep mine',
     tookTheirs: 'New version loaded', keptMine: 'Your version is kept',
 
-    now: 'Now', words: (x) => n(x, 'word'), noVersions: 'One version so far', noVersionsText: 'Earlier versions appear here after edits. You can read and restore them.',
+    words: (x) => n(x, 'word'), noVersions: 'One version so far', noVersionsText: 'Earlier versions appear here after edits. You can read and restore them.',
     restoreVersion: 'Restore this version', restored: (when) => `Restored: ${when}`, emptyVersion: 'The page was empty', structure: 'Table columns and views',
 
     insert: 'Insert', placeholder: 'Write, or press “/” for commands', placeholderHeading: 'Heading', placeholderList: 'Item', placeholderToggle: 'Toggle', placeholderQuote: 'Quote', placeholderCallout: 'Something important',
     toggleEmpty: 'Empty inside. Click to write', toggle: 'Expand or collapse',
     addBelow: 'Insert a block', dragBlock: 'Click for the menu, drag to move', blocks: (x) => n(x, 'block'),
-    turnInto: 'Turn into', makeTask: 'Make a task', makeTasks: 'Make tasks', moveUp: 'Move up', moveDown: 'Move down', textColor: 'Text colour', background: 'Background', usual: 'Default', noBackground: 'No background',
+    turnInto: 'Turn into', makeTask: 'Make a task', makeTasks: 'Make tasks', madeTasks: (x) => `${n(x, 'line')} turned into tasks`, moveUp: 'Move up', moveDown: 'Move down', textColor: 'Text colour', background: 'Background', usual: 'Default', noBackground: 'No background',
     bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough', codeStyle: 'Code', addLink: 'Link', removeLink: 'Remove link', editLink: 'Edit link', linkField: 'Address or page title',
     linkTo: (what) => `Link to ${what}`, caption: 'Caption', replace: 'Replace', fileName: 'File name', alignLeft: 'Align left', alignCenter: 'Centre', alignRight: 'Align right', openFile: 'Open file',
     outdent: 'Outdent', indent: 'Indent', redo: 'Redo', hideKeyboard: 'Hide keyboard', formatting: 'Formatting',

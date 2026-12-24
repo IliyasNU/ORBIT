@@ -25,7 +25,7 @@ export const insights = {
       project_idle: (title: string, days: number) => ({ title: `Проект «${title}» давно стоит`, text: `Последнее движение было ${n(days, 'день', 'дня', 'дней')} назад. На паузе он не займёт места в плане и подождёт.`, action: 'Поставить на паузу', done: 'Проект на паузе' }),
       habit_target: (title: string, real: number, target: number, suggested: number) => ({ title: `Привычке «${title}» подойдёт ритм поспокойнее`, text: `В последний месяц получалось ${n(real, 'раз', 'раза', 'раз')} в неделю, а цель ${target}. Меньшая цель держится легче, и её всегда можно поднять.`, action: `Сделать ${suggested} в неделю`, done: `Новый ритм: ${n(suggested, 'раз', 'раза', 'раз')} в неделю` }),
     },
-    parts: { morning: 'утром', afternoon: 'днём', evening: 'вечером', any: 'в любое время', night: 'ночью' } as Record<string, string>,
+    parts: { morning: 'утром', afternoon: 'днём', evening: 'вечером', any: 'в любое время', night: 'ночью' } as Record<string, string>, partNames: { night: 'ночь', morning: 'утро', afternoon: 'день', evening: 'вечер' } as Record<string, string>,
     time: {
       question: 'Куда ушло время?', answer: (total: string, daily: string, top: string, value: string) => `${b(total)} работы, в среднем ${daily} в день. Больше всего времени забрало ${b(`«${top}»`)}: ${value}.`, only: (total: string, top: string) => `${b(total)} работы, и вся на ${b(`«${top}»`)}.`, total: (total: string, daily: string) => `${b(total)} работы, в среднем ${daily} в день.`,
       what: 'На что', spent: 'Время', share: 'Доля', other: 'Остальное', little: 'Записанного времени пока мало. Начните фокус или отметьте блок в плане, и картина появится.',
@@ -42,7 +42,7 @@ export const insights = {
       question: 'Точны ли оценки времени?', close: 'Оценки близки к правде: работа занимает почти столько, сколько ожидается.', off: (name: string, ratio: number) => `${b(name)}: выходит ${b(ratio > 1 ? `${times(ratio)} дольше` : `${less(ratio)} быстрее`)}, чем ожидается.`,
       offCourse: (name: string, ratio: number) => `Работа по курсу «${name}» занимает ${b(ratio > 1 ? `${times(ratio)} больше` : `${less(ratio)} меньше`)} времени, чем ожидается.`,
       offBoth: (slow: string, more: number, fast: string, fewer: number) => `Работа по курсу «${slow}» занимает ${b(`${times(more)} больше`)} времени, чем ожидается, а по курсу «${fast}» ${b(`${less(fewer)} меньше`)}.`, rest: 'Остальное близко к оценкам.',
-      longer: (r: number) => `${times(r)} дольше`, shorter: (r: number) => `${less(r)} быстрее`, exact: 'как оценено', axis: ['вдвое быстрее', 'точно', 'вдвое дольше'] as [string, string, string], count: (x: number) => `по ${n(x, 'работе', 'работам', 'работам')}`, what: 'Работа', real: 'На деле', based: 'Основано', courses: 'По курсам', kinds: 'По видам работы',
+      longer: (r: number) => `${times(r)} дольше`, shorter: (r: number) => `${less(r)} быстрее`, exact: 'как оценено', axis: (x: number) => (x === 2 ? ['вдвое быстрее', 'вдвое дольше'] : [`в ${x} раза быстрее`, `в ${x} раза дольше`]) as [string, string], exactly: 'точно', count: (x: number) => `по ${n(x, 'работе', 'работам', 'работам')}`, what: 'Работа', real: 'На деле', based: 'Основано', courses: 'По курсам', kinds: 'По видам работы',
       little: 'Нужны хотя бы четыре законченные задачи с оценкой и записанным временем в одном курсе или одного вида.',
     },
     ahead: {
@@ -51,7 +51,7 @@ export const insights = {
     },
     courses: {
       question: 'Как дела с целями по курсам?', all: 'По всем курсам с оценками цель достижима.', attention: (names: string[], others: boolean) => `${names.length > 1 ? 'Внимания просят' : 'Внимания просит'} ${and(names)}.${others ? ' Остальные идут к цели.' : ''}`, current: 'сейчас', target: 'цель', needed: 'нужно дальше',
-      secured: 'набрано', possible: 'ещё возможно', lost: 'уже не получить', need: (p: string) => `дальше нужно ${p}`, enough: 'цель уже набрана', beyond: (p: string) => `максимум ${p}`, noTarget: 'без цели', noGrades: (names: string) => `Пока без оценок: ${names}.`, course: 'Курс', graded: 'Оценено', ceiling: 'Максимум',
+      secured: 'набрано', possible: 'ещё можно', lost: 'уже нельзя', need: (p: string) => `дальше нужно ${p}`, enough: 'цель уже набрана', beyond: (p: string) => `максимум ${p}`, noTarget: 'без цели', noGrades: (names: string) => `Пока без оценок: ${names}.`, course: 'курс', graded: 'оценено', ceiling: 'максимум',
       little: 'Когда появятся первые оценки, здесь будет видно, сколько нужно набрать до цели.',
     },
   },
