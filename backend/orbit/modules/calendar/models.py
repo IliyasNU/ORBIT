@@ -63,5 +63,7 @@ class EventException(Entity, Base):
     cancelled: Mapped[bool] = mapped_column(default=False)
     start_at: Mapped[datetime | None]
     end_at: Mapped[datetime | None]
+    # Only what differs is stored; everything else keeps following the series.
     title: Mapped[str | None] = mapped_column(String(300))
     location: Mapped[str | None] = mapped_column(String(300))
+    notes: Mapped[str | None] = mapped_column(Text)

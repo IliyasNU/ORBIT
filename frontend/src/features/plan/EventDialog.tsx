@@ -36,7 +36,8 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
   const [where, setWhere] = useState(event?.location ?? '')
   const [notes, setNotes] = useState(event?.notes ?? '')
   const [busy, setBusy] = useState(event?.busy ?? true)
-  const [context, setContext] = useState<string | null>(event?.course_id ? `course:${event.course_id}` : event?.project_id ? `project:${event.project_id}` : course ? `course:${course}` : null)
+  const context0 = event?.course_id ? `course:${event.course_id}` : event?.project_id ? `project:${event.project_id}` : course ? `course:${course}` : null
+  const [context, setContext] = useState<string | null>(context0)
   const initialRepeat = useMemo<Repeat>(() => {
     const k = repeatKey(event?.rrule)
     if (k === 'none') return course && !event ? 'weekly' : 'never'
@@ -47,6 +48,9 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
   const [days, setDays] = useState<number[]>(() => { const d = rruleDays(event?.rrule); return d.length ? d : [start0.getDay() || 7] })
   const until0 = event?.rrule?.match(/UNTIL=(\d{4})(\d{2})(\d{2})/)
   const [until, setUntil] = useState<string | null>(until0 ? `${until0[1]}-${until0[2]}-${until0[3]}` : course ? (terms.find((x) => x.id === courses.find((c) => c.id === course)?.term_id)?.end_date ?? null) : null)
+  // The rule of an existing series may say more than this form can show, so it is only written anew when somebody changed it here.
+  const [newRule, setNewRule] = useState(!event)
+  const ofSeries = newRule || kind !== event?.kind || busy !== event?.busy || allDay !== event?.all_day || context !== context0
   const [asking, setAsking] = useState(false)
   const [invalid, setInvalid] = useState(false)
 
@@ -64,8 +68,13 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
       if (!title.trim()) setTitle(course.title)
       if (kind === 'event') setKind('class')
       const term = terms.find((x) => x.id === course.term_id)
-      if (term && !until) setUntil(term.end_date)
+      if (term && !until && newRule) setUntil(term.end_date)
     }
+  }
+  const pickDay = (d: string) => {
+    const [old, next] = [toDate(day).getDay() || 7, toDate(d).getDay() || 7]
+    if (days.length === 1 && days[0] === old) setDays([next])
+    setDay(d)
   }
   const rule = (): string | null => {
     if (repeat === 'never') return null
@@ -81,9 +90,9 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
     if (allDay) end = new Date(start.getTime() + 86_400_000)
     else if (end <= start) end = new Date(end.getTime() + 86_400_000)
     const [type, id] = context?.split(':') ?? []
-    const series = { rrule: rule(), kind, busy, notes, all_day: allDay, course_id: type === 'course' ? id : null, project_id: type === 'project' ? id : null }
+    const series = { kind, busy, all_day: allDay, ...(newRule && { rrule: rule() }), course_id: type === 'course' ? id : null, project_id: type === 'project' ? id : null }
     save.mutate(
-      { id: event?.id, scope, occurrence: event?.occurrence, title: title.trim(), start_at: isoMoment(start), end_at: isoMoment(end), location: where.trim(), ...(scope === 'this' ? {} : series) } as never,
+      { id: event?.id, scope, occurrence: event?.occurrence, title: title.trim(), start_at: isoMoment(start), end_at: isoMoment(end), location: where.trim(), notes, ...(scope === 'this' ? {} : series) } as never,
       { onSuccess: onClose },
     )
   }
@@ -102,7 +111,7 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
         <form onSubmit={(x) => { x.preventDefault(); trySave() }} className="flex flex-col gap-4">
           <Input autoFocus value={title} aria-invalid={invalid && !title.trim()} onChange={(x) => setTitle(x.target.value)} placeholder={e.title} aria-label={e.title} className="h-10" />
           <div className="flex flex-wrap items-center gap-2">
-            <DatePicker value={day} clearable={false} onChange={(d) => d && setDay(d)}><Button>{allDay ? f.full(toDate(day)) : `${f.weekdayShort(toDate(day))}, ${f.day(toDate(day))}`}</Button></DatePicker>
+            <DatePicker value={day} clearable={false} onChange={(d) => d && pickDay(d)}><Button>{allDay ? f.full(toDate(day)) : `${f.weekdayShort(toDate(day))}, ${f.day(toDate(day))}`}</Button></DatePicker>
             {!allDay && <><TimeField required value={from} label={e.starts} onChange={(v) => { if (!v) return; const shift = mins(v) - mins(from); setFrom(v); setTo(hhmm(mins(to) + shift)) }} className="w-18 text-center" /><span className="text-ink-3">–</span><TimeField required value={to} label={e.ends} onChange={(v) => v && setTo(v)} className="w-18 text-center" /></>}
             <label className="ml-auto flex items-center gap-2 text-sm text-ink-2"><Switch checked={allDay} onChange={setAllDay} label={t.plan.allDay} />{t.plan.allDay}</label>
           </div>
@@ -113,12 +122,12 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
             </Field>
             <Field label={e.kind}><Select label={e.kind} value={kind} onChange={setKind} options={(['event', 'class', 'meeting', 'work', 'workout', 'personal'] as Kind[]).map((k) => ({ value: k, label: t.kinds[k] }))} /></Field>
             <Field label={e.where}><Input value={where} aria-label={e.where} onChange={(x) => setWhere(x.target.value)} /></Field>
-            <Field label={e.repeat}><Select label={e.repeat} value={repeat} onChange={setRepeat} options={(['never', 'daily', 'weekly', 'biweekly', 'monthly'] as Repeat[]).map((k) => ({ value: k, label: e[k] }))} /></Field>
+            <Field label={e.repeat}><Select label={e.repeat} value={repeat} onChange={(r) => { setRepeat(r); setNewRule(true) }} options={(['never', 'daily', 'weekly', 'biweekly', 'monthly'] as Repeat[]).map((k) => ({ value: k, label: e[k] }))} /></Field>
           </div>
           {repeat !== 'never' && (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              {repeat === 'weekly' || repeat === 'biweekly' ? <WeekdayPicker value={days} onChange={(d) => d.length && setDays(d)} label={e.weekdays} /> : <span />}
-              <div className="flex items-center gap-2 text-sm text-ink-2">{e.until}<DatePicker value={until} onChange={setUntil} align="end"><Button size="sm">{until ? f.day(until) : '—'}</Button></DatePicker></div>
+              {repeat === 'weekly' || repeat === 'biweekly' ? <WeekdayPicker value={days} onChange={(d) => { if (d.length) { setDays(d); setNewRule(true) } }} label={e.weekdays} /> : <span />}
+              <div className="flex items-center gap-2 text-sm text-ink-2">{e.until}<DatePicker value={until} onChange={(d) => { setUntil(d); setNewRule(true) }} align="end"><Button size="sm">{until ? f.day(until) : '—'}</Button></DatePicker></div>
             </div>
           )}
           <Field label={e.notes}><TextArea value={notes} rows={2} aria-label={e.notes} onChange={(x) => setNotes(x.target.value)} /></Field>
@@ -126,7 +135,7 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
           <button type="submit" hidden />
         </form>
       </Dialog>
-      {asking && <ScopeDialog question={e.scopeEdit} onClose={() => setAsking(false)} onPick={(scope) => { setAsking(false); submit(scope) }} />}
+      {asking && <ScopeDialog question={e.scopeEdit} series={ofSeries} onClose={() => setAsking(false)} onPick={(scope) => { setAsking(false); submit(scope) }} />}
     </>
   )
 }

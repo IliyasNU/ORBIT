@@ -43,6 +43,19 @@ def test_edit_one_occurrence_then_the_rest(api):
     assert len(span(api, "2027-01-25", "2027-02-01")) == 2
 
 
+def test_one_day_has_its_own_notes_and_otherwise_follows_the_series(api):
+    e = lecture(api, notes="Лектор: Ахметов")
+    url = f"/api/events/{e['id']}?scope=this&occurrence=2027-01-20T05:00:00Z"
+    api.patch_(url, {"title": "Лекция", "start_at": "2027-01-20T10:00:00+05:00", "end_at": "2027-01-20T11:15:00+05:00", "notes": "Взять калькулятор"})
+    assert [r["notes"] for r in span(api, "2027-01-18", "2027-01-22")] == ["Лектор: Ахметов", "Взять калькулятор"]
+    # The day was given a note and nothing else, so it moves and is renamed together with the rest.
+    api.patch_(f"/api/events/{e['id']}?scope=all&occurrence=2027-01-18T05:00:00Z", {"title": "Лекция 2", "start_at": "2027-01-18T12:00:00+05:00"})
+    rows = span(api, "2027-01-18", "2027-01-22")
+    assert starts(rows) == ["2027-01-18T07:00", "2027-01-20T07:00"] and {r["title"] for r in rows} == {"Лекция 2"} and rows[1]["notes"] == "Взять калькулятор"
+    r = api.patch(url.replace("T05", "T07"), json={"kind": "meeting"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "series_only"
+
+
 def test_change_following_splits_the_series(api):
     e = lecture(api)
     api.patch_(f"/api/events/{e['id']}?scope=following&occurrence=2027-02-01T05:00:00Z", {"title": "Семинар", "start_at": "2027-02-01T12:00:00+05:00"})
@@ -98,9 +111,13 @@ def test_isolation(api, stranger):
 def test_private_feed(api):
     lecture(api)
     api.post_("/api/tasks", {"title": "Эссе", "due_date": "2027-01-22"})
+    api.post_("/api/tasks", {"title": "Экзамен", "kind": "exam", "due_date": "2027-01-29"})
+    api.post_("/api/tasks", {"title": "Контрольная", "kind": "quiz", "due_date": "2027-01-28", "due_time": "10:00", "duration_min": 45})
     url = api.post_("/api/me/calendar-token")["url"].split("/api/", 1)[1]
     body = api.get(f"/api/{url}").text
     assert "BEGIN:VCALENDAR" in body and "SUMMARY:Лекция" in body and "SUMMARY:Срок: Эссе" in body
+    assert "SUMMARY:Срок: Экзамен" in body, "an exam without a time is not on the calendar, but it is in the feed"
+    assert "SUMMARY:Контрольная" in body and "Срок: Контрольная" not in body
     api.delete_("/api/me/calendar-token")
     assert api.get(f"/api/{url}").status_code == 404
     assert api.get("/api/feed/None.ics").status_code == 404
@@ -125,6 +142,7 @@ RECURRENCE-ID;TZID=Asia/Almaty:20270201T180000
 DTSTART;TZID=Asia/Almaty:20270201T200000
 DTEND;TZID=Asia/Almaty:20270201T210000
 SUMMARY:Волейбол (позже)
+LOCATION:Малый зал
 END:VEVENT
 BEGIN:VEVENT
 UID:b@x
@@ -162,7 +180,7 @@ def test_external_calendar_subscription(api, ics_server):
     rows = span(api, "2027-01-18", "2027-02-15")
     timed = [r for r in rows if not r["all_day"]]
     assert starts(timed) == ["2027-01-18T13:00", "2027-02-01T15:00", "2027-02-08T13:00"]
-    assert timed[1]["title"] == "Волейбол (позже)" and timed[0]["readonly"] is True
+    assert timed[1]["title"] == "Волейбол (позже)" and timed[1]["location"] == "Малый зал" and timed[0]["readonly"] is True
     assert api.patch(f"/api/events/{timed[0]['id']}", json={"title": "x"}).status_code == 409
     ics_server["status"] = 500
     assert api.post_(f"/api/calendar-sources/{s['id']}/sync")["error"] == "calendar_unreachable"

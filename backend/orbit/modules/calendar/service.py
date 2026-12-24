@@ -42,7 +42,7 @@ def _instance(e: Event, start: datetime, end: datetime, occurrence: datetime, ex
         rrule=e.rrule,
         changed=exc is not None,
         location=(exc.location if exc and exc.location is not None else e.location),
-        notes=e.notes,
+        notes=(exc.notes if exc and exc.notes is not None else e.notes),
         busy=e.busy,
         color=e.color,  # type: ignore[arg-type]
         course_id=e.course_id,
@@ -91,7 +91,7 @@ def expand(db: Session, user: User, lo: datetime, hi: datetime) -> list[EventOut
             s, f = (x.start_at or start, x.end_at or start + length) if x else (start, start + length)
             if f <= lo or s >= hi:
                 continue
-            if e.kind == "class" and e.course_id and not x:
+            if e.kind == "class" and e.course_id and not (x and x.start_at):
                 day = s.astimezone(clock.zone(e.timezone)).date()
                 if any(a <= day <= b for a, b in breaks.get(e.course_id, ())):
                     continue
@@ -163,7 +163,7 @@ def shift_exceptions(db: Session, event: Event, by: timedelta) -> None:
         original = (x.original_start.astimezone(tz).replace(tzinfo=None) + by).replace(tzinfo=tz)
         db.add(EventException(
             user_id=x.user_id, event_id=event.id, original_start=original, cancelled=x.cancelled,
-            start_at=x.start_at, end_at=x.end_at, title=x.title, location=x.location,
+            start_at=x.start_at, end_at=x.end_at, title=x.title, location=x.location, notes=x.notes,
         ))  # fmt: skip
 
 

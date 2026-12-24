@@ -59,6 +59,9 @@ def create_event(body: EventIn, user: Me, db: Db) -> EventOut:
     return service._instance(event, event.start_at, event.end_at, event.start_at, None, False)
 
 
+_OF_ONE_DAY = {"title", "location", "notes"}  # besides the time, what one occurrence can have of its own
+
+
 @router.patch("/events/{event_id}")
 def update_event(
     event_id: uuid.UUID, body: EventPatch, user: Me, db: Db, scope: Scope = "all", occurrence: datetime | None = None
@@ -75,21 +78,23 @@ def update_event(
         x = db.scalar(
             select(EventException).where(EventException.event_id == event.id, EventException.original_start == at)
         )
+        if any(v != getattr(event, k) for k, v in data.items() if k not in _OF_ONE_DAY):
+            raise OrbitError("series_only", status=422)
         if x is None:
             x = EventException(user_id=user.id, event_id=event.id, original_start=at)
             db.add(x)
-        length = event.end_at - event.start_at
-        x.start_at = start or x.start_at or at
-        x.end_at = end or (x.start_at + length if start or not x.end_at else x.end_at)
-        if x.end_at <= x.start_at:
+        usual = (at, at + (event.end_at - event.start_at))
+        old = (x.start_at or usual[0], x.end_at or usual[1])
+        begin = _utc(start) if start else old[0]
+        finish = _utc(end) if end else begin + (old[1] - old[0])
+        if finish <= begin:
             raise OrbitError("invalid_range", status=422)
-        if "title" in data:
-            x.title = data["title"]
-        if "location" in data:
-            x.location = data["location"]
+        x.start_at, x.end_at = (begin, finish) if (begin, finish) != usual else (None, None)
+        for k in _OF_ONE_DAY & data.keys():
+            setattr(x, k, data[k] if data[k] != getattr(event, k) else None)
         x.cancelled = False
         db.commit()
-        return service._instance(event, x.start_at, x.end_at, at, x, False)
+        return service._instance(event, begin, finish, at, x, False)
 
     if event.rrule and scope == "following" and at > event.start_at:
         event = service.split_series(db, user, event, at)

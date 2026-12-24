@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from icalendar import Calendar
 from icalendar import Event as IcsEvent
-from sqlalchemy import not_, or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from orbit.core import clock
@@ -45,7 +45,8 @@ def build(db: Session, user: User) -> bytes:
         e.add("transp", "OPAQUE" if busy else "TRANSPARENT")
         cal.add_component(e)
 
-    for e in service.calendar_events(db, user, lo, hi):
+    events = service.calendar_events(db, user, lo, hi)
+    for e in events:
         if e.source_id:
             continue  # do not echo other calendars back
         uid = f"event-{e.id}-{e.occurrence:%Y%m%dT%H%M}"
@@ -69,13 +70,12 @@ def build(db: Session, user: User) -> bytes:
     for block, task, habit in rows:
         add(f"block-{block.id}", task or habit or block.title, block.start_at, block.end_at)
 
-    due = db.scalars(
-        live(Task, user.id).where(
-            Task.status.in_(("todo", "doing")), Task.due_date >= lo.date(), Task.due_date <= hi.date(), not_(or_(Task.kind == "exam", service.on_day_at_a_time()))
-        )
-    )
+    shown = {e.task_id for e in events}
+    due = db.scalars(live(Task, user.id).where(Task.status.in_(("todo", "doing")), Task.due_date >= lo.date(), Task.due_date <= hi.date()))
     mark = "Срок" if prefs.locale == "ru" else "Due"
     for t in due:
+        if t.id in shown:
+            continue
         context = f" · {courses[t.course_id]}" if t.course_id in courses else ""
         add(f"due-{t.id}", f"{mark}: {t.title}{context}", t.due_date, t.due_date + timedelta(days=1), busy=False)
     return cal.to_ical()

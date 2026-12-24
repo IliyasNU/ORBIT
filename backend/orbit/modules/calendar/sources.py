@@ -180,4 +180,6 @@ def _replace_events(db: Session, user: User, source: CalendarSource, body: bytes
         x.cancelled = str(item.get("status", "")).upper() == "CANCELLED"
         x.start_at, x.end_at = start, end
         x.title = str(item.get("summary", "") or "")[:300] or None
+        x.location = str(item.get("location", "") or "")[:300]
+        x.notes = str(item.get("description", "") or "")[:5000]
         db.flush()
