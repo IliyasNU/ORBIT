@@ -9,6 +9,7 @@ import { useContextOf, useCourses, usePrefs, useProjects } from '@/app/session'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { useFormat } from '@/lib/format'
+import { useGrowing } from '@/lib/growing'
 import { useHotkeys } from '@/lib/hotkeys'
 import { spring } from '@/lib/motion'
 import { useToday } from '@/lib/now'
@@ -75,10 +76,15 @@ export default function Tasks() {
     return [...by.values()].sort((a, b) => groupBy === 'due' ? place(a.key) - place(b.key) || a.key.localeCompare(b.key) : groupBy === 'priority' ? Number(b.key) - Number(a.key) : Number(a.key === 'none') - Number(b.key === 'none'))
   }, [shown, groupBy, filter, today, prefs.week_start, contextOf, t, f])
 
-  const flat = useMemo(() => groups.filter((g) => g.key !== 'steps' || steps).flatMap((g) => g.tasks.map((x) => x.id)), [groups, steps])
+  const folded = !steps && filter !== 'projects'
+  const flat = useMemo(() => groups.filter((g) => g.key !== 'steps' || !folded).flatMap((g) => g.tasks.map((x) => x.id)), [groups, folded])
   // biome-ignore lint: a new filter starts a new selection
   useEffect(() => { setSelected(new Set()) }, [filter, groupBy])
+  // One function for the life of the screen: with a new one after every change all rows would be drawn again.
+  const now = useRef({ selected, flat })
+  now.current = { selected, flat }
   const pick = useCallback((id: string, e: { shift: boolean; mod: boolean }) => {
+    const { selected, flat } = now.current
     if (!e.shift && !e.mod && !selected.size) return false
     const next = new Set(selected)
     if (e.shift && last.current) {
@@ -89,7 +95,7 @@ export default function Tasks() {
     last.current = id
     setSelected(next)
     return true
-  }, [selected, flat])
+  }, [])
   useHotkeys({
     esc: () => { if (selected.size) setSelected(new Set()); else setSearch(null) },
     x: () => { const row = document.activeElement?.closest<HTMLElement>('[data-row-id]'); if (row) pick(row.dataset.rowId!, { shift: false, mod: true }) },
@@ -98,6 +104,17 @@ export default function Tasks() {
     // The first arrow press enters the list; from there on the rows handle the keys themselves.
     j: () => document.querySelector<HTMLElement>('[data-row]')?.focus(), arrowdown: () => document.querySelector<HTMLElement>('[data-row]')?.focus(),
   })
+
+  const { limit, more } = useGrowing(flat.length)
+  const begun: Group[] = []
+  let room = limit
+  for (const g of groups) {
+    if (room <= 0) break
+    const closed = g.key === 'steps' && folded
+    begun.push(closed || g.tasks.length <= room ? g : { ...g, tasks: g.tasks.slice(0, room) })
+    if (!closed) room -= g.tasks.length
+  }
+  const countOf = (key: string) => groups.find((g) => g.key === key)!.tasks.length
 
   const empty = !isPending && !groups.some((g) => g.tasks.length)
   return (
@@ -129,14 +146,15 @@ export default function Tasks() {
       {filter !== 'done' && <div className="mt-4"><InlineCapture defaults={{}} placeholder={t.tasks.addHint} /></div>}
       {isPending ? <div className="mt-6"><ListSkeleton rows={9} /></div> : empty ? (
         <Empty icon={CheckCircle} title={search ? t.tasks.emptyFilter : filter === 'done' ? t.tasks.emptyDone : t.tasks.empty} text={search || filter === 'done' ? undefined : t.tasks.emptyText} />
-      ) : groups.map((g) => g.key === 'steps' && !steps && filter !== 'projects' ? (
+      ) : begun.map((g) => g.key === 'steps' && folded ? (
         <button key={g.key} type="button" aria-expanded={false} onClick={() => setSteps(true)} className="mt-6 flex h-8 items-center gap-1.5 text-section text-ink-2 hover:text-ink"><CaretRight size={11} weight="bold" />{g.title}<span className="font-normal text-ink-3 tabular-nums">{g.tasks.length}</span></button>
       ) : (
-        <Section key={g.key} className={cx(g.title ? 'mt-6' : 'mt-2')} count={g.title ? g.tasks.length : undefined} title={g.title && <span data-hue={g.hue} className="inline-flex items-center gap-2">{g.hue && <span className="size-2 rounded-full bg-hue" />}{g.title}</span>}>
+        <Section key={g.key} className={cx(g.title ? 'mt-6' : 'mt-2')} count={g.title ? countOf(g.key) : undefined} title={g.title && <span data-hue={g.hue} className="inline-flex items-center gap-2">{g.hue && <span className="size-2 rounded-full bg-hue" />}{g.title}</span>}>
           <TaskList tasks={g.tasks} hideContext={groupBy === 'context'} hideDue={groupBy === 'due' && (g.key === 'today' || g.key === 'tomorrow')} selectedIds={selected} onPick={pick} />
         </Section>
       ))}
-      {held > 0 && (
+      {more}
+      {!more && held > 0 && (
         <button type="button" onClick={() => { setWaiting(true); localStorage.setItem('orbit.tasks.waiting', 'yes') }} className="tap mt-6 text-sm text-ink-3 hover:text-ink">{t.tasks.heldBack(held)}</button>
       )}
       <SelectionBar ids={[...selected]} onClear={() => setSelected(new Set())} />

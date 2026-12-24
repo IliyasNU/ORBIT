@@ -43,7 +43,7 @@ export const Priority = ({ value, className }: { value: number; className?: stri
 
 export const TaskRow = memo(function TaskRow({
   task, hideContext, hideDue, selected, onSelect, lead, trailing, stacked,
-}: { task: Task; hideContext?: boolean; hideDue?: boolean; stacked?: boolean; selected?: boolean; onSelect?: (e: { shift: boolean; mod: boolean }) => boolean; lead?: ReactNode; trailing?: ReactNode }) {
+}: { task: Task; hideContext?: boolean; hideDue?: boolean; stacked?: boolean; selected?: boolean; onSelect?: (id: string, e: { shift: boolean; mod: boolean }) => boolean; lead?: ReactNode; trailing?: ReactNode }) {
   const t = useT()
   const f = useFormat()
   const today = useToday()
@@ -62,7 +62,7 @@ export const TaskRow = memo(function TaskRow({
     <ContextMenu items={menu}>
       <div
         data-row data-hue={context?.hue} tabIndex={0} aria-label={task.title}
-        onClick={(e) => { if (!onSelect?.({ shift: e.shiftKey, mod: e.metaKey || e.ctrlKey })) show(open === task.id ? null : task.id) }}
+        onClick={(e) => { if (!onSelect?.(task.id, { shift: e.shiftKey, mod: e.metaKey || e.ctrlKey })) show(open === task.id ? null : task.id) }}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return
           const key = e.code

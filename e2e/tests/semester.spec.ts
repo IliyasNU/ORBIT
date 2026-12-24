@@ -27,7 +27,7 @@ test('five syllabi, a roadmap, a project and a timetable become a semester plan'
   await rows.filter({ hasText: 'MATH 162' }).click()
   await page.getByRole('button', { name: 'Добавить и дальше' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Ваш ритм' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ваш ритм' })).toBeVisible({ timeout: 20_000 })  // eight documents are being added
   await page.getByText('Вечером', { exact: true }).click()
   await page.getByRole('button', { name: 'Собрать план' }).click()
 

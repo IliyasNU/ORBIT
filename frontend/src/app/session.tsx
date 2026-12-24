@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { createContext, type ReactNode, useContext, useMemo } from 'react'
 import { data, http } from '@/api/client'
 import { keys } from '@/api/keys'
 import type { Area, Course, OpenOut, Preferences, Project, Term, User } from '@/api/types'
@@ -68,18 +68,26 @@ export const useProjects = (): Project[] => useQuery({ queryKey: keys.projects, 
 /** `title` in full, `name` as the student calls it, `short` for the narrowest places. */
 export type Context = { id: string; type: 'course' | 'project' | 'roadmap'; title: string; name: string; short: string; hue: string; link: string }
 
-/** Looks up what a task, block or event belongs to: its title, colour and page. */
-export function useContextOf() {
+type Owned = { course_id?: string | null; project_id?: string | null }
+const Names = createContext<(x: Owned) => Context | undefined>(() => undefined)
+
+/**
+ * One place knows what every course and project is called. It changes with a name, a colour or an address, not each time
+ * a task is ticked and the courses are counted again; otherwise hundreds of rows would be drawn anew for nothing.
+ */
+export function WithNames({ children }: { children: ReactNode }) {
   const courses = useCourses()
   const projects = useProjects()
-  const map = useMemo(() => {
-    const m = new Map<string, Context>()
-    for (const c of courses) m.set(c.id, { id: c.id, type: 'course', title: c.title, name: c.short_name || c.title, short: c.short_name || c.code || c.title, hue: c.color, link: `/courses/${c.id}` })
-    for (const p of projects) m.set(p.id, { id: p.id, type: p.kind, title: p.title, name: p.title, short: p.title, hue: p.color, link: `/${p.kind === 'roadmap' ? 'roadmaps' : 'projects'}/${p.id}` })
-    return m
-  }, [courses, projects])
-  return useCallback(
-    (x: { course_id?: string | null; project_id?: string | null }): Context | undefined => map.get(x.course_id ?? '') ?? map.get(x.project_id ?? ''),
-    [map],
-  )
+  const known = useMemo(() => JSON.stringify([
+    ...courses.map((c): Context => ({ id: c.id, type: 'course', title: c.title, name: c.short_name || c.title, short: c.short_name || c.code || c.title, hue: c.color, link: `/courses/${c.id}` })),
+    ...projects.map((p): Context => ({ id: p.id, type: p.kind, title: p.title, name: p.title, short: p.title, hue: p.color, link: `/${p.kind === 'roadmap' ? 'roadmaps' : 'projects'}/${p.id}` })),
+  ]), [courses, projects])
+  const look = useMemo(() => {
+    const map = new Map((JSON.parse(known) as Context[]).map((c) => [c.id, c]))
+    return (x: Owned) => map.get(x.course_id ?? '') ?? map.get(x.project_id ?? '')
+  }, [known])
+  return <Names.Provider value={look}>{children}</Names.Provider>
 }
+
+/** Looks up what a task, block or event belongs to: its title, colour and page. */
+export const useContextOf = () => useContext(Names)

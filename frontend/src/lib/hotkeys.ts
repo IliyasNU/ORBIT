@@ -26,7 +26,8 @@ export function useHotkeys(bindings: Bindings, enabled = true) {
   useEffect(() => {
     if (!enabled) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.isComposing) return
+      // What the focused element has dealt with is done: an arrow key in a list is not also a shortcut.
+      if (e.repeat || e.isComposing || e.defaultPrevented) return
       const key = combo(e)
       const plain = !key.includes('mod+')
       if (plain && (editable(e.target) || document.querySelector('[role=dialog][data-state=open],[role=menu][data-state=open],[role=listbox]'))) return

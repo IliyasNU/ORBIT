@@ -1,6 +1,6 @@
 import { CalendarDots, UploadSimple } from '@phosphor-icons/react'
 import { addDays, isSameMonth } from 'date-fns'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useForecast } from '@/api/planner'
 import type { Forecast } from '@/api/types'
@@ -8,6 +8,7 @@ import { useContextOf, useTerms } from '@/app/session'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { toDate, useFormat } from '@/lib/format'
+import { useGrowing } from '@/lib/growing'
 import { useToday } from '@/lib/now'
 import { useWidth } from '@/lib/size'
 import { Button, Empty, HUES, Segmented, Skeleton } from '@/ui'
@@ -34,12 +35,19 @@ export function TermView({ onWeek }: { onWeek: (d: Date) => void }) {
     }).sort((a, b) => Number(a.norm) - Number(b.norm) || HUES.indexOf(a.hue as never) - HUES.indexOf(b.hue as never) || a.title.localeCompare(b.title))
   }, [data, contextOf, t])
 
+  const { limit, more, reveal } = useGrowing(data?.weeks.reduce((n, w) => n + w.deadlines.length, 0) ?? 0, 50)
+  // The picked week may still lie below what has been drawn.
+  const [jump, setJump] = useState(0)
+  // biome-ignore lint: every tap on a bar counts, also a second one on the same week
+  useEffect(() => { if (picked) list.current?.querySelector(`[data-week="${picked}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [jump])
+
   if (!data) return <div className="scroll-area flex-1 px-4 md:px-10"><div className="mx-auto max-w-240 pt-8"><Skeleton className="h-6 w-56" /><Skeleton className="mt-6 h-56 w-full" /></div></div>
   if (!data.weeks.some((w) => w.demand > 0) && !data.tasks.length) {
     return <Empty icon={CalendarDots} title={t.plan.term.empty} text={t.plan.term.emptyText}><Button variant="primary" icon={UploadSimple} onClick={() => nav('/import')}>{t.nav.import}</Button></Empty>
   }
   const heavy = data.weeks.filter(crowded).length
-  const pick = (w: Week) => { setPicked(w.week); list.current?.querySelector(`[data-week="${w.week}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+  const upTo = (week: Week) => data.weeks.slice(0, data.weeks.indexOf(week)).reduce((n, w) => n + w.deadlines.length, 0)
+  const pick = (w: Week) => { reveal(upTo(w)); setPicked(w.week); setJump((x) => x + 1) }
 
   return (
     <div ref={list} className="scroll-area flex-1 px-4 pb-20 md:px-10">
@@ -53,7 +61,8 @@ export function TermView({ onWeek }: { onWeek: (d: Date) => void }) {
         </div>
         {table ? <LoadTable weeks={data.weeks} series={series} /> : <LoadChart weeks={data.weeks} series={series} picked={picked} onPick={pick} />}
         <div className="mt-10">
-          {data.weeks.map((w) => <WeekRow key={w.week} week={w} tasks={data.tasks} active={picked === w.week} onOpen={() => onWeek(toDate(w.week))} />)}
+          {data.weeks.filter((w) => upTo(w) < limit).map((w) => <WeekRow key={w.week} week={w} tasks={data.tasks} active={picked === w.week} onOpen={() => onWeek(toDate(w.week))} />)}
+          {more}
         </div>
       </div>
     </div>

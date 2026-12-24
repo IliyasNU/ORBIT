@@ -6,6 +6,7 @@ import { type PageNode, prefetchPage, useMovePage, usePageTree, useUpdatePage } 
 import { NavGroup } from '@/app/Sidebar'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
+import { useGrowing } from '@/lib/growing'
 import { ContextMenu, IconButton, Menu, type MenuEntry, Popover, Skeleton, toast } from '@/ui'
 import { IconChoice, MoveDialog, openPageId, PageGlyph, usePageActions } from './actions'
 import { sweepDrafts } from './savers'
@@ -49,6 +50,13 @@ export function PageTree() {
   const lines = useMemo(() => flatten(nodes ?? [], open), [nodes, open])
   const favorites = useMemo(() => (nodes ?? []).filter((n) => n.favorite && !n.is_template), [nodes])
   const shown = useMemo(() => (dragged ? lines.filter((l) => l.node.id === dragged || !ancestorsOf(nodes ?? [], l.node.id).includes(dragged)) : lines), [lines, dragged, nodes])
+
+  const { limit, more, reveal } = useGrowing(shown.length, 60)
+  const reading = active ? shown.findIndex((l) => l.node.id === active) : -1
+  useEffect(() => { if (reading >= 0) reveal(reading) }, [reading, reveal])
+  // Opened from the search or a link, a page may stand far below in the sidebar.
+  const there = reading >= 0 && reading < limit
+  useEffect(() => { if (active && there) box.current?.querySelector(`a[data-node="${active}"]`)?.scrollIntoView({ block: 'nearest' }) }, [active, there])
 
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }))
   const onMove = (e: DragMoveEvent) => {
@@ -110,7 +118,7 @@ export function PageTree() {
       <NavGroup id="pages" to="/pages" icon={FileText} label={t.nav.pages} empty={!isPending && !lines.length} add={{ label: t.nav.newPage, onClick: () => void actions.create() }}>
         {isPending ? [70, 52, 61].map((w) => <div key={w} className="flex h-7.5 items-center gap-2 px-2 touch:h-10"><Skeleton className="size-4" /><div className="skeleton h-3" style={{ width: `${w}%` }} /></div>) : (
           <DndContext accessibility={{ screenReaderInstructions: { draggable: t.pages.dragHint } }} sensors={sensors} collisionDetection={nearest} onDragStart={(e) => setDragged(String(e.active.id))} onDragMove={onMove} onDragOver={onMove} onDragEnd={() => finish(true)} onDragCancel={() => finish(false)}>
-            <div ref={box}>{shown.map((l) => row(l, true))}</div>
+            <div ref={box}>{shown.slice(0, limit).map((l) => row(l, true))}{more}</div>
             <DragOverlay dropAnimation={null} zIndex={90}>
               {ghost && <div className="flex h-7.5 w-fit max-w-52 items-center gap-2 rounded-md bg-raised px-2 text-sm shadow-pop"><PageGlyph page={ghost} className="text-ink-3" /><span className="truncate">{ghost.title || t.common.untitled}</span></div>}
             </DragOverlay>
