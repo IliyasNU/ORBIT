@@ -17,6 +17,13 @@ window.addEventListener('orbit:signed-out', () => {
   }
 })
 
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  void navigator.serviceWorker.register('/sw.js')
+  navigator.serviceWorker.addEventListener('message', (e: MessageEvent<{ type?: string; link?: string }>) => {
+    if (e.data?.type === 'open' && e.data.link?.startsWith('/')) void router.navigate(e.data.link)
+  })
+}
+
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

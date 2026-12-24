@@ -1,0 +1,113 @@
+import { CaretRight, CalendarDots, FileText, GraduationCap, type Icon, Kanban, MapTrifold, WarningCircle, X } from '@phosphor-icons/react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import { changeKind, discardImport, type Draft, type ImportItem, type ImportKind, saveDraft } from '@/api/imports'
+import { ApiError } from '@/api/client'
+import { useT } from '@/i18n'
+import { cx } from '@/lib/cx'
+import { row } from '@/lib/motion'
+import { errorText, IconButton, Menu, toast } from '@/ui'
+import { Editor, UNSURE } from './Editors'
+
+export const KIND_ICON: Record<ImportKind, Icon> = { syllabus: GraduationCap, timetable: CalendarDots, roadmap: MapTrifold, project: Kanban, notes: FileText }
+const KINDS: ImportKind[] = ['syllabus', 'timetable', 'roadmap', 'project', 'notes']
+
+function titleOf(item: ImportItem): string {
+  const d = item.draft
+  if (!d) return item.name
+  if (d.kind === 'syllabus') return [d.course?.title, d.course?.code].filter(Boolean).join(' · ') || item.name
+  if (d.kind === 'timetable') return item.name
+  return d.title || item.name
+}
+
+/** What applying the draft would create, recomputed as the user edits. */
+function useSummary() {
+  const t = useT()
+  const c = t.imports.count
+  return (d: Draft | null | undefined): string[] => {
+    if (!d) return []
+    const on = <T extends { include?: boolean }>(rows?: T[]) => (rows ?? []).filter((x) => x.include !== false).length
+    if (d.kind === 'syllabus') return [[on(d.items), c.items], [(d.components ?? []).length, c.components], [on(d.classes), c.classes], [(d.outline ?? []).length, c.outline]].filter(([x]) => (x as number) > 0).map(([x, f]) => (f as (n: number) => string)(x as number))
+    if (d.kind === 'timetable') return [c.entries(on(d.entries))]
+    if (d.kind === 'notes') return []
+    return [c.stages((d.stages ?? []).length), c.steps((d.stages ?? []).reduce((s, x) => s + on(x.steps), 0))]
+  }
+}
+
+const unsure = (d?: Draft | null) => (d?.kind === 'syllabus' ? (d.items ?? []).filter((x) => x.include && (x.confidence ?? 1) < UNSURE).length : 0)
+
+/** Documents as one list. Each says what it contains; details open in place and save themselves. */
+export function Review({ items, onChange, flush }: { items: ImportItem[]; onChange: (items: ImportItem[]) => void; flush: React.RefObject<() => Promise<unknown>> }) {
+  const t = useT()
+  const summary = useSummary()
+  const [open, setOpen] = useState<string | null>(null)
+  const pending = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; draft: Draft }>())
+  const latest = useRef(items)
+  latest.current = items
+
+  const push = (id: string) => {
+    const entry = pending.current.get(id)
+    if (!entry) return Promise.resolve()
+    clearTimeout(entry.timer)
+    pending.current.delete(id)
+    return saveDraft(id, entry.draft).catch(toast.error)
+  }
+  // biome-ignore lint: the ref object is stable
+  useEffect(() => {
+    flush.current = () => Promise.all([...pending.current.keys()].map(push))
+    return () => { void flush.current() }
+  }, [])
+
+  const edit = (id: string, draft: Draft) => {
+    onChange(latest.current.map((x) => (x.id === id ? { ...x, draft } : x)))
+    clearTimeout(pending.current.get(id)?.timer)
+    pending.current.set(id, { draft, timer: setTimeout(() => void push(id), 600) })
+  }
+  const reread = async (id: string, kind: ImportKind) => {
+    try { const fresh = await changeKind(id, kind); onChange(latest.current.map((x) => (x.id === id ? fresh : x))); setOpen(id) } catch (e) { toast.error(e) }
+  }
+  const remove = (item: ImportItem) => {
+    onChange(latest.current.filter((x) => x.id !== item.id))
+    if (item.status !== 'failed') void discardImport(item.id).catch(() => undefined)
+  }
+
+  return (
+    <div className="border-t border-line">
+      <AnimatePresence initial={false}>
+        {items.map((item) => {
+          const I = KIND_ICON[item.kind]
+          const failed = item.status === 'failed' || !item.draft
+          const facts = summary(item.draft)
+          const doubts = unsure(item.draft)
+          const expanded = open === item.id && !failed
+          const warnings = item.draft?.warnings ?? []
+          return (
+            <motion.div key={item.id} {...row} className="overflow-clip border-b border-line">
+              <div role="button" tabIndex={0} aria-expanded={expanded} onClick={() => !failed && setOpen(expanded ? null : item.id)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!failed) setOpen(expanded ? null : item.id) } }} className="flex min-h-15 items-center gap-3.5 py-2 outline-offset-[-2px]">
+                <I size={20} weight="light" className={cx('shrink-0', failed ? 'text-ink-4' : 'text-ink-2')} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-2"><span className={cx('truncate font-medium', failed && 'text-ink-2')}>{titleOf(item)}</span></div>
+                  <div className="truncate text-sm text-ink-3">
+                    {failed ? errorText(new ApiError(item.error ?? 'unreadable_file', 422)) : facts.length ? facts.join(' · ') : item.draft?.kind === 'notes' ? item.name : t.imports.nothing}
+                  </div>
+                </div>
+                {doubts > 0 && <span className="flex shrink-0 items-center gap-1.5 text-sm text-sun-ink max-sm:hidden"><WarningCircle size={15} />{t.imports.check(doubts)}</span>}
+                <span className="flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
+                  {!failed && <Menu items={[{ type: 'label', label: t.imports.readAs }, ...KINDS.map((k) => ({ type: 'check' as const, label: t.imports.kinds[k], icon: KIND_ICON[k], checked: k === item.kind, onSelect: () => k !== item.kind && void reread(item.id, k) }))]}><button type="button" className="rounded-md px-2 py-1 text-sm text-ink-2 hover:bg-hover">{t.imports.kinds[item.kind]}</button></Menu>}
+                  <IconButton icon={X} size="sm" label={t.imports.remove} onClick={() => remove(item)} />
+                </span>
+                {!failed && <CaretRight size={13} weight="bold" className={cx('shrink-0 text-ink-4 transition-transform', expanded && 'rotate-90')} />}
+              </div>
+              {expanded && item.draft && (
+                <div className="page-in pb-7 sm:pl-8.5">
+                  {warnings.map((w) => t.imports.warnings[w.code] && <p key={w.code} className="mb-3 flex items-start gap-2 text-sm text-ink-2"><WarningCircle size={15} className="mt-0.5 shrink-0 text-sun-ink" />{t.imports.warnings[w.code]}</p>)}
+                  <Editor draft={item.draft} onChange={(d) => edit(item.id, d)} />
+                </div>
+              )}
+            </motion.div>
+          )
+        })}
+      </AnimatePresence>
+    </div>
+  )
+}

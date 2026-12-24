@@ -1,5 +1,5 @@
 import {
-  ArrowUpRight, BookOpen, CalendarBlank, CaretDown, Clock, DotsThree, FileText, Flag, FolderSimple, GraduationCap, HourglassSimple, type Icon, LinkSimple, ListBullets,
+  ArrowUpRight, Bell, BookOpen, CalendarBlank, CaretDown, Clock, DotsThree, FileText, Flag, FolderSimple, GraduationCap, HourglassSimple, type Icon, LinkSimple, ListBullets,
   MapPin, Play, Plus, PushPin, Repeat, Shapes, Tag, Target, TreeStructure, X,
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
@@ -17,7 +17,7 @@ import { useContextOf, useCourses, useProjects } from '@/app/session'
 import { useT } from '@/i18n'
 import { useAutosave } from '@/lib/autosave'
 import { cx } from '@/lib/cx'
-import { useFormat } from '@/lib/format'
+import { isoMoment, useFormat } from '@/lib/format'
 import { useToday } from '@/lib/now'
 import {
   Button, Combo, type ComboItem, DatePicker, DurationField, Empty, IconButton, InlineEdit, Input, Menu, type MenuEntry, PropertyButton, Skeleton, Switch, TaskCheck, TextArea, toast,
@@ -51,7 +51,7 @@ export function Row({ icon: I, label, children }: { icon: Icon; label: string; c
   )
 }
 
-type Extra = 'start' | 'repeat' | 'where' | 'depends' | 'tags' | 'energy' | 'milestone'
+type Extra = 'start' | 'repeat' | 'where' | 'depends' | 'tags' | 'energy' | 'milestone' | 'reminder'
 
 function Details({ task, onClose }: { task: Task; onClose: () => void }) {
   const t = useT()
@@ -65,6 +65,7 @@ function Details({ task, onClose }: { task: Task; onClose: () => void }) {
   const projects = useProjects()
   const menu = useTaskMenu(task, { onDeleted: onClose })
   const [shown, setShown] = useState<Set<Extra>>(new Set())
+  const { data: reminders = [] } = useReminders(task.id)
   const context = contextOf(task)
   const course = courses.find((c) => c.id === task.course_id)
   const patch = (p: TaskPatch) => update.mutate({ id: task.id, ...p })
@@ -74,11 +75,11 @@ function Details({ task, onClose }: { task: Task; onClose: () => void }) {
 
   const has: Record<Extra, boolean> = {
     start: !!task.start_date, repeat: !!task.rrule, where: fixed || !!task.location, depends: (task.depends_on?.length ?? 0) > 0, tags: task.tags.length > 0, energy: !!task.energy,
-    milestone: !!task.milestone_id,
+    milestone: !!task.milestone_id, reminder: reminders.length > 0,
   }
   const visible = (k: Extra) => has[k] || shown.has(k)
   const extraLabels: [Extra, Icon, string][] = [
-    ['repeat', Repeat, t.tasks.repeat], ['start', CalendarBlank, t.tasks.start], ['depends', TreeStructure, t.tasks.dependsOn], ['tags', Tag, t.tasks.tags], ['where', MapPin, t.tasks.where], ['energy', Target, t.tasks.energy],
+    ['reminder', Bell, t.tasks.reminder], ['repeat', Repeat, t.tasks.repeat], ['start', CalendarBlank, t.tasks.start], ['depends', TreeStructure, t.tasks.dependsOn], ['tags', Tag, t.tasks.tags], ['where', MapPin, t.tasks.where], ['energy', Target, t.tasks.energy],
   ]
   const hidden = extraLabels.filter(([k]) => !visible(k))
 
@@ -113,11 +114,11 @@ function Details({ task, onClose }: { task: Task; onClose: () => void }) {
               <PropertyButton empty={!task.due_date}>{dueLabel(task, f, today) ?? t.dates.noDate}</PropertyButton>
             </DatePicker>
           </Row>
-          <Row icon={HourglassSimple} label={t.tasks.estimate}>
+          <Row icon={HourglassSimple} label={fixed ? t.tasks.preparation : t.tasks.estimate}>
             <div className="-ml-2 flex items-center gap-2">
               <DurationField
                 value={task.estimate_min} label={t.tasks.estimate} placeholder={t.tasks.estimateAuto(f.duration(task.expected_min))} onChange={(v) => patch({ estimate_min: v })}
-                className="w-36 shadow-none! hover:bg-hover focus:bg-transparent focus:shadow-[inset_0_0_0_1.5px_var(--ink)]!"
+                className="w-36 px-2! shadow-none! hover:bg-hover focus:bg-transparent focus:shadow-[inset_0_0_0_1.5px_var(--ink)]!"
               />
               {task.spent_min > 0 && <span className="text-sm text-ink-3">{t.tasks.spent.toLowerCase()} {f.duration(task.spent_min)}</span>}
             </div>
@@ -145,18 +146,17 @@ function Details({ task, onClose }: { task: Task; onClose: () => void }) {
             </Row>
           )}
           {course && <Row icon={Target} label={t.tasks.score}><Score task={task} onSave={patch} /></Row>}
+          {visible('reminder') && <Row icon={Bell} label={t.tasks.reminder}><Reminder task={task} /></Row>}
           {visible('repeat') && <Row icon={Repeat} label={t.tasks.repeat}><RepeatMenu rule={task.rrule} day={task.due_date} onChange={(rrule) => patch({ rrule })} /></Row>}
           {visible('start') && (
             <Row icon={CalendarBlank} label={t.tasks.start}>
               <DatePicker value={task.start_date} onChange={(d) => patch({ start_date: d })}><PropertyButton empty={!task.start_date}>{task.start_date ? f.relativeDay(task.start_date) : t.dates.noDate}</PropertyButton></DatePicker>
             </Row>
           )}
-          {visible('where') && (
-            <Row icon={MapPin} label={t.tasks.where}>
-              <div className="-ml-2 flex gap-1">
-                <QuietInput value={task.location} label={t.tasks.where} placeholder="—" onSave={(v) => patch({ location: v })} />
-                {fixed && <DurationField value={task.duration_min} label={t.tasks.duration} placeholder={t.tasks.duration.toLowerCase()} onChange={(v) => patch({ duration_min: v })} className="w-28 shrink-0 shadow-none! hover:bg-hover focus:shadow-[inset_0_0_0_1.5px_var(--ink)]!" />}
-              </div>
+          {visible('where') && <Row icon={MapPin} label={t.tasks.where}><div className="-ml-2"><QuietInput value={task.location} label={t.tasks.where} placeholder="—" onSave={(v) => patch({ location: v })} /></div></Row>}
+          {fixed && (
+            <Row icon={Clock} label={t.tasks.duration}>
+              <DurationField value={task.duration_min} label={t.tasks.duration} placeholder="—" onChange={(v) => patch({ duration_min: v })} className="-ml-2 w-36 px-2! shadow-none! hover:bg-hover focus:shadow-[inset_0_0_0_1.5px_var(--ink)]!" />
             </Row>
           )}
           {visible('depends') && <Row icon={TreeStructure} label={t.tasks.dependsOn}><Dependencies task={task} onSave={(ids) => patch({ depends_on: ids })} /></Row>}
@@ -203,7 +203,7 @@ export function QuietInput({ value, onSave, label, placeholder, className }: { v
   const [focused, setFocused] = useState(false)
   return (
     <Input
-      value={focused ? draft : value} aria-label={label} placeholder={placeholder} className={cx('min-w-0 shadow-none! hover:bg-hover focus:bg-transparent focus:shadow-[inset_0_0_0_1.5px_var(--ink)]!', className)}
+      value={focused ? draft : value} aria-label={label} placeholder={placeholder} className={cx('min-w-0 px-2! shadow-none! hover:bg-hover focus:bg-transparent focus:shadow-[inset_0_0_0_1.5px_var(--ink)]!', className)}
       onFocus={() => { setDraft(value); setFocused(true) }} onChange={(e) => setDraft(e.target.value)}
       onBlur={() => { setFocused(false); if (draft.trim() !== value) onSave(draft.trim()) }}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setDraft(value); e.currentTarget.blur() } }}
@@ -217,9 +217,9 @@ function Score({ task, onSave }: { task: Task; onSave: (p: TaskPatch) => void })
   const number = (v: string) => { const n = Number(v.replace(',', '.')); return v.trim() && Number.isFinite(n) && n >= 0 ? n : null }
   return (
     <div className="-ml-2 flex items-center gap-1">
-      <QuietInput value={task.score === null ? '' : String(task.score)} label={t.tasks.score} placeholder="—" onSave={(v) => onSave({ score: number(v), max_score: task.max_score ?? 100 })} className="w-15 text-right tabular-nums" />
+      <QuietInput value={task.score === null ? '' : String(task.score)} label={t.tasks.score} placeholder="—" onSave={(v) => onSave({ score: number(v), max_score: task.max_score ?? 100 })} className="field-sizing-content w-auto min-w-9 max-w-20 tabular-nums" />
       <span className="text-sm text-ink-3">{t.tasks.scoreOf}</span>
-      <QuietInput value={String(task.max_score ?? 100)} label={t.tasks.scoreOf} onSave={(v) => { const n = number(v); if (n) onSave({ max_score: n }) }} className="w-15 tabular-nums" />
+      <QuietInput value={String(task.max_score ?? 100)} label={t.tasks.scoreOf} onSave={(v) => { const n = number(v); if (n) onSave({ max_score: n }) }} className="field-sizing-content w-auto min-w-9 max-w-20 tabular-nums" />
       {task.score !== null && <span className="text-sm text-ink-2 tabular-nums">{f.percent((100 * task.score) / (task.max_score || 100))}</span>}
     </div>
   )
@@ -234,6 +234,30 @@ export function RepeatMenu({ rule, day, onChange }: { rule: string | null; day: 
     <Menu align="start" items={options.map((k): MenuEntry => ({ type: 'check', label: t.tasks.repeatOptions[k], checked: k === current, onSelect: () => onChange(repeatRule(k, day)) }))}>
       <PropertyButton empty={!rule}><span className="truncate">{describeRule(rule, t, f)}</span></PropertyButton>
     </Menu>
+  )
+}
+
+export const useReminders = (taskId: string) =>
+  useQuery({ queryKey: keys.reminders(taskId), queryFn: () => data(http.GET('/api/reminders', { params: { query: { task_id: taskId } } })) })
+
+function Reminder({ task }: { task: Task }) {
+  const t = useT()
+  const f = useFormat()
+  const r = t.tasks.remind
+  const { data: rows = [] } = useReminders(task.id)
+  const after = () => refresh('reminders')
+  const add = (body: { before_min?: number; remind_at?: string }) => void data(http.POST('/api/reminders', { body: { task_id: task.id, title: '', before_min: body.before_min ?? null, remind_at: body.remind_at ?? null } })).then(after, toast.error)
+  const remove = (id: string) => void data(http.DELETE('/api/reminders/{reminder_id}', { params: { path: { reminder_id: id } } })).then(after, toast.error)
+  const options: [number, string][] = [[0, r.atTime], [60, r.hour], [1440, r.day], [2880, r.twoDays]]
+  const label = (x: (typeof rows)[number]) => options.find(([m]) => m === x.before_min)?.[1] ?? `${f.relativeDay(x.remind_at)}, ${f.time(x.remind_at)}`
+  return (
+    <div className="flex min-w-0 flex-wrap items-center">
+      {rows.map((x) => <PropertyButton key={x.id} title={t.common.delete} onClick={() => remove(x.id)} className="group/r"><span className={cx(x.fired_at && 'text-ink-3')}>{label(x)}</span><X size={11} className="text-ink-4 group-hover/r:text-ink" /></PropertyButton>)}
+      <DatePicker value={null} withTime onChange={(d, time) => d && add({ remind_at: isoMoment(new Date(`${d}T${time ?? '09:00'}`)) })}>
+        <IconButton icon={Clock} size="sm" label={r.custom} />
+      </DatePicker>
+      <Menu align="start" items={options.map(([m, text]): MenuEntry => ({ label: text, disabled: !task.due_date, onSelect: () => add({ before_min: m }) }))}><IconButton icon={Plus} size="sm" label={t.common.add} /></Menu>
+    </div>
   )
 }
 
@@ -272,12 +296,14 @@ function Planned({ task, onAuto }: { task: Task; onAuto: (v: boolean) => void })
   const remove = useDeleteBlock()
   const { data: blocks = [] } = useQuery({ queryKey: keys.taskBlocks(task.id), queryFn: () => data(http.GET('/api/tasks/{task_id}/blocks', { params: { path: { task_id: task.id } } })) })
   const ahead = blocks.filter((b) => b.status === 'planned' && new Date(b.end_at) > new Date())
+  const [all, setAll] = useState(false)
+  const listed = all || ahead.length <= 5 ? ahead : ahead.slice(0, 4)
   const total = ahead.reduce((s, b) => s + (+new Date(b.end_at) - +new Date(b.start_at)) / 60000, 0)
   return (
     <Block title={t.tasks.planned} action={total > 0 && <span className="text-sm text-ink-3 tabular-nums">{f.duration(total)}</span>}>
       {ahead.length > 0 ? (
         <ul>
-          {ahead.map((b) => (
+          {listed.map((b) => (
             <li key={b.id} className="group/b -mx-2 flex h-8 items-center gap-2.5 rounded-md px-2 hover:bg-hover touch:h-10">
               <Clock size={15} className="text-ink-3" />
               <Link to={`/plan?date=${b.start_at.slice(0, 10)}&task=${task.id}`} className="flex-1 tabular-nums">{f.relativeDay(b.start_at)}, {f.range(b.start_at, b.end_at)}</Link>
@@ -285,6 +311,7 @@ function Planned({ task, onAuto }: { task: Task; onAuto: (v: boolean) => void })
               <IconButton icon={X} size="sm" label={t.plan.removeBlock} onClick={() => remove.mutate(b)} className="opacity-0 focus-visible:opacity-100 group-hover/b:opacity-100 touch:opacity-100" />
             </li>
           ))}
+          {listed.length < ahead.length && <li><button type="button" onClick={() => setAll(true)} className="h-8 pl-6.5 text-sm text-ink-3 hover:text-ink">{t.common.showMore}: {ahead.length - listed.length}</button></li>}
         </ul>
       ) : <p className="text-ink-3">{t.tasks.notPlanned}</p>}
       <label className="mt-1.5 flex min-h-8 items-center justify-between gap-4 text-ink-2">{t.tasks.autoPlan}<Switch checked={task.auto_plan} onChange={onAuto} label={t.tasks.autoPlan} /></label>

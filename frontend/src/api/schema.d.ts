@@ -1836,6 +1836,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Everything
+         * @description Search the whole workspace by words, their beginnings and codes; small typos are forgiven.
+         */
+        get: operations["search_search_everything"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup": {
         parameters: {
             query?: never;
@@ -4235,7 +4255,8 @@ export interface components {
         };
         /**
          * PageMove
-         * @description `before` or `after` is a sibling at the new place; without them the page goes to the end.
+         * @description `before` or `after` is a sibling at the new place, whose parent is used unless `parent_id` is given.
+         *     Without a sibling the page goes to the end of `parent_id`, or of the top level.
          */
         PageMove: {
             /** After */
@@ -5570,6 +5591,70 @@ export interface components {
             unread: number;
             /** Version */
             version: number;
+        };
+        /** SearchHit */
+        SearchHit: {
+            /** Color */
+            color: string | null;
+            /**
+             * Date
+             * @description Deadline of a task, next occurrence of an event
+             */
+            date: string | null;
+            /**
+             * Done
+             * @description Finished, archived or paused; such items come later
+             */
+            done: boolean;
+            /** Icon */
+            icon: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @description Finer type: kind of a task, page, project, event or material
+             */
+            kind: string;
+            /** Link */
+            link: string;
+            /** @description Text around the match when the title does not explain it */
+            snippet: components["schemas"]["SearchSnippet"] | null;
+            /**
+             * Subtitle
+             * @description What the item belongs to: course, project, parent page
+             */
+            subtitle: string;
+            /** Title */
+            title: string;
+            /**
+             * Title Matches
+             * @description [start, end) of matched words, usable with JavaScript's `slice`
+             */
+            title_matches: [
+                number,
+                number
+            ][];
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "page" | "task" | "course" | "project" | "event" | "goal" | "habit" | "material" | "wish";
+        };
+        /** SearchSnippet */
+        SearchSnippet: {
+            /**
+             * Matches
+             * @description [start, end) of matched words, usable with JavaScript's `slice`
+             */
+            matches: [
+                number,
+                number
+            ][];
+            /** Text */
+            text: string;
         };
         /** SelectOption */
         SelectOption: {
@@ -10414,6 +10499,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_search_everything: {
+        parameters: {
+            query?: {
+                q?: string;
+                types?: ("page" | "task" | "course" | "project" | "event" | "goal" | "habit" | "material" | "wish")[] | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchHit"][];
                 };
             };
             /** @description Validation Error */

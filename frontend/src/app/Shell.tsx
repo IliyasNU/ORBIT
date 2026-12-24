@@ -24,8 +24,15 @@ export function Shell() {
   const nav = useNavigate()
   const sidebar = useUi((s) => s.sidebar)
   const assistant = useUi((s) => s.assistant)
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const taskId = params.get('task')
+  // Text shared from another app, or the "add" shortcut of the installed app.
+  const shared = params.get('capture')
+  useEffect(() => {
+    if (shared === null) return
+    ui().set({ capture: { text: shared === '1' ? '' : [params.get('title'), shared, params.get('url')].filter(Boolean).join(' ') } })
+    setParams((p) => { const n = new URLSearchParams(p); for (const k of ['capture', 'title', 'url']) n.delete(k); return n }, { replace: true })
+  }, [shared, params, setParams])
 
   useHotkeys({
     'mod+k': () => ui().set({ palette: !ui().palette }),

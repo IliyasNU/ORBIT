@@ -4,13 +4,15 @@ import { type ComponentProps, forwardRef, type ReactNode, useEffect, useId, useI
 import { cx } from '@/lib/cx'
 import { itemClass, surface } from './Menu'
 
+/** Fields fill their column unless the caller gives them a width of their own. */
+const wide = (className?: string) => (/(^|\s)(w-|flex-1|field-sizing)/.test(className ?? '') ? '' : 'w-full')
 const box =
-  'w-full rounded-md bg-transparent text-base text-ink shadow-[inset_0_0_0_1px_var(--line-strong)] transition-shadow hover:shadow-[inset_0_0_0_1px_var(--ink-4)] focus:shadow-[inset_0_0_0_1.5px_var(--ink)] disabled:opacity-50 aria-invalid:shadow-[inset_0_0_0_1.5px_var(--danger)]'
+  'rounded-md bg-transparent text-base text-ink shadow-[inset_0_0_0_1px_var(--line-strong)] transition-shadow hover:shadow-[inset_0_0_0_1px_var(--ink-4)] focus:shadow-[inset_0_0_0_1.5px_var(--ink)] disabled:opacity-50 aria-invalid:shadow-[inset_0_0_0_1.5px_var(--danger)]'
 
 export const Input = forwardRef<HTMLInputElement, ComponentProps<'input'> & { suffix?: ReactNode }>(function Input(
   { className, suffix, ...rest }, ref,
 ) {
-  const field = <input ref={ref} className={cx(box, 'h-8 px-2.5 touch:h-10', suffix != null && 'pr-9', className)} {...rest} />
+  const field = <input ref={ref} className={cx(box, wide(className), 'h-8 px-2.5 touch:h-10', suffix != null && 'pr-9', className)} {...rest} />
   if (suffix == null) return field
   return (
     <span className="relative block">
@@ -35,7 +37,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, ComponentProps<'textarea
     return (
       <textarea
         ref={inner} rows={rows} value={value}
-        className={cx('block resize-none', plain ? 'w-full bg-transparent' : `${box} px-2.5 py-1.5`, className)} {...rest}
+        className={cx('block resize-none', wide(className), plain ? 'bg-transparent' : `${box} px-2.5 py-1.5`, className)} {...rest}
       />
     )
   },
@@ -64,7 +66,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
   return (
     <Sw.Root
       checked={checked} onCheckedChange={onChange} aria-label={label} disabled={disabled}
-      className="relative h-5 w-8.5 rounded-full bg-line-strong transition-colors data-[state=checked]:bg-ink disabled:opacity-40 touch:h-6.5 touch:w-11"
+      className="relative h-5 w-8.5 shrink-0 rounded-full bg-line-strong transition-colors data-[state=checked]:bg-ink disabled:opacity-40 touch:h-6.5 touch:w-11"
     >
       <Sw.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow-sm transition-transform duration-150 data-[state=checked]:translate-x-4 dark:data-[state=checked]:bg-inverse touch:size-5.5 touch:data-[state=checked]:translate-x-5" />
     </Sw.Root>

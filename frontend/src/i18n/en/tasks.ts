@@ -4,7 +4,7 @@ import { en as n } from '../plural'
 export const tasks: Pick<Dictionary, 'tasks'> = {
   tasks: {
     title: 'Tasks', add: 'New task', addHint: 'Submit physics lab Fri 6pm 2h', searchHint: 'Find a task', notes: 'Notes', subtasks: 'Subtasks', addSubtask: 'Add a subtask',
-    due: 'Due', start: 'Not before', estimate: 'Estimate', estimateAuto: (d) => `usually ${d}`, spent: 'Spent', priority: 'Priority', kind: 'Type', course: 'Course', project: 'Project',
+    due: 'Due', start: 'Not before', estimate: 'Takes', preparation: 'Preparation', estimateAuto: (d) => `usually ${d}`, spent: 'Spent', priority: 'Priority', kind: 'Type', course: 'Course', project: 'Project',
     goal: 'Goal', area: 'Area', tags: 'Tags', repeat: 'Repeat', reminder: 'Reminder', component: 'Grade component', score: 'Result', milestone: 'Stage', status: 'Status', dependsOn: 'After',
     materials: 'Materials', autoPlan: 'Plan automatically', autoPlanHint: 'ORBIT finds time for it in your schedule', where: 'Where', duration: 'Lasts', energy: 'Kind of work', deep: 'Needs concentration',
     light: 'Fits any time', anyEnergy: 'Decide by type', planned: 'Planned', notPlanned: 'Not in the plan yet', planIt: 'Add to plan', next: (when) => `Next block: ${when}`,

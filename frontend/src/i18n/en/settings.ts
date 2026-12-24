@@ -1,7 +1,37 @@
 import type { Dictionary } from '..'
+import { en as n } from '../plural'
 
 export const settings: Pick<Dictionary, 'settings'> = {
   settings: {
-    title: '',
+    title: 'Settings', sections: { profile: 'Profile', planning: 'Rhythm & plan', notifications: 'Notifications', workspace: 'Areas & sections', calendars: 'Calendars', assistant: 'Assistant', data: 'Data' },
+    profile: {
+      name: 'Name', email: 'Email', language: 'Language', theme: 'Theme', timezone: 'Time zone', weekStart: 'Week starts on', monday: 'Monday', sunday: 'Sunday', password: 'Password', changePassword: 'Change password', current: 'Current password', next: 'New password', passwordChanged: 'Password changed, other devices were signed out',
+      sessions: 'Signed in on', thisDevice: 'this device', endSession: 'End', lastUsed: (d) => `last used ${d}`,
+    },
+    rhythm: {
+      day: 'Day', wake: 'Wake up', sleep: 'Sleep', windows: 'When it is good to work', windowsHint: 'Drag along a line to add time. Planning never leaves these limits.', copy: 'Use Monday for all weekdays', free: 'day off', total: (a, b) => `${a} available per week, up to ${b} of focused work`,
+      focus: 'Focused work per day', focusHint: 'ORBIT never plans more, even if there is time', block: 'Comfortable stretch', blockHint: 'Large tasks are split into parts of this length', peak: 'Best time to think', peaks: { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', any: 'Any time' }, removeWindow: 'Remove this stretch',
+      autopilot: 'When the plan drifts from life', autopilots: { off: 'Do nothing', suggest: 'Suggest a fix', auto: 'Fix it quietly' }, autopilotHints: { off: 'The plan only changes by hand', suggest: 'A quiet hint on Today, you decide', auto: 'Small fixes are applied at once and can be undone' },
+      more: 'Fine tuning', buffer: 'Break between blocks', horizon: 'Plan ahead for', days: (x) => n(x, 'day'), margin: 'Finish before the due date by', stretch: 'Allow fuller days before a deadline', stretchHint: 'By a quarter at most', estimates: 'How long things usually take', estimatesHint: 'For tasks without a duration',
+    },
+    notify: {
+      enabled: 'Send notifications', enabledHint: 'Only what matters, never more per day than you set', push: 'On this device', pushHint: 'Arrive even when ORBIT is closed', pushBlocked: 'The browser blocks notifications. Allow them in the site settings', pushUnsupported: 'This browser does not support notifications. On iPhone, add ORBIT to the Home Screen first', test: 'Test', testSent: 'Sent', testFailed: 'Could not be delivered',
+      digest: 'Morning summary', digestHint: 'What today holds, when there is something to say', events: 'Before classes and events', lead: (m) => `${m} before`, blocks: 'Before planned blocks', deadlines: 'About upcoming due dates', deadlinesHint: 'Once per task, if it is not done yet', before: (x) => `${n(x, 'day')} before`, review: 'Weekly review', reviewHint: 'On the last evening of the week', quiet: 'Quiet hours', cap: 'At most per day',
+    },
+    workspace: { areas: 'Areas of life', areasHint: 'Give tasks a colour and show balance', addArea: 'Add an area', newArea: 'New area', modules: 'Sections', modulesHint: 'Hide what you do not need, the data stays', module: { study: 'Courses', projects: 'Projects', roadmaps: 'Roadmaps', rhythm: 'Goals & habits', insights: 'Insights', wishlist: 'Wishlist' }, welcomeBack: 'Help me return after a break', welcomeBackHint: 'After five days away', recommendations: 'Recommendations in insights' },
+    calendars: {
+      sources: 'External calendars', sourcesHint: 'Google, Outlook, Apple, Moodle, Canvas: paste the iCal address. Events are read-only and the plan works around them.', url: 'Calendar address (iCal)', name: 'Name', add: 'Connect', sync: 'Refresh', synced: (d) => `updated ${d}`, busy: 'Takes time', remove: 'Disconnect', none: 'Nothing connected yet',
+      feed: 'ORBIT in your calendar', feedHint: 'A private link that lets your phone or Google Calendar show classes, plan and due dates. Anyone with the address can see the schedule, so do not share it.', create: 'Create a link', rotate: 'Change the link', revoke: 'Disable the link', copyLink: 'Copy',
+    },
+    ai: {
+      enabled: 'Turn on the assistant', enabledHint: 'Works without a model too: it understands simple commands', provider: 'Model', providers: { server: 'As set on the server', anthropic: 'Anthropic', openai: 'OpenAI-compatible', none: 'No model' }, providerHints: { server: 'Set by the administrator', anthropic: 'Needs an API key', openai: 'OpenAI, OpenRouter, Ollama, LM Studio and others', none: 'Built-in commands only, nothing leaves the server' },
+      model: 'Model name', modelHint: 'Empty: the default', baseUrl: 'API address', key: 'API key', keySaved: 'A key is saved', keyHint: 'Stored encrypted and never shown', removeKey: 'Remove key', test: 'Test connection', ok: 'Connected', approvals: 'Changes', approval: { confirm: 'Always ask', auto_safe: 'Add right away' }, approvalHints: { confirm: 'Every change waits for your consent', auto_safe: 'New things are added at once, the rest asks first. Everything can be undone' },
+      imports: 'Help with import', importsHint: 'The model refines what the rules found. The document text is sent to the provider',
+    },
+    data: {
+      export: 'Download everything', exportHint: 'An archive with all data, files and pages in Markdown', exportAction: 'Download archive', csv: 'Tasks as CSV', restore: 'Restore from an archive', restoreHint: 'An ORBIT archive from this or another server', merge: 'Add to what is here', replace: 'Replace everything', restored: 'Archive restored', chooseArchive: 'Choose archive', storage: (a) => `Files take up ${a}`,
+      trash: 'Trash', trashHint: 'Deleted items are kept for 30 days', trashEmpty: 'The trash is empty', emptyTrash: 'Empty trash', emptyTrashText: 'Everything in the trash will be deleted for good.', until: (d) => `until ${d}`,
+      sample: 'Example', sampleHint: 'A ready workspace to look around', addSample: 'Add the example', removeSample: 'Remove the example', clear: 'Clear the workspace', clearText: 'All courses, tasks, pages, files and plans will be deleted. The account stays. The data can only be brought back from an archive.', deleteAccount: 'Delete account', deleteText: 'The account and all its data will be deleted for good.', confirmPassword: 'Password to confirm',
+    },
   },
 }

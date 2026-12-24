@@ -10,7 +10,7 @@ export const plan: Pick<Dictionary, 'plan'> = {
       title: 'Proposal', text: 'This is only a draft. Move or remove any block.', apply: 'Accept', discard: 'Discard', applied: 'Plan accepted', discarded: 'Proposal discarded', undone: 'Previous plan restored',
       changes: (a, m, r) => [a && `${a} new`, m && `${m} moved`, r && `${r} removed`].filter(Boolean).join(' · '), noChanges: 'The plan is fine, nothing to change', kept: (x) => `${x} unchanged`,
       total: (d, x) => `${d} of work, ${n(x, 'task')}`, intensity: 'Pace', light: 'Lighter', normal: 'Usual', intense: 'Denser', skippedSome: (x) => `${n(x, 'block')} left out, the time is already taken`,
-      unplaced: 'Does not fit', unplacedText: 'Honestly, there is not enough time for this. What you can do:', moveDue: 'Move the date', reduce: 'Lower the estimate', letGo: 'Let go', missing: (d) => `${d} short`, missingWeekly: (d) => `${d} of protected time does not fit`, reduceWeekly: 'Change weekly amount', moveUndone: 'Draft updated',
+      unplaced: 'Does not fit', unplacedText: 'Honestly, there is not enough time for this. What you can do:', moveDue: 'Move the date', reduce: 'Shorten it', letGo: 'Let go', missing: (d) => `${d} short`, missingWeekly: (d) => `${d} of protected time does not fit`, reduceWeekly: 'Change weekly amount', moveUndone: 'Draft updated',
     },
     reasons: {
       deadline: (d) => (d <= 0 ? 'Due today' : `Due in ${n(d, 'day')}`), spread: (a, b) => `Preparation ${a} of ${b}: spacing it out helps memory`, weekly: (name) => `Protected time: ${name}`,

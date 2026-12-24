@@ -1,6 +1,9 @@
 import { type ComponentType, lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, Outlet, useLocation, useParams, useRouteError } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '@/api/client'
+import { keys } from '@/api/keys'
+import type { User } from '@/api/types'
 import Auth from '@/features/auth/Auth'
 import Today from '@/features/today/Today'
 import { useT } from '@/i18n'
@@ -19,10 +22,11 @@ function Gate() {
   const t = useT()
   const { pathname, search } = useLocation()
   const { data, error, refetch, isFetching } = useOpen()
+  const live = useQuery({ queryKey: keys.me, queryFn: () => null, enabled: false }).data as User | null | undefined
   if (error instanceof ApiError && error.status === 401) return <Navigate to="/login" replace state={{ from: pathname + search }} />
   if (error) return <div className="grid h-dvh place-items-center"><Empty title={errorText(error)}><Button busy={isFetching} onClick={() => void refetch()}>{t.common.retry}</Button></Empty></div>
   if (!data) return <Splash />
-  if (!data.user.preferences.onboarded && pathname !== '/welcome') return <Navigate to="/welcome" replace />
+  if (!(live ?? (data.user as User)).preferences.onboarded && pathname !== '/welcome') return <Navigate to="/welcome" replace />
   return <Outlet />
 }
 

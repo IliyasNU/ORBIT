@@ -98,17 +98,17 @@ export const TaskRow = memo(function TaskRow({
             <span className="inline-flex shrink-0 items-center gap-1 text-xs text-ink-3 tabular-nums"><ListChecks size={13} />{task.subtasks_done}/{task.subtasks_total}</span>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-3 text-sm text-ink-3 tabular-nums">
+        <div className="flex shrink-0 items-center gap-4 text-sm text-ink-3 tabular-nums">
           {trailing}
-          {!hideContext && context && (
-            <span className="flex max-w-36 items-center gap-1.5 max-md:max-w-24"><span className="size-1.5 shrink-0 rounded-full bg-hue" /><span className="truncate">{context.short}</span></span>
+          {!hideContext && (context || !hideDue) && (
+            <span className="flex w-22 items-center gap-1.5 max-lg:w-auto max-lg:max-w-24">{context && <><span className="size-1.5 shrink-0 rounded-full bg-hue" /><span className="truncate">{context.short}</span></>}</span>
           )}
-          {!closed && task.expected_min > 0 && task.estimate_min && <span className="max-lg:hidden">{f.duration(task.expected_min)}</span>}
+          <span className="w-17 text-right max-lg:hidden">{!closed && task.estimate_min ? f.duration(task.expected_min) : ''}</span>
           {!hideDue && !closed && (
             <DatePicker value={task.due_date} time={task.due_time} withTime align="end" onChange={(d, time) => update.mutate({ id: task.id, due_date: d, due_time: time })}>
               <button
                 type="button" onClick={(e) => e.stopPropagation()} aria-label={t.tasks.due}
-                className={cx('rounded-sm px-1 py-0.5 text-right hover:bg-active hover:text-ink', diff === 0 && 'text-sun-ink', !due && 'opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 max-md:hidden')}
+                className={cx('-mr-1 min-w-29 rounded-sm px-1 py-0.5 text-right hover:bg-active hover:text-ink max-md:min-w-0', diff === 0 && 'text-sun-ink', !due && 'opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 max-md:hidden')}
               >
                 {due ?? t.tasks.due}
               </button>
@@ -117,7 +117,7 @@ export const TaskRow = memo(function TaskRow({
           {!hideDue && closed && task.completed_at && <span>{f.dayShort(task.completed_at)}</span>}
         </div>
         <Menu items={menu}>
-          <IconButton icon={DotsThree} size="sm" weight="bold" label={t.common.more} onClick={(e) => e.stopPropagation()} className="-ml-1 opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 group-hover/row:opacity-100 max-md:hidden" />
+          <IconButton icon={DotsThree} size="sm" weight="bold" label={t.common.more} onClick={(e) => e.stopPropagation()} className="absolute! -right-6.5 opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 group-hover/row:opacity-100 max-md:hidden" />
         </Menu>
         </>}
       </div>

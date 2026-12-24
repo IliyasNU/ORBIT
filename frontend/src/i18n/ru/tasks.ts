@@ -3,7 +3,7 @@ import { ru as n } from '../plural'
 export const tasks = {
   tasks: {
     title: 'Задачи', add: 'Новая задача', addHint: 'Сдать лабу по физике в пт 18:00 2ч', searchHint: 'Найти задачу', notes: 'Заметки', subtasks: 'Подзадачи', addSubtask: 'Добавить подзадачу',
-    due: 'Срок', start: 'Не раньше', estimate: 'Оценка', estimateAuto: (d: string) => `обычно ${d}`, spent: 'Потрачено', priority: 'Приоритет', kind: 'Тип', course: 'Курс', project: 'Проект',
+    due: 'Срок', start: 'Не раньше', estimate: 'Займёт', preparation: 'Подготовка', estimateAuto: (d: string) => `обычно ${d}`, spent: 'Потрачено', priority: 'Приоритет', kind: 'Тип', course: 'Курс', project: 'Проект',
     goal: 'Цель', area: 'Сфера', tags: 'Метки', repeat: 'Повтор', reminder: 'Напоминание', component: 'Часть оценки', score: 'Результат', milestone: 'Этап', status: 'Статус', dependsOn: 'После',
     materials: 'Материалы', autoPlan: 'Планировать автоматически', autoPlanHint: 'ORBIT сам найдёт время в расписании', where: 'Где', duration: 'Длится', energy: 'Характер работы', deep: 'Требует сосредоточенности',
     light: 'Можно в любое время', anyEnergy: 'Определять по типу', planned: 'В плане', notPlanned: 'Пока не в плане', planIt: 'Поставить в план', next: (when: string) => `Ближайший блок: ${when}`,
