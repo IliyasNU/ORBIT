@@ -5,7 +5,7 @@ export const imports: Pick<Dictionary, 'imports'> = {
   imports: {
     title: 'Import', lead: 'Syllabi, timetables, roadmaps, project plans and notes. ORBIT reads the documents and shows what it found. Nothing is added without your consent.',
     drop: 'Drop files here', dropTouch: 'Add your files', dropActive: 'Let go', choose: 'Choose files', paste: 'Paste text', pasteHint: 'Paste a syllabus, timetable or plan as text', parse: 'Read it', formats: 'PDF, DOCX, XLSX, CSV, ICS, Markdown, text',
-    reading: (x) => `Reading ${n(x, 'document')}`, review: 'Check and add', reviewText: 'Everything can be changed now or later.', addAll: 'Add everything', addSelected: (x) => `Add ${x}`, addMore: 'More documents', remove: 'Remove from the list', readAs: 'Read as',
+    reading: (x) => `Reading ${n(x, 'document')}`, review: 'Check and add', reviewText: 'Everything can be changed now or later.', add: 'Add', addAll: 'Add everything', into: (course) => `into “${course}”`, refresh: 'updates the course that is there', known: 'All of this is here already, nothing is doubled', updated: (x) => `updated: ${x}`, addSelected: (x) => `Add ${x}`, addMore: 'More documents', remove: 'Remove from the list', readAs: 'Read as',
     kinds: { syllabus: 'Syllabus', timetable: 'Timetable', roadmap: 'Roadmap', project: 'Project', notes: 'Notes' }, method: 'with a model',
     count: {
       items: (x) => n(x, 'due date'), components: (x) => n(x, 'grade component'), classes: (x) => n(x, 'class', 'classes'), entries: (x) => n(x, 'entry', 'entries'),

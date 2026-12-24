@@ -1,5 +1,15 @@
 import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { Formula } from './Formula'
+
+/** What closes a formula that has its lines to itself, `$$…$$` or `\[…\]`. With words after it, it belongs to the sentence. */
+function displayEnd(line: string): string | null {
+  const m = line.trim().match(/^(\$\$|\\\[)(.*)$/)
+  if (!m) return null
+  const close = m[1] === '$$' ? '$$' : '\\]'
+  const at = m[2]!.indexOf(close)
+  return at < 0 || at === m[2]!.length - 2 ? close : null
+}
 
 /** A small, safe Markdown renderer for assistant answers: no raw HTML, only web and in-app links. */
 export function Markdown({ text }: { text: string }) {
@@ -15,6 +25,15 @@ export function Markdown({ text }: { text: string }) {
       for (i++; i < lines.length && !lines[i]!.startsWith('```'); i++) code.push(lines[i]!)
       i++
       blocks.push(<pre key={i} className="scroll-area my-2 rounded-lg bg-sunken p-3 font-mono text-xs leading-5">{code.join('\n')}</pre>)
+      continue
+    }
+    const close = displayEnd(line)
+    if (close) {
+      const body = [line.trim().slice(2)]
+      while (!body.at(-1)!.trimEnd().endsWith(close) && i + 1 < lines.length) body.push(lines[++i]!)
+      i++
+      const tex = body.join('\n').trimEnd()
+      blocks.push(<Formula key={i} display tex={tex.endsWith(close) ? tex.slice(0, -2).trim() : tex} />)
       continue
     }
     const head = line.match(/^#{1,4}\s+(.*)$/)
@@ -38,16 +57,19 @@ export function Markdown({ text }: { text: string }) {
       continue
     }
     const para: string[] = []
-    while (i < lines.length && lines[i]!.trim() && !item.test(lines[i]!) && !/^(#{1,4}\s|```)/.test(lines[i]!)) para.push(lines[i++]!)
+    while (i < lines.length && lines[i]!.trim() && !item.test(lines[i]!) && !/^(#{1,4}\s|```)/.test(lines[i]!) && !displayEnd(lines[i]!)) para.push(lines[i++]!)
     blocks.push(<p key={i} className="my-1.5 first:mt-0 last:mb-0">{para.map((l, k) => <Fragment key={k}>{k > 0 && <br />}{inline(l)}</Fragment>)}</p>)
   }
   return <div className="[overflow-wrap:anywhere]">{blocks}</div>
 }
 
-const TOKEN = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*[^*\s][^*]*\*)/g
+// Formulas come first: a star or an underscore inside of them is not emphasis. «$5 and $10» is not one.
+const TOKEN = /(\$\$[^$]+\$\$|\$(?=[^\s$])[^$\n]*(?<=[^\s$])\$(?!\d)|\\\(.+?\\\)|\\\[.+?\\\]|\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*[^*\s][^*]*\*)/g
 
 function inline(text: string): ReactNode[] {
   return text.split(TOKEN).map((part, i) => {
+    const tex = part.match(/^\$\$?(.+?)\$?\$$/s)?.[1] ?? part.match(/^\\[([](.+)\\[)\]]$/)?.[1]
+    if (tex) return <Formula key={i} tex={tex.trim()} />
     if (/^(\*\*|__).+\1$/.test(part)) return <strong key={i} className="font-semibold">{inline(part.slice(2, -2))}</strong>
     if (/^`.+`$/.test(part)) return <code key={i} className="rounded-sm bg-hover px-1 py-px font-mono text-[0.92em]">{part.slice(1, -1)}</code>
     const link = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/)

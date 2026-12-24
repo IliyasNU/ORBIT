@@ -25,7 +25,10 @@ export function SidePanel({ title, onClose, children, width = 420 }: { title: st
       <D.Root open onOpenChange={(o) => !o && onClose()}>
         <D.Portal>
           <D.Overlay className="overlay fixed inset-0 z-50 bg-black/30" />
-          <D.Content aria-describedby={undefined} className="sheet fixed inset-x-0 bottom-0 top-8 z-50 flex flex-col overflow-hidden rounded-t-2xl bg-raised shadow-pop outline-none">
+          <D.Content
+            aria-describedby={undefined} onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus({ preventScroll: true }) }}
+            className="sheet fixed inset-x-0 bottom-0 top-8 z-50 flex flex-col overflow-hidden rounded-t-2xl bg-raised shadow-pop outline-none"
+          >
             <D.Title className="sr-only">{title}</D.Title>
             <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line-strong" />
             {children}

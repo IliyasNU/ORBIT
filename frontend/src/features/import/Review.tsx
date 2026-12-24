@@ -5,6 +5,7 @@ import * as motion from 'motion/react-m'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, data, http } from '@/api/client'
 import { changeKind, discardImport, type Draft, type ImportItem, type ImportKind, improveImport, saveDraft } from '@/api/imports'
+import { useCourses } from '@/app/session'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { row } from '@/lib/motion'
@@ -42,6 +43,7 @@ const unsure = (d?: Draft | null) => (d?.kind === 'syllabus' ? (d.items ?? []).f
 export function Review({ items, onChange, flush }: { items: ImportItem[]; onChange: (items: ImportItem[]) => void; flush: React.RefObject<() => Promise<unknown>> }) {
   const t = useT()
   const summary = useSummary()
+  const courses = useCourses()
   const [open, setOpen] = useState<string | null>(null)
   const pending = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; draft: Draft }>())
   const latest = useRef(items)
@@ -84,7 +86,8 @@ export function Review({ items, onChange, flush }: { items: ImportItem[]; onChan
         {items.map((item) => {
           const I = KIND_ICON[item.kind]
           const failed = item.status === 'failed' || !item.draft
-          const facts = summary(item.draft)
+          const into = item.draft && 'match_course_id' in item.draft ? courses.find((c) => c.id === (item.draft as { match_course_id?: string | null }).match_course_id) : undefined
+          const facts = [...summary(item.draft), ...(into ? [titleOf(item).startsWith(into.title) ? t.imports.refresh : t.imports.into(into.title)] : [])]
           const doubts = unsure(item.draft)
           const expanded = open === item.id && !failed
           const warnings = item.draft?.warnings ?? []

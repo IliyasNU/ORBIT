@@ -30,7 +30,8 @@ export function useImportFlow() {
     const done = await apply.mutateAsync(ready.map((x) => x.id))
     setApplied(done)
     setItems((old) => old.filter((x) => !done.some((d) => d.id === x.id)))
-    toast.undo(t().imports.doneText, () => void revert(done))
+    const fresh = done.some((x) => Object.keys(x.result?.created ?? {}).length)
+    toast.undo(fresh ? t().imports.doneText : t().imports.known, () => void revert(done))
     return done
   }
   const revert = async (rows: ImportItem[]) => {
@@ -50,5 +51,8 @@ export function createdText(rows: ImportItem[]): string {
   const c = t().imports.created
   const sum: Record<string, number> = {}
   for (const r of rows) for (const [k, v] of Object.entries(r.result?.created ?? {})) sum[k] = (sum[k] ?? 0) + v
-  return (Object.keys(c) as (keyof typeof c)[]).filter((k) => sum[k]).map((k) => c[k](sum[k]!)).join(' · ')
+  const updated = rows.reduce((x, r) => x + (r.result?.updated ?? 0), 0)
+  const made = (Object.keys(c) as (keyof typeof c)[]).filter((k) => sum[k]).map((k) => c[k](sum[k]!))
+  // The same document again, or a newer version of it: what is known already is not doubled, only dates may have moved.
+  return made.length || !rows.length ? made.join(' · ') : [t().imports.known, updated > 0 && t().imports.updated(updated)].filter(Boolean).join(' · ')
 }

@@ -39,7 +39,7 @@ export default function Import() {
         {flow.items.length > 0 && (
           <Section
             title={i.review} count={flow.items.length} className="mt-7"
-            action={flow.ready.length > 0 && <Button variant="primary" busy={flow.applying} disabled={busy} onClick={() => void flow.confirm()}>{flow.ready.length === flow.items.length ? i.addAll : i.addSelected(flow.ready.length)}</Button>}
+            action={flow.ready.length > 0 && <Button variant="primary" busy={flow.applying} disabled={busy} onClick={() => void flow.confirm()}>{flow.ready.length !== flow.items.length ? i.addSelected(flow.ready.length) : flow.items.length === 1 ? i.add : i.addAll}</Button>}
           >
             <p className="-mt-1 mb-3 text-ink-2">{i.reviewText}</p>
             <Review items={flow.items} onChange={flow.setItems} flush={flow.flush} />

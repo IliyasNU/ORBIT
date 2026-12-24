@@ -2,6 +2,7 @@ import { createExtension } from '@blocknote/core'
 import type { Node } from 'prosemirror-model'
 import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
+import { drawFormula, hasKatex, loadKatex } from '@/lib/katex'
 
 /**
  * Formulas are ordinary text between dollar signs. The document keeps the text, so search, history, Markdown and other
@@ -32,23 +33,18 @@ function formulasIn(line: Node): Formula[] {
   return found
 }
 
-type Katex = typeof import('katex').default
-let katex: Katex | null = null
-let loading: Promise<unknown> | null = null
-const load = () => (loading ??= Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(([m]) => { katex = m.default }, () => { loading = null }))
-
 function draw(tex: string, display: boolean, className: string): HTMLElement {
   const el = document.createElement('span')
   el.className = className
   el.contentEditable = 'false'
-  katex!.render(tex, el, { displayMode: display, throwOnError: false, errorColor: 'var(--ink-3)', maxSize: 20, maxExpand: 200 })
+  drawFormula(el, tex, display)
   return el
 }
 
 const key = new PluginKey<boolean>('math')
 
 function decorate(state: EditorState, writing: boolean): DecorationSet {
-  if (!katex) return DecorationSet.empty
+  if (!hasKatex()) return DecorationSet.empty
   const { from: a, to: b } = state.selection
   const out: Decoration[] = []
   state.doc.descendants((node, pos) => {
@@ -115,9 +111,9 @@ export const mathExtension = createExtension(() => ({
         },
       },
       view(view) {
-        const wake = () => { if (!katex && hasMath(view.state.doc)) void load().then(() => { if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(key, view.hasFocus())) }) }
+        const wake = () => { if (!hasKatex() && hasMath(view.state.doc)) void loadKatex().then(() => { if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(key, view.hasFocus())) }) }
         wake()
-        return { update: (_, before) => { if (!katex && !before.doc.eq(view.state.doc)) wake() } }
+        return { update: (_, before) => { if (!hasKatex() && !before.doc.eq(view.state.doc)) wake() } }
       },
     }),
   ],
