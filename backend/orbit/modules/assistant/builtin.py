@@ -246,7 +246,10 @@ def _remind(s: _Session, text: str) -> Reply | None:
     day, at = (q.start.date(), q.start.time()) if q.start else (q.due_date, q.due_time)
     if day is None and at is None:
         return Reply(s.pick("Когда напомнить? Например: «напомни позвонить врачу завтра в 10:00».", "When? For example: “remind me to call the doctor tomorrow at 10:00”."))
-    return s.change(intro, "add_reminder", text=capital(q.title), date=day, time=at or time(9))
+    return s.change(intro, "add_reminder", text=capital(q.title), date=day, time=at or _USUAL[q.window])
+
+
+_USUAL = {"any": time(9), "morning": time(9), "day": time(13), "evening": time(19)}
 
 
 def _minutes_before(m: re.Match[str]) -> int | None:

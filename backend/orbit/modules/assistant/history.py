@@ -41,17 +41,18 @@ def build(rows: Sequence[Row], limit: int) -> tuple[list[Message], bool]:
     # A refused request would be refused again as part of the history.
     whole = [_valid(t) for t in turns(rows) if ending(t) != REFUSED]
     lean = [[_without_results(m) for m in t] for t in whole]
+    sizes = [(_size(a), _size(b)) for a, b in zip(lean, whole, strict=True)]
     start = lean_until = 0
 
-    def window(end: int) -> list[Turn]:
-        return [lean[i] if i < lean_until else whole[i] for i in range(start, end)]
+    def window(end: int) -> int:
+        return sum(sizes[i][i >= lean_until] for i in range(start, end))
 
     for i in range(len(whole)):
-        if _size(window(i + 1)) > limit:
+        if window(i + 1) > limit:
             lean_until = max(lean_until, i + 1 - RECENT)
-            while start < i and _size(window(i + 1)) > limit // 2:
+            while start < i and window(i + 1) > limit // 2:
                 start += 1
-    messages = [m for t in window(len(whole)) for m in t]
+    messages = [m for i in range(start, len(whole)) for m in (lean[i] if i < lean_until else whole[i])]
     documents = any(b.get("documents") and b["content"] != OMITTED for m in messages for b in m["content"])
     return messages, documents
 
@@ -84,5 +85,5 @@ def _without_results(message: Message) -> Message:
     return {**message, "content": [{**b, "content": OMITTED} if len(b["content"]) > 400 else b for b in message["content"]]}
 
 
-def _size(window: Sequence[Turn]) -> int:
-    return sum(len(json.dumps(m["content"], ensure_ascii=False)) for t in window for m in t)
+def _size(turn: Turn) -> int:
+    return sum(len(json.dumps(m["content"], ensure_ascii=False)) for m in turn)

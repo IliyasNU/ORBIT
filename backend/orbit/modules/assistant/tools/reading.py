@@ -54,6 +54,8 @@ def task_row(ctx: Ctx, t: TaskOut) -> dict[str, Any]:
             "kind": t.kind if t.kind != "task" else None,
             "status": t.status if t.status != "todo" else None,
             "due": due,
+            "on_that_very_day": t.on_day or None,
+            "part_of_day": t.window if t.window != "any" else None,
             "in": ctx.group(t),
             "priority": _PRIORITY[t.priority],
             "expected_min": t.expected_min,
@@ -132,6 +134,7 @@ def get_overview(ctx: Ctx, args: OverviewArgs) -> dict[str, Any]:
     stmt = live(Task, ctx.user.id).where(Task.status.in_(work.OPEN), Task.due_date >= first, Task.due_date <= last)
     due = work.tasks_out(ctx.db, ctx.user, ctx.db.scalars(stmt.order_by(Task.due_time.nulls_last(), Task.position)).all())
     free = _free(ctx, first, args.days)
+    on_calendar = {e.task_id for e in events}  # exams and errands with a time are there already
     days = []
     for i in range(args.days):
         day = first + timedelta(days=i)
@@ -140,7 +143,7 @@ def get_overview(ctx: Ctx, args: OverviewArgs) -> dict[str, Any]:
             **_day(day),
             "events": [event_row(ctx, e) for e in events if e.start_at < b and e.end_at > a],
             "plan": [block_row(ctx, x) for x in blocks if a <= x.start_at < b],
-            "due": [task_row(ctx, t) for t in due if t.due_date == day],
+            "due": [task_row(ctx, t) for t in due if t.due_date == day and t.id not in on_calendar],
         }
         if day in free:
             row["free_focus_min"] = sum(s.minutes for s in free[day])
@@ -184,7 +187,8 @@ class PlanStatusArgs(Args):
 @reads(
     "get_plan_status", PlanStatusArgs, ("Проверяю план", "Checking the plan"),
     """Whether the current plan still works: missed or conflicting blocks and work that has no time yet. With
-    `forecast_weeks` it also tells which weeks ahead are overloaded.""",
+    `forecast_weeks` it also tells which weeks ahead are overloaded. `flexible_min` is the part of the expected work that is weekly
+    time for projects and gives way to deadlines.""",
 )  # fmt: skip
 def get_plan_status(ctx: Ctx, args: PlanStatusArgs) -> dict[str, Any]:
     s = planner.plan_status(ctx.db, ctx.user)
@@ -200,7 +204,7 @@ def get_plan_status(ctx: Ctx, args: PlanStatusArgs) -> dict[str, Any]:
         f = planner.forecast(ctx.db, ctx.user, ctx.today + timedelta(weeks=args.forecast_weeks))
         titles = {t.id: t.title for t in f.tasks}
         out["weeks"] = [
-            compact({"week": str(w.week), "available_min": w.capacity, "expected_min": w.demand, "deadlines": [titles[i] for i in w.deadlines[:8]]})
+            compact({"week": str(w.week), "available_min": w.capacity, "expected_min": w.demand, "flexible_min": w.norms or None, "deadlines": [titles[i] for i in w.deadlines[:8]]})
             for w in f.weeks[: args.forecast_weeks]
         ]
     return compact(out)

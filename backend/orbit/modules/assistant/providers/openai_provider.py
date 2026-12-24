@@ -10,6 +10,7 @@ import base64
 import hashlib
 import json
 import time
+import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import closing
 from dataclasses import dataclass, field
@@ -335,7 +336,9 @@ def _chunks(response: httpx.Response) -> Iterator[dict[str, Any]]:
 
 @dataclass(slots=True)
 class _Call:
-    id: str = ""
+    # Some servers call every call "call_0", so within ORBIT each gets an id of its own.
+    id: str = field(default_factory=lambda: f"call_{uuid.uuid4().hex}")
+    theirs: str = ""
     name: str = ""
     args: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
@@ -388,13 +391,13 @@ class _Answer:
         name, args = str(function.get("name") or ""), function.get("arguments")
         call = self._by_index.get(index) if isinstance(index, int) else (self._calls[-1] if self._calls else None)
         # Some servers number every call 0 or not at all; a new id, or a name after a complete call, starts another one.
-        fresh = call is not None and ((id_ and call.id and id_ != call.id) or (not id_ and name and call.name and _complete(call.args)))
+        fresh = call is not None and ((id_ and call.theirs and id_ != call.theirs) or (not id_ and name and call.name and _complete(call.args)))
         if call is None or fresh:
             call = _Call()
             self._calls.append(call)
             if isinstance(index, int):
                 self._by_index[index] = call
-        call.id = call.id or id_
+        call.theirs = call.theirs or id_
         call.name = call.name or name
         if isinstance(args, str):
             call.args += args
@@ -403,7 +406,6 @@ class _Answer:
         call.extra |= {k: v for k, v in piece.items() if k not in ("index", "id", "type", "function", "name", "arguments")}
         if call.name and not call.announced:
             call.announced = True
-            call.id = call.id or f"call_{len(self._calls)}_{time.monotonic_ns():x}"
             yield ToolStart(call.id, call.name)
 
     def finish(self, provider: str, model: str) -> Iterator[Event]:

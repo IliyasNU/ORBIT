@@ -143,6 +143,7 @@ CHANGES = [
     ("log_habit", {"habit": "зарядка"}),
     ("create_habit", {"title": "Чтение", "weekdays": [1, 3], "fixed_time": "21:00", "goal": "стажировка", "in_plan": True}),
     ("create_goal", {"title": "Выучить Go", "why": "Интересно", "target_date": "2027-06-01", "links": ["go backend"]}),
+    ("update_tasks", {"changes": [{"task": "Полить цветы", "window": "evening"}]}),
 ]  # fmt: skip
 
 
@@ -322,6 +323,37 @@ def test_overview_and_free_time(desk):
     assert len(week) == 7 and week[2]["events"][1]["title"] == "Врач" and "events" not in week[1]
     free = desk.look("find_free_time", date="2027-01-20", minutes=60)["days"][0]["slots"]
     assert free[0] == {"start": "11:30", "end": "13:00", "minutes": 90} and all(s["minutes"] >= 60 for s in free)
+
+
+def test_what_is_on_the_calendar_is_not_named_twice(desk, api):
+    exam = api.post_("/api/tasks", {"title": "Мидтерм", "kind": "exam", "due_date": "2027-01-21", "due_time": "10:00", "duration_min": 60})
+    api.post_("/api/tasks", {"title": "Позвонить маме", "start_date": "2027-01-21", "due_date": "2027-01-21", "window": "evening"})
+    [day] = desk.look("get_overview", date="2027-01-21")["days"]
+    assert [e["id"] for e in day["events"]] == [exam["id"][:8]]
+    [errand] = day["due"]
+    assert (errand["title"], errand["on_that_very_day"], errand["part_of_day"]) == ("Позвонить маме", True, "evening")
+
+
+def test_an_all_day_event_can_get_hours(desk, api):
+    api.post_("/api/events", {"title": "День открытых дверей", "start_at": "2027-01-23T00:00:00+05:00", "end_at": "2027-01-24T00:00:00+05:00", "all_day": True, "busy": False})
+    with pytest.raises(ToolError, match="invalid"):
+        desk.propose("update_event", event="открытых дверей", end_time="14:00")
+    desk.db.rollback()
+    moved = desk.propose("update_event", event="открытых дверей", date="2027-01-22")
+    assert moved.preview["lines"] == ["сб, 23 января → пт, 22 января"]
+    action = desk.do("update_event", event="открытых дверей", start_time="12:00")
+    assert action.preview["lines"] == ["сб, 23 января → сб, 23 января, 12:00–13:00"]
+    [e] = [e for e in desk.look("get_overview", date="2027-01-23")["days"][0]["events"]]
+    assert (e["start"], e["end"]) == ("12:00", "13:00")
+
+
+def test_one_day_of_a_series(desk):
+    with pytest.raises(ToolError, match="invalid"):
+        desk.propose("update_event", event="лекция", on="2027-01-20", kind="meeting")
+    desk.db.rollback()
+    desk.do("update_event", event="лекция", on="2027-01-20", notes="Взять калькулятор")
+    assert desk.look("get_details", type="event", ref="лекция", date="2027-01-20")["notes"] == "Взять калькулятор"
+    assert not desk.look("get_details", type="event", ref="лекция", date="2027-01-18").get("notes")
 
 
 def test_lists_details_and_grades(desk):

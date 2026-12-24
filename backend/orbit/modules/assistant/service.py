@@ -88,7 +88,11 @@ def apply(db: Session, user: User, action: Action) -> Action:
 
 
 def _locked(db: Session, user: User, action_id: uuid.UUID) -> Action:
-    """Decisions about one action are made one after the other, even when a button is pressed twice."""
+    """Decisions about one action are made one after the other, even when a button is pressed twice.
+
+    The person's own lock comes first: taken after the row, two decisions at once could each hold what the other waits for.
+    """
+    one_at_a_time(db, user.id)
     action = db.scalar(select(Action).where(Action.id == action_id, Action.user_id == user.id).with_for_update())
     if action is None:
         raise NotFound("assistant_actions")
@@ -131,7 +135,6 @@ def take_back(db: Session, user: User, action_id: uuid.UUID) -> Action:
     action = _locked(db, user, action_id)
     if action.status != "applied":
         raise Conflict("action_closed", status=409)
-    one_at_a_time(db, user.id)
     undo.revert(db, user, action.undo)
     action.status, action.decided_at = "undone", clock.now()
     db.flush()
@@ -169,7 +172,9 @@ def messages_of(db: Session, conversation_id: uuid.UUID) -> list[Message]:
 
 def detail(db: Session, user: User, conversation: Conversation) -> ConversationDetail:
     actions = db.scalars(select(Action).where(Action.conversation_id == conversation.id).order_by(Action.created_at, Action.id)).all()
-    by_call = {a.call_id: a.id for a in actions}
+    by_call: dict[uuid.UUID | None, dict[str, uuid.UUID]] = {}
+    for a in actions:
+        by_call.setdefault(a.message_id, {})[a.call_id] = a.id  # ids of calls are only unique within an answer
     english = not lang(user_prefs(user).locale).ru
     messages = []
     for turn in history.turns(messages_of(db, conversation.id)):
@@ -179,7 +184,7 @@ def detail(db: Session, user: User, conversation: Conversation) -> ConversationD
             if rows:
                 messages.append(
                     MessageOut(
-                        id=rows[0].id, role=role, parts=_parts(rows, by_call, english), created_at=rows[0].created_at,  # type: ignore[arg-type]
+                        id=rows[0].id, role=role, parts=_parts(rows, by_call.get(rows[0].id, {}), english), created_at=rows[0].created_at,  # type: ignore[arg-type]
                         error=history.ending(rows),
                     )
                 )  # fmt: skip

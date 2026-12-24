@@ -197,6 +197,29 @@ def test_several_actions_at_once_stop_at_the_first_failure(api, ai):
     assert [a["status"] for a in out["actions"]] == ["applied", "applied"] and out["failed"] is None, "what is applied already is skipped"
 
 
+def test_servers_that_reuse_ids_of_calls(api, server, forget, monkeypatch):
+    use(monkeypatch, "openai", server)
+    c = talk(api)
+    for title in ("Первая", "Вторая"):
+        server.reply(gpt_call("create_tasks", {"tasks": [{"title": title}]}, "call_0"), gpt("ok"))
+        say(api, c, title)
+    shown = api.get_(f"/api/assistant/conversations/{c}")
+    names = {a["id"]: a["preview"]["title"] for a in shown["actions"]}
+    cards = [names[p["action_id"]] for m in shown["messages"] for p in m["parts"] if p["type"] == "action"]
+    assert cards == ["Новая задача: Первая", "Новая задача: Вторая"]
+
+
+def test_the_summary_of_the_workspace_returns_after_a_while(api, ai):
+    c = talk(api)
+    api.post_("/api/courses", {"title": "Физика"})
+    known = []
+    for i in range(9):
+        ai.reply(claude(text("ok")))
+        say(api, c, f"вопрос {i}")
+        known.append("workspace" in context_of(ai.requests[-1]))
+    assert known == [True, *[False] * 6, True, False]
+
+
 def test_simple_additions_may_apply_at_once(api, ai):
     api.patch_("/api/me/preferences", {"assistant": {"approvals": "auto_safe"}})
     api.post_("/api/tasks", {"title": "Старая"})

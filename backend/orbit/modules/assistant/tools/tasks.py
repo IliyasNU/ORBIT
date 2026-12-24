@@ -42,6 +42,8 @@ _PRIORITIES = ("none", "low", "medium", "high")
 _PRIORITY_NAMES = (("без приоритета", "no priority"), ("низкий", "low"), ("средний", "medium"), ("высокий", "high"))
 _STATUS_NAMES = {"todo": ("к работе", "to do"), "doing": ("в работе", "in progress"), "done": ("готово", "done"), "dropped": ("больше не нужно", "not needed any more")}
 
+_WINDOWS = {"any": ("любое", "any"), "morning": ("утро", "morning"), "day": ("день", "afternoon"), "evening": ("вечер", "evening")}
+
 REPEAT = Field(None, max_length=300, description="RFC 5545 rule, e.g. FREQ=WEEKLY;BYDAY=MO,WE")
 MINUTES = Field(None, ge=5, le=10_000)
 
@@ -115,6 +117,7 @@ class CreateTasks:
             name = t.title if len(args.tasks) > 1 else ""
             if line := task_line(ctx, name, due=t.due_date, at=t.due_time, estimate=t.estimate_min, group=group, rule=t.rule(ctx), on_day=t.kind == "task" and t.due_date == t.start_date):
                 lines.append(line if name else capital(line))
+            t.subtasks = [s for s in t.subtasks if s]
             lines += [f"– {s}" for s in t.subtasks]
             if fold(t.title) in known and known[fold(t.title)] == t.due_date:
                 lines.append(ctx.pick("Такая задача уже есть", "There is such a task already"))
@@ -180,6 +183,7 @@ class TaskChange(Repeating):
     due_time: Clock | None = None
     estimate_min: int | None = MINUTES
     start_date: Day | None = None
+    window: Literal["any", "morning", "day", "evening"] | None = Field(None, description="Part of the day the user has asked for.")
     priority: Priority | None = None
     notes: str | None = Field(None, max_length=20_000, description="Replaces the notes; use add_notes to keep them.")
     add_notes: str | None = Field(None, max_length=20_000)
@@ -256,7 +260,7 @@ class UpdateTasks:
 
 
 def _changed_values(ctx: Ctx, task: Task, c: TaskChange) -> dict[str, Any]:
-    values = c.given("status", "title", "due_date", "due_time", "estimate_min", "start_date", "notes", "tags")
+    values = c.given("status", "title", "due_date", "due_time", "estimate_min", "start_date", "window", "notes", "tags")
     if c.priority is not None:
         values["priority"] = _PRIORITIES.index(c.priority)
     if c.add_notes:
@@ -307,6 +311,9 @@ def _describe_change(ctx: Ctx, task: Task, c: TaskChange) -> list[str]:
     fact("priority", "приоритет", "priority", ctx.pick(*_PRIORITY_NAMES[task.priority]) if task.priority else "", new_priority)
     fact("start_date", "не раньше", "not before", text.date(task.start_date, ctx.today) if task.start_date else "",
          text.date(values["start_date"], ctx.today) if values.get("start_date") else empty)  # fmt: skip
+    if values.get("window") == task.window:
+        del values["window"]
+    fact("window", "время дня", "time of day", ctx.pick(*_WINDOWS[task.window]) if task.window != "any" else "", ctx.pick(*_WINDOWS[values.get("window", "any")]))
     for column, ru, en in (("course_id", "курс", "course"), ("project_id", "проект", "project")):
         fact(column, ru, en, ctx.groups.get(getattr(task, column), ""), ctx.groups.get(values.get(column), empty))
     fact("rrule", "повтор", "repeats", text.rule(task.rrule) if task.rrule else "", text.rule(values["rrule"]) if values.get("rrule") else empty)
@@ -468,7 +475,7 @@ def _create_step(ctx: Ctx, project: Any, s: NewStep, milestone_id: uuid.UUID | N
     values = s.model_dump(include={"title", "notes", "estimate_min", "due_date"})
     kind = "step" if project.kind == "roadmap" else "task"
     row = work.create_task(ctx.db, ctx.user, {**values, "kind": kind, "project_id": project.id, "milestone_id": milestone_id})
-    for title in s.subtasks:
+    for title in filter(None, s.subtasks):
         work.create_task(ctx.db, ctx.user, {"title": title[:500], "parent_id": row.id, "kind": "task"})
     _add_resources(ctx, s.resources, project_id=project.id, task_id=row.id)
     return row

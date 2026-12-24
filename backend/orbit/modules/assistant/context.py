@@ -25,6 +25,8 @@ from .schemas import ViewIn
 from .tools.base import Ctx, compact, short
 from .tools.reading import event_row, task_row
 
+REMIND_AFTER = 6  # messages; by then an earlier summary may have been cut from the conversation
+
 _VIEWED = {"task": Task, "course": Course, "project": Project, "page": Page}
 
 
@@ -38,6 +40,8 @@ def block(ctx: Ctx, view: ViewIn, earlier: list[Row], conversation_id: uuid.UUID
     news = [a for a in actions if a.status != known.get(str(a.id), "pending")]
     summary = workspace(ctx)
     digest = hashlib.sha256(json.dumps(summary, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+    # Repeated only when it has changed or was long ago, which keeps conversations short.
+    repeat = not before or before[-1].get("digest") != digest or not any(b.get("summary", True) for b in before[-REMIND_AFTER:])
     data = {
         "now": f"{ctx.now:%A, %Y-%m-%d %H:%M}",
         "timezone": ctx.prefs.timezone,
@@ -45,13 +49,12 @@ def block(ctx: Ctx, view: ViewIn, earlier: list[Row], conversation_id: uuid.UUID
         "week_starts_on": "Monday" if ctx.prefs.week_start == 1 else "Sunday",
         "looking_at": viewed(ctx, view),
         "decisions_since_last_message": [compact({"card": a.preview.get("title"), "decision": a.status, "error": a.error}) for a in news],
-        # Repeated only when it has changed, which keeps long conversations short.
-        "workspace": summary if not before or before[-1].get("digest") != digest else None,
+        "workspace": summary if repeat else None,
     }
     # Escaped so that a title cannot close the block and continue as if it were outside of it.
     text = json.dumps(compact(data), ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
     return {
-        "type": "text", "hidden": True, "text": f"<context>\n{text}\n</context>", "digest": digest,
+        "type": "text", "hidden": True, "text": f"<context>\n{text}\n</context>", "digest": digest, "summary": repeat,
         "reported": {str(a.id): a.status for a in news},
     }  # fmt: skip
 

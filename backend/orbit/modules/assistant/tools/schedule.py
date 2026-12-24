@@ -136,11 +136,18 @@ def _moved(ctx: Ctx, e: EventOut, args: UpdateEventArgs) -> tuple[datetime, date
     start, end = ctx.local(e.start_at), ctx.local(e.end_at)
     if not (args.date or args.start_time or args.end_time or args.duration_min):
         return start, end
+    if e.all_day and args.start_time is None and (args.end_time or args.duration_min):
+        raise ToolError("invalid", "This is an all-day event: give a start_time to turn it into one with hours.", event=e.title)
     begin = ctx.at(args.date or start.date(), args.start_time or start.time())
     if args.end_time:
         finish = ctx.at(begin.date(), args.end_time)
         return begin, finish if finish > begin else finish + timedelta(days=1)
-    return begin, begin + (timedelta(minutes=args.duration_min) if args.duration_min else end - start)
+    usual = timedelta(hours=1) if _gets_hours(e, args) else end - start
+    return begin, begin + (timedelta(minutes=args.duration_min) if args.duration_min else usual)
+
+
+def _gets_hours(e: EventOut, args: UpdateEventArgs) -> bool:
+    return e.all_day and args.start_time is not None
 
 
 @writes(
@@ -151,10 +158,13 @@ class UpdateEvent:
     @staticmethod
     def preview(ctx: Ctx, args: UpdateEventArgs) -> Preview:
         e = _editable(ctx, args)
+        timed = _gets_hours(e, args)
+        if args.scope == "this" and (timed or args.kind not in (None, e.kind)):
+            raise ToolError("invalid", "One day of a series can have its own time, title, place and notes. Use scope 'following' or 'all' for this.")
         start, end = _moved(ctx, e, args)
         lines = []
         if (start, end) != (e.start_at, e.end_at):
-            lines.append(f"{ctx.when(e.start_at, e.end_at, e.all_day)} → {ctx.when(start, end)}")
+            lines.append(f"{ctx.when(e.start_at, e.end_at, e.all_day)} → {ctx.when(start, end, e.all_day and not timed)}")
             lines += _overlaps(ctx, start, end, besides=e.id)
         for name, ru, en in (("title", "Название", "Title"), ("location", "Место", "Place"), ("notes", "Заметки", "Notes")):
             value = getattr(args, name)
@@ -175,6 +185,8 @@ class UpdateEvent:
         values = args.given("title", "location", "notes", "kind")
         if (start, end) != (e.start_at, e.end_at):
             values |= {"start_at": start, "end_at": end}
+        if _gets_hours(e, args):
+            values |= {"all_day": False, "busy": True}
         body = EventPatch(**values)
         out = calendar.update_event(e.id, body, ctx.user, Unit(ctx.db), args.scope or "all", e.occurrence)  # type: ignore[arg-type]
         return Outcome([made("event", out)])
