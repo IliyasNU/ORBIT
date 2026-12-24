@@ -3,6 +3,7 @@ import { en as n } from '../plural'
 
 export const pages: Pick<Dictionary, 'pages'> = {
   pages: {
+    text: 'Page text',
     title: 'Pages',
     untitledPlaceholder: 'Untitled',
 

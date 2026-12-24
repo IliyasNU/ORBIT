@@ -1,6 +1,7 @@
 import { CalendarDots, CheckCircle, List, Plus, SunHorizon, WifiSlash } from '@phosphor-icons/react'
 import { addDays, isSameDay } from 'date-fns'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { Dialog as D } from 'radix-ui'
 import { lazy, Suspense, useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router'

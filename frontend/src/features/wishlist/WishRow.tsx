@@ -1,6 +1,7 @@
 import { ArrowCounterClockwise, ArrowUpRight, Check, DotsThree, MinusCircle, Trash } from '@phosphor-icons/react'
 import { differenceInCalendarDays } from 'date-fns'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useGoals } from '@/api/rhythm'
 import { undoWish, useBuyWish, useDeleteWish, useDropWish, useReconsiderWish, useUpdateWish, type Wish, type WishPatch } from '@/api/wishlist'
@@ -101,7 +102,7 @@ export function WishRow({ wish, open, lit, onOpen, onLook }: Props) {
     <div onPointerEnter={() => onLook(wish)} onPointerLeave={() => onLook(null)}>
       <ContextMenu items={menu}>
         <div
-          ref={head} data-row data-wish={wish.id} tabIndex={0} aria-expanded={open} aria-label={[wish.title, price].filter(Boolean).join(', ')} onClick={() => onOpen(!open)}
+          ref={head} data-row data-wish={wish.id} tabIndex={0} aria-current={open || undefined} aria-label={[wish.title, price].filter(Boolean).join(', ')} onClick={() => onOpen(!open)}
           onFocus={(e) => e.target === e.currentTarget && onLook(wish)} onBlur={() => onLook(null)}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget) return

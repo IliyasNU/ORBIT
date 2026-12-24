@@ -29,7 +29,7 @@ function useDocument(locale: Locale, initial: Doc, follow: (href: string, away?:
   const { pages: p } = dictionary()
   const words = locale === 'ru' ? ruText : enText
   return useCreateBlockNote({
-    schema, animations: false, defaultStyles: false, trailingBlock: writing, tabBehavior: 'prefer-indent',
+    schema, animations: false, defaultStyles: false, domAttributes: { editor: { 'aria-label': p.text } }, trailingBlock: writing, tabBehavior: 'prefer-indent',
     initialContent: initial.length ? (initial as never) : undefined,
     dictionary: { ...words, toggle_blocks: { ...words.toggle_blocks, add_block_button: p.toggleEmpty, toggle_button: p.toggle }, file_blocks: { ...words.file_blocks, add_button_text: { ...words.file_blocks.add_button_text, image: p.addImage, file: p.chooseFile } } },
     placeholders: {

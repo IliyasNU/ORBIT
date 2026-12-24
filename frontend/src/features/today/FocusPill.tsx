@@ -1,6 +1,7 @@
 import { Check, CheckCircle, Stop } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useState } from 'react'
 import { data, http } from '@/api/client'
 import { keys } from '@/api/keys'

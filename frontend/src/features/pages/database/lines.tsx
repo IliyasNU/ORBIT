@@ -1,5 +1,6 @@
 import { ArrowBendDownRight, ArrowSquareOut, ArrowUp, ArrowDown, CaretRight, Copy, CopySimple, DotsSixVertical, Plus, SidebarSimple, SlidersHorizontal, Trash } from '@phosphor-icons/react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { type MouseEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { resolveRow, type Row, type Schema, type Values, type View } from '@/api/pages'

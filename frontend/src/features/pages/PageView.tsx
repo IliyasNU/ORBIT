@@ -161,10 +161,10 @@ function Trail({ page, past }: { page: PageOut; past: boolean }) {
   const slash = <span className="text-ink-4">/</span>
   return (
     <nav aria-label={t.pages.title} className="-ml-1.5 flex min-w-0 items-center gap-0.5 text-sm">
-      <Link to="/pages" className={cx(link, crumbs.length > 0 && 'max-md:hidden')}>{t.pages.title}</Link>
+      <Link to="/pages" className={cx(link, 'shrink-0', crumbs.length > 0 && 'max-md:hidden')}>{t.pages.title}</Link>
       {hidden.length > 0 && <span className="flex items-center gap-0.5 max-md:hidden">{slash}<Menu align="start" items={hidden.map((b) => ({ icon: pageIcon(b.kind), label: b.title || t.common.untitled, onSelect: () => nav(`/p/${b.id}`) }))}><button type="button" aria-label={t.common.more} className={link}>…</button></Menu></span>}
       {shown.map((b) => <span key={b.id} className="flex min-w-0 items-center gap-0.5"><span className="max-md:hidden">{slash}</span><Link to={`/p/${b.id}`} onPointerEnter={() => prefetchPage(b.id)} className={link}>{b.title || t.common.untitled}</Link></span>)}
-      <span aria-hidden={!past} className={cx('flex min-w-0 items-center gap-0.5 transition-opacity duration-150', past ? 'opacity-100' : 'pointer-events-none opacity-0')}>{slash}<span className="truncate px-1.5 font-medium">{page.title || t.common.untitled}</span></span>
+      <span aria-hidden={!past} className={cx('flex min-w-0 items-center gap-0.5 transition-opacity duration-150', past ? 'opacity-100' : 'pointer-events-none opacity-0 max-md:hidden')}>{slash}<span className="truncate px-1.5 font-medium">{page.title || t.common.untitled}</span></span>
     </nav>
   )
 }
@@ -239,7 +239,7 @@ const LONGEST = 300
 function Title({ page, saver }: { page: PageOut; saver: Saver }) {
   const t = useT()
   const fresh = !!(useLocation().state as { fresh?: boolean } | null)?.fresh
-  const ref = useRef<HTMLHeadingElement>(null)
+  const ref = useRef<HTMLSpanElement>(null)
   const typing = useRef(false)
   const title = saver.newTitle ?? page.title
   const intoText = page.kind !== 'database'
@@ -276,7 +276,7 @@ function Title({ page, saver }: { page: PageOut; saver: Saver }) {
     saver.title(value)
     showPage(page.id, { title: value })
   }
-  const keys = (e: KeyboardEvent<HTMLHeadingElement>) => {
+  const keys = (e: KeyboardEvent<HTMLSpanElement>) => {
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); next() }
     if (e.key === 'ArrowDown' && intoText) {
       const box = ref.current!.getBoundingClientRect()
@@ -287,12 +287,12 @@ function Title({ page, saver }: { page: PageOut; saver: Saver }) {
     if (e.key === 'Escape') e.currentTarget.blur()
   }
   return (
-    <h1
+    <h1 className={titleClass}><span
       ref={ref} contentEditable="plaintext-only" suppressContentEditableWarning role="textbox" aria-label={t.common.title} data-placeholder={t.pages.untitledPlaceholder} spellCheck={false} enterKeyHint="next"
-      className={cx(titleClass, 'cursor-text outline-none [overflow-wrap:anywhere] empty:before:text-ink-4 empty:before:content-[attr(data-placeholder)]')}
+      className="block cursor-text outline-none [overflow-wrap:anywhere] empty:before:text-ink-4 empty:before:content-[attr(data-placeholder)]"
       onFocus={() => { typing.current = true }} onBlur={() => { typing.current = false; void saver.flush() }} onInput={save} onKeyDown={keys}
       onPaste={(e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s+/g, ' ')) }}
-    />
+    /></h1>
   )
 }
 

@@ -69,9 +69,9 @@ function Loaded({ project: p, detail }: { project: ProjectT; detail?: ProjectDet
     <Page
       flush name={p.title}
       title={compact ? (
-        <button type="button" onClick={() => setAbout(true)} data-hue={p.color} className="-ml-1 flex h-10 min-w-0 items-center gap-2 rounded-md px-1 active:bg-hover">
+        <h1 className="flex min-w-0"><button type="button" onClick={() => setAbout(true)} data-hue={p.color} className="-ml-1 flex h-10 min-w-0 items-center gap-2 rounded-md px-1 active:bg-hover">
           <OrbitRing size={20} value={share(p)} /><span className="truncate text-[17px] font-semibold tracking-[-0.01em]">{p.title}</span><CaretDown size={12} className="shrink-0 text-ink-4" />
-        </button>
+        </button></h1>
       ) : <Title project={p} onSave={(patch) => update.mutate({ id: p.id, ...patch })} />}
       actions={
         <>
@@ -110,12 +110,12 @@ function Title({ project: p, onSave }: { project: ProjectT; onSave: (patch: Part
   return (
     <div ref={box} data-hue={p.color} className="-ml-1.5 flex min-w-0 flex-1 items-center gap-1.5">
       <IconPicker value={p.icon} fallback={kindIcon[p.kind]} hue={p.color} onChange={(icon) => onSave({ icon })} onHue={(color) => onSave({ color })} size={22} />
-      <input
+      <h1 className="contents"><input
         value={draft} aria-label={t.common.title} title={draft} style={{ maxWidth: room ? room - 40 : undefined }} onChange={(e) => setDraft(e.target.value)}
         onBlur={(e) => { e.currentTarget.scrollLeft = 0; if (draft.trim() && draft.trim() !== p.title) onSave({ title: draft.trim() }); else setDraft(p.title) }}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setDraft(p.title); const el = e.currentTarget; requestAnimationFrame(() => el.blur()) } }}
         className="-ml-0.5 field-sizing-content h-9 min-w-20 truncate rounded-md bg-transparent px-1 text-title"
-      />
+      /></h1>
     </div>
   )
 }

@@ -2,7 +2,8 @@ import {
   ArrowCounterClockwise, ArrowDown, ArrowUp, CaretRight, Check, DotsThree, Minus, MinusCircle, Pause, Plus, Trash,
 } from '@phosphor-icons/react'
 import { differenceInCalendarDays } from 'date-fns'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type GoalPatch, goalProgress, useDeleteGoal, useUpdateGoal } from '@/api/rhythm'
 import type { Goal } from '@/api/types'
@@ -88,7 +89,7 @@ export function GoalRow({ goal, open, onOpen, onShift }: { goal: Goal; open: boo
     <div>
       <ContextMenu items={menu}>
         <div
-          ref={head} data-row data-hue={area?.color} tabIndex={0} aria-expanded={open} aria-label={goal.title} onClick={() => onOpen(!open)}
+          ref={head} data-row data-hue={area?.color} tabIndex={0} aria-current={open || undefined} aria-label={goal.title} onClick={() => onOpen(!open)}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget) return
             if (e.altKey && (e.code === 'ArrowUp' || e.code === 'ArrowDown') && onShift) { e.preventDefault(); onShift(e.code === 'ArrowUp' ? -1 : 1) }

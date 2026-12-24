@@ -67,7 +67,7 @@ export function BlockMenuProvider({ editor, children }: { editor: AnyEditor; chi
     <MenuContext.Provider value={open}>
       {children}
       <Menu items={items} open={!!at} onOpenChange={(o) => { if (!o) close() }} align="start" className="min-w-52">
-        <span className="pointer-events-none fixed size-0" style={{ left: at?.x ?? 0, top: at?.y ?? 0 }} />
+        <span aria-hidden className="pointer-events-none fixed size-0" style={{ left: at?.x ?? 0, top: at?.y ?? 0 }} />
       </Menu>
     </MenuContext.Provider>
   )

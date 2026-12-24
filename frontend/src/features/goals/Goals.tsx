@@ -1,5 +1,6 @@
 import { CaretRight } from '@phosphor-icons/react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useCreateGoal, useGoals, useHabits, useUpdateGoal, useUpdateHabit } from '@/api/rhythm'

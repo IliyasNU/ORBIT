@@ -1,6 +1,7 @@
 import { ArrowUpRight, CalendarPlus, CaretLeft, CaretRight } from '@phosphor-icons/react'
 import { addDays, addWeeks, differenceInCalendarDays } from 'date-fns'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { prefetchReview, saveReviewNote, useReview, useReviewNote } from '@/api/insights'

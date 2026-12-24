@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, CalendarBlank, Check, CheckCircle, CheckSquare, Columns, Flag, PencilSimple, SlidersHorizontal, Stack, Trash, X } from '@phosphor-icons/react'
 import { differenceInCalendarDays } from 'date-fns'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { type CSSProperties, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type Column, isDraft, keyOf, useEditTasks, useGoals, useMoveTask } from '@/api/projects'
 import { useDeleteTasks, useToggleTask, useUpdateTask } from '@/api/tasks'
@@ -221,7 +222,7 @@ export function TableView({ project, milestones, all, tasks }: ViewProps) {
           <div role="row" className="group/head sticky top-0 z-20 grid h-9 border-b border-line bg-canvas text-sm text-ink-3 [grid-template-columns:var(--cols)] touch:h-11">
             {head('title')}
             {shown.map(head)}
-            <div className="flex items-center justify-end pr-3">
+            <div role="columnheader" className="flex items-center justify-end pr-3">
               <Menu items={[{ type: 'label', label: t.projects.table.columns }, ...NAMES.map((k): MenuEntry => ({ type: 'check', label: label(k), checked: fields.includes(k), keepOpen: true, onSelect: () => flip(k) }))]}><IconButton icon={SlidersHorizontal} size="sm" label={t.projects.table.columns} /></Menu>
             </div>
           </div>
@@ -248,12 +249,12 @@ export function TableView({ project, milestones, all, tasks }: ViewProps) {
               <Menu open align="start" items={menuFor(task, editing.key)} onOpenChange={(o) => { if (!o) finish() }}><span aria-hidden className="pointer-events-none absolute" style={editing.spot} /></Menu>
             )}
           </div>
-          <div className="sticky left-0 w-max min-w-72 px-4 py-0.5 md:px-5"><AddRow project={project} autoFocus={!all.length} /></div>
+          <div role="row" className="sticky left-0 w-max min-w-72 px-4 py-0.5 md:px-5"><div role="gridcell"><AddRow project={project} autoFocus={!all.length} /></div></div>
           <div className="flex-1" />
           {rows.length > 0 && (
             <div role="row" className="sticky bottom-0 z-20 grid h-9 border-t border-line bg-canvas text-sm text-ink-3 tabular-nums [grid-template-columns:var(--cols)]">
-              <div className="sticky left-0 flex items-center bg-canvas pl-4 md:pl-5">{t.projects.count[project.kind](rows.length)}</div>
-              {shown.map((k) => <div key={k} className={cx('flex items-center px-1.5', meta(k).right && 'justify-end')}>{k === 'estimate' ? sum('estimate_min') : k === 'spent' ? sum('spent_min') : ''}</div>)}
+              <div role="gridcell" className="sticky left-0 flex items-center bg-canvas pl-4 md:pl-5">{t.projects.count[project.kind](rows.length)}</div>
+              {shown.map((k) => <div key={k} role="gridcell" className={cx('flex items-center px-1.5', meta(k).right && 'justify-end')}>{k === 'estimate' ? sum('estimate_min') : k === 'spent' ? sum('spent_min') : ''}</div>)}
               <span />
             </div>
           )}
@@ -323,8 +324,8 @@ const Line = memo(function Line({ task: x, shown, first, on, choosing, open, wai
       className="group/row grid h-9 select-none border-b border-line bg-(--row) [--row:transparent] [-webkit-touch-callout:none] [grid-template-columns:var(--cols)] hover:[--row:var(--hover)] data-on:[--row:var(--active)] touch:h-11"
     >
       <div className="sticky left-0 z-10 flex min-w-0 items-center gap-2.5 pl-4 [background:linear-gradient(var(--row),var(--row)),var(--canvas)] group-data-moved/table:shadow-[1px_0_0_var(--line)] md:pl-5">
-        <Box on={on} label={`${t.projects.table.select}: ${x.title}`} className={cx('absolute inset-y-0 left-0', choosing ? (on ? '' : 'opacity-60') : 'opacity-0 group-hover/row:opacity-100 touch:hidden')} />
-        <span className="flex" style={waiting ? ({ '--hue': 'var(--ink-4)' } as CSSProperties) : undefined}><TaskCheck done={x.status === 'done'} dropped={x.status === 'dropped'} doing={x.status === 'doing'} label={x.title} onChange={(d) => onCheck(x, d)} /></span>
+        <span role="gridcell" className="contents"><Box on={on} label={`${t.projects.table.select}: ${x.title}`} className={cx('absolute inset-y-0 left-0', choosing ? (on ? '' : 'opacity-60') : 'opacity-0 group-hover/row:opacity-100 touch:hidden')} /></span>
+        <span role="gridcell" className="flex" style={waiting ? ({ '--hue': 'var(--ink-4)' } as CSSProperties) : undefined}><TaskCheck done={x.status === 'done'} dropped={x.status === 'dropped'} doing={x.status === 'doing'} label={x.title} onChange={(d) => onCheck(x, d)} /></span>
         {editing === 'title' ? <div className="min-w-0 flex-1 pr-3">{field}</div> : (
           <div role="gridcell" data-cell="title" tabIndex={first ? 0 : -1} className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pr-2 outline-offset-[-2px]">
             <span title={x.title} className={cx('min-w-0 truncate', closed ? 'text-ink-3' : waiting && 'text-ink-2', x.status === 'dropped' && 'line-through')}>{x.title}</span>

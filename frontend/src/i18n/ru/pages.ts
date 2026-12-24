@@ -2,6 +2,7 @@ import { ru as n } from '../plural'
 
 export const pages = {
   pages: {
+    text: 'Текст страницы',
     title: 'Страницы',
     untitledPlaceholder: 'Без названия',
 

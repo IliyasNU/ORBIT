@@ -8,7 +8,7 @@ import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { useFormat } from '@/lib/format'
 import { useToday } from '@/lib/now'
-import { Button, Confirm, ContextMenu, Dialog, Empty, Glyph, IconButton, ListSkeleton, match, Menu, type MenuEntry, Segmented, Skeleton, toast } from '@/ui'
+import { Button, Confirm, ContextMenu, Dialog, Empty, Glyph, IconButton, ListSkeleton, match, Menu, type MenuEntry, Segmented, Skeleton, toast, useCompact } from '@/ui'
 import { PageGlyph, pageIcon, usePageActions } from './actions'
 
 const VIEWS = ['recent', 'templates', 'trash'] as const
@@ -32,13 +32,15 @@ export default function Pages() {
     void actions.create({ kind: asked === 'database' ? 'database' : 'page' })
   }, [asked])
 
+  const compact = useCompact()
+  const create: MenuEntry[] = [{ icon: FileText, label: t.nav.newPage, onSelect: () => void actions.create() }, { icon: Table, label: t.pages.newDatabase, onSelect: () => void actions.create({ kind: 'database' }) }]
   return (
     <Page
       name={t.pages.title}
-      actions={(
+      actions={compact ? <Menu items={create}><IconButton icon={Plus} label={t.nav.newPage} /></Menu> : (
         <div className="flex">
           <Button variant="primary" icon={Plus} onClick={() => void actions.create()} className="rounded-r-none">{t.nav.newPage}</Button>
-          <Menu items={[{ icon: FileText, label: t.nav.newPage, onSelect: () => void actions.create() }, { icon: Table, label: t.pages.newDatabase, onSelect: () => void actions.create({ kind: 'database' }) }]}>
+          <Menu items={create}>
             <Button variant="primary" aria-label={t.common.more} className="rounded-l-none border-l border-inverse/20 px-2 touch:px-3"><CaretDown size={11} weight="bold" /></Button>
           </Menu>
         </div>

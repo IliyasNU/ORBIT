@@ -2,7 +2,7 @@ import '@fontsource-variable/golos-text/index.css'
 import '@/styles/theme.css'
 import { IconContext } from '@phosphor-icons/react'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { LazyMotion, MotionConfig, domMax } from 'motion/react'
+import { LazyMotion, MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
@@ -30,7 +30,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <LazyMotion features={domMax}>
+      <LazyMotion strict features={() => import('@/lib/motion-features').then((m) => m.default)}>
         <MotionConfig reducedMotion="user">
           <IconContext.Provider value={{ size: 16, weight: 'regular' }}>
             <TooltipProvider>

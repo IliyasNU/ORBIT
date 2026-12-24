@@ -1,6 +1,7 @@
 import { X } from '@phosphor-icons/react'
 import { addDays } from 'date-fns'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { type Action, type Recommendation, unmute, useApplyRecommendation, useMuteRecommendation } from '@/api/insights'

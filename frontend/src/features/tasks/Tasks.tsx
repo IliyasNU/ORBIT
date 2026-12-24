@@ -1,5 +1,6 @@
 import { CalendarBlank, CheckCircle, CheckSquareOffset, FolderSimple, MagnifyingGlass, SlidersHorizontal, Trash, X } from '@phosphor-icons/react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBulkUpdate, useDeleteTasks, useDoneTasks, useOpenTasks } from '@/api/tasks'
 import type { Task } from '@/api/types'

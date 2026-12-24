@@ -1,5 +1,5 @@
 import type { Icon } from '@phosphor-icons/react'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { type ReactNode, useId } from 'react'
 import { cx } from '@/lib/cx'
 import { spring } from '@/lib/motion'

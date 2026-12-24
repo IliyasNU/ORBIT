@@ -12,9 +12,10 @@ export function FilterButton({ projectId, milestones, open, onOpenChange }: { pr
   const rows = [...milestones.map((m) => ({ id: m.id, title: m.title })), ...(milestones.length ? [{ id: 'none', title: t.projects.noMilestone }] : [])]
   const toggle = (id: string) => set({ milestones: filter.milestones.includes(id) ? filter.milestones.filter((x) => x !== id) : [...filter.milestones, id] })
   return (
+    <span className="relative">
     <Popover
       open={open} onOpenChange={onOpenChange} align="end" className="w-72 p-1.5"
-      trigger={<span className="relative"><IconButton icon={FunnelSimple} label={t.projects.filter.label} shortcut="F" active={open} onClick={() => onOpenChange(!open)} />{on && <span className="pointer-events-none absolute right-1.5 top-1.5 size-1.5 rounded-full bg-ink ring-2 ring-canvas" />}</span>}
+      trigger={<IconButton icon={FunnelSimple} label={t.projects.filter.label} shortcut="F" active={open} />}
     >
       <div className="flex h-9 items-center gap-2 px-2 touch:h-11">
         <MagnifyingGlass size={15} className="shrink-0 text-ink-3" />
@@ -39,5 +40,7 @@ export function FilterButton({ projectId, milestones, open, onOpenChange }: { pr
       )}
       {on && <button type="button" onClick={() => set({ text: '', milestones: [], hideDone: false })} className="mt-1 flex min-h-8 w-full items-center rounded-md px-2 text-sm text-ink-2 hover:bg-hover hover:text-ink touch:min-h-11">{t.projects.filter.reset}</button>}
     </Popover>
+      {on && <span className="pointer-events-none absolute right-1.5 top-1.5 size-1.5 rounded-full bg-ink ring-2 ring-canvas" />}
+    </span>
   )
 }

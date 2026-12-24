@@ -1,6 +1,7 @@
 import { CaretRight, CalendarDots, FileText, GraduationCap, type Icon, Kanban, MapTrifold, Sparkle, WarningCircle, X } from '@phosphor-icons/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, data, http } from '@/api/client'
 import { changeKind, discardImport, type Draft, type ImportItem, type ImportKind, improveImport, saveDraft } from '@/api/imports'
