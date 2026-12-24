@@ -3,12 +3,12 @@ import { en as n } from '../plural'
 
 export const today: Pick<Dictionary, 'today' | 'back'> = {
   today: {
-    title: 'Today', now: 'Now', next: 'Next', schedule: 'Schedule', due: 'Due', habits: 'Habits', done: 'Done', nothingLeft: 'That is all for today. The rest of the day is yours.',
+    title: 'Today', now: 'Now', next: 'Next', schedule: 'Schedule', toDo: 'To do today', due: 'Due', habits: 'Habits', done: 'Done', nothingLeft: 'That is all for today. The rest of the day is yours.',
     freeDay: 'A free day', freeDayText: 'No classes and no planned work.', free: (d) => `${d} free`, focus: (d) => `${d} of focus`,
     classes: (x) => n(x, 'class', 'classes'), events: (x) => n(x, 'event'), blocks: (x) => n(x, 'block'),
     decide: (x) => `${n(x, 'due date')} ${x === 1 ? 'has' : 'have'} passed`, decideText: 'Decide with one tap: done, move or let go.',
     unconfirmed: 'Did it happen?', yes: 'Yes', no: 'Not this time', partly: 'Different time', until: (time) => `until ${time}`, inMinutes: (d) => `in ${d}`,
-    startFocus: 'Start', stopFocus: 'Finish', focusing: 'In focus', pause: 'Pause', openPlan: 'Open plan', buildPlan: 'Build a plan', noPlan: 'No plan yet',
+    startFocus: 'Start', stopFocus: 'Stop', stopAndFinish: 'Stop and mark done', running: (d) => `${d} so far`, focusing: 'In focus', pause: 'Pause', openPlan: 'Open plan', buildPlan: 'Build a plan', noPlan: 'No plan yet',
     noPlanText: 'ORBIT fits your tasks into free time. You will see a proposal and decide what to accept.',
     repair: 'The plan has drifted a little', repairText: (missed, conflicts, uncovered) =>
       [missed && `${n(missed, 'block')} did not happen`, conflicts && `${n(conflicts, 'conflict')}`, uncovered && `${n(uncovered, 'task')} without time`].filter(Boolean).join(' · '),

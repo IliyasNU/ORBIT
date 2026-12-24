@@ -2953,6 +2953,8 @@ export interface components {
             color?: string | null;
             /** Course Id */
             course_id?: string | null;
+            /** Due Date */
+            due_date?: string | null;
             /**
              * End At
              * Format: date-time
@@ -3185,6 +3187,12 @@ export interface components {
              * @enum {string}
              */
             type: "task" | "event";
+            /**
+             * Window
+             * @description Part of the day, for example "вечером"
+             * @enum {string}
+             */
+            window: "any" | "morning" | "day" | "evening";
         };
         /** CaptureToken */
         CaptureToken: {
@@ -3586,6 +3594,12 @@ export interface components {
             outline: components["schemas"]["OutlineItem"][];
             /** Page Id */
             page_id: string | null;
+            /**
+             * Passed
+             * @description Open work whose date has passed
+             * @default 0
+             */
+            passed: number;
             /** Position */
             position: number;
             /** Target Percent */
@@ -3943,6 +3957,12 @@ export interface components {
             /** Course Id */
             course_id?: string | null;
             /**
+             * Done
+             * @description For exams and errands, which are tasks: whether the task is finished
+             * @default false
+             */
+            done: boolean;
+            /**
              * End At
              * Format: date-time
              */
@@ -3953,7 +3973,7 @@ export interface components {
              */
             id: string;
             /** Kind */
-            kind: ("class" | "event" | "work" | "meeting" | "personal" | "workout") | "exam";
+            kind: ("class" | "event" | "work" | "meeting" | "personal" | "workout") | ("exam" | "task");
             /**
              * Location
              * @default
@@ -4143,6 +4163,11 @@ export interface components {
         };
         /** ForecastOut */
         ForecastOut: {
+            /**
+             * Flexible
+             * @description Groups whose minutes are weekly norms
+             */
+            flexible?: string[];
             /**
              * Tasks
              * @description Tasks with deadlines inside the period
@@ -6235,6 +6260,8 @@ export interface components {
             color?: string | null;
             /** Course Id */
             course_id?: string | null;
+            /** Due Date */
+            due_date?: string | null;
             /**
              * End At
              * Format: date-time
@@ -7099,7 +7126,10 @@ export interface components {
             rrule?: string | null;
             /** Score */
             score?: number | null;
-            /** Start Date */
+            /**
+             * Start Date
+             * @description Not before this day; equal to `due_date` it means on that very day
+             */
             start_date?: string | null;
             /**
              * Status
@@ -7111,6 +7141,12 @@ export interface components {
             tags?: string[];
             /** Title */
             title: string;
+            /**
+             * Window
+             * @default any
+             * @enum {string}
+             */
+            window: "any" | "morning" | "day" | "evening";
         };
         /** TaskOut */
         TaskOut: {
@@ -7175,6 +7211,12 @@ export interface components {
             next_block?: string | null;
             /** Notes */
             notes: string;
+            /**
+             * On Day
+             * @description To be done on `due_date` itself; with a time it stands on the calendar
+             * @default false
+             */
+            on_day: boolean;
             /** Parent Id */
             parent_id: string | null;
             /**
@@ -7221,6 +7263,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Window
+             * @enum {string}
+             */
+            window: "any" | "morning" | "day" | "evening";
         };
         /**
          * TaskPatch
@@ -7289,7 +7336,10 @@ export interface components {
             rrule?: string | null;
             /** Score */
             score?: number | null;
-            /** Start Date */
+            /**
+             * Start Date
+             * @description Not before this day; equal to `due_date` it means on that very day
+             */
             start_date?: string | null;
             /**
              * Status
@@ -7304,6 +7354,12 @@ export interface components {
              * @default
              */
             title: string;
+            /**
+             * Window
+             * @default any
+             * @enum {string}
+             */
+            window: "any" | "morning" | "day" | "evening";
         };
         /** TermDraft */
         TermDraft: {
@@ -7703,6 +7759,12 @@ export interface components {
             /** Fixed */
             fixed: number;
             /**
+             * Norms
+             * @description Of `demand`: weekly norms of projects. They give way, so they do not make a week dense
+             * @default 0
+             */
+            norms: number;
+            /**
              * Week
              * Format: date
              */
@@ -7710,6 +7772,12 @@ export interface components {
         };
         /** WeekSummary */
         WeekSummary: {
+            /**
+             * Away
+             * @description Nothing at all was recorded: a pause, which says nothing about the plan
+             * @default false
+             */
+            away: boolean;
             /** Finished */
             finished: number;
             /**

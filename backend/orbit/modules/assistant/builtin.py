@@ -442,7 +442,7 @@ def _create(s: _Session, q: QuickAdd, *, event: bool = False, certain: bool = Tr
         event_args = {"title": title, "kind": kind, "date": day, "start_time": at, "repeat": q.rrule, **(length if at else {}), **refs}
         return s.change(ADDING, "create_events", certain=certain, events=[event_args])
     task = {
-        "title": title, "kind": q.kind, "due_date": q.due_date, "due_time": q.due_time, "start_date": q.start_date, "tags": q.tags,
+        "title": title, "kind": q.kind, "due_date": q.due_date, "due_time": q.due_time, "start_date": q.start_date, "window": q.window, "tags": q.tags,
         "duration_min": q.duration_min, "estimate_min": max(5, q.estimate_min) if q.estimate_min else None, "repeat": q.rrule,
         "priority": ("none", "low", "medium", "high")[q.priority], **refs,
     }  # fmt: skip

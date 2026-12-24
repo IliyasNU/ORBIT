@@ -31,7 +31,7 @@ export const insights: Pick<Dictionary, 'insights' | 'review'> = {
       what: 'What', spent: 'Time', share: 'Share', other: 'Other', little: 'Not much tracked time yet. Start a focus session or confirm a planned block, and the picture will appear.',
     },
     plan: {
-      question: 'Does the plan match reality?', answer: (share, kept, planned) => `${b(share)} of the plan happened: ${kept} of ${planned}.`, most: 'The plan and life nearly agree.', planned: 'planned', kept: 'happened', all: 'all work', finished: 'tasks finished', week: 'Week',
+      question: 'Does the plan match reality?', answer: (share, kept, planned) => `${b(share)} of the plan happened: ${kept} of ${planned}.`, away: 'a break, not counted', most: 'The plan and life nearly agree.', planned: 'planned', kept: 'happened', all: 'all work', finished: 'tasks finished', week: 'Week',
       little: 'Comparing the plan with life takes at least one day with a plan behind you.',
     },
     focus: {

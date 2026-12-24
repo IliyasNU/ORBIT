@@ -71,7 +71,10 @@ class NewTask(Repeating):
     due_time: Clock | None = None
     duration_min: int | None = Field(None, ge=5, le=1440, description="Only exams and quizzes: how long the exam lasts.")
     estimate_min: int | None = Field(None, ge=5, le=10_000, description="Work it needs; for exams the preparation.")
-    start_date: Day | None = Field(None, description="Do not plan work on it before this day.")
+    start_date: Day | None = Field(
+        None, description="Do not plan it before this day. For an errand that belongs to one certain day ('call mum on Wednesday') the same as due_date.",
+    )  # fmt: skip
+    window: Literal["any", "morning", "day", "evening"] = Field("any", description="Part of the day the user has asked for.")
     priority: Priority = "none"
     notes: str = Field("", max_length=20_000)
     location: str = Field("", max_length=200)
@@ -87,8 +90,10 @@ class CreateTasksArgs(Args):
     tasks: list[NewTask] = Field(min_length=1, max_length=50)
 
 
-def task_line(ctx: Ctx, title: str, *, due: date | None, at: time | None, estimate: int | None, group: str = "", rule: str | None = None) -> str:
-    when = ctx.pick("срок ", "due ") + ctx.text.due(due, at, ctx.today) if due else None
+def task_line(
+    ctx: Ctx, title: str, *, due: date | None, at: time | None, estimate: int | None, group: str = "", rule: str | None = None, on_day: bool = False
+) -> str:  # fmt: skip
+    when = ("" if on_day else ctx.pick("срок ", "due ")) + ctx.text.due(due, at, ctx.today) if due else None
     return dots(title, group, when, ctx.text.duration(estimate) if estimate else None, ctx.text.rule(rule) if rule else None)
 
 
@@ -108,7 +113,7 @@ class CreateTasks:
             group = _resolve_places(ctx, t)
             t.after = [a if fold(a) in titles - {fold(t.title)} else str(resolve.task(ctx, a).id) for a in t.after]
             name = t.title if len(args.tasks) > 1 else ""
-            if line := task_line(ctx, name, due=t.due_date, at=t.due_time, estimate=t.estimate_min, group=group, rule=t.rule(ctx)):
+            if line := task_line(ctx, name, due=t.due_date, at=t.due_time, estimate=t.estimate_min, group=group, rule=t.rule(ctx), on_day=t.kind == "task" and t.due_date == t.start_date):
                 lines.append(line if name else capital(line))
             lines += [f"– {s}" for s in t.subtasks]
             if fold(t.title) in known and known[fold(t.title)] == t.due_date:
@@ -153,7 +158,7 @@ def _resolve_places(ctx: Ctx, t: NewTask) -> str:
 
 
 def _task_values(ctx: Ctx, t: NewTask) -> dict[str, Any]:
-    values = t.model_dump(include={"title", "kind", "due_date", "due_time", "duration_min", "estimate_min", "start_date", "notes", "location"})
+    values = t.model_dump(include={"title", "kind", "due_date", "due_time", "duration_min", "estimate_min", "start_date", "window", "notes", "location"})
     refs = {"course_id": t.course, "project_id": t.project, "parent_id": t.parent}
     return {
         **values,

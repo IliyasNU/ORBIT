@@ -193,7 +193,7 @@ export function TableView({ project, milestones, all, tasks }: ViewProps) {
 
   const label = (k: Key) => t.projects.table[k]
   const everything = picked.length > 0 && picked.length === rows.length
-  const sum = (k: 'estimate_min' | 'spent_min') => { const n = rows.reduce((s, x) => s + (x.status === 'dropped' ? 0 : (x[k] ?? 0)), 0); return n ? f.hours(n) : '' }
+  const sum = (k: 'expected_min' | 'spent_min') => { const n = rows.reduce((s, x) => s + (x.status === 'dropped' ? 0 : (x[k] ?? 0)), 0); return n ? f.hours(n) : '' }
   const [name, tail] = compact ? [212, 48] : [300, 44]
   const cols = { '--cols': `minmax(${name}px, 1fr) ${shown.map((k) => `${FIELDS[k].width}px`).join(' ')} ${tail}px` } as CSSProperties
   const head = (k: Key) => {
@@ -254,7 +254,7 @@ export function TableView({ project, milestones, all, tasks }: ViewProps) {
           {rows.length > 0 && (
             <div role="row" className="sticky bottom-0 z-20 grid h-9 border-t border-line bg-canvas text-sm text-ink-3 tabular-nums [grid-template-columns:var(--cols)]">
               <div role="gridcell" className="sticky left-0 flex items-center bg-canvas pl-4 md:pl-5">{t.projects.count[project.kind](rows.length)}</div>
-              {shown.map((k) => <div key={k} role="gridcell" className={cx('flex items-center px-1.5', meta(k).right && 'justify-end')}>{k === 'estimate' ? sum('estimate_min') : k === 'spent' ? sum('spent_min') : ''}</div>)}
+              {shown.map((k) => <div key={k} role="gridcell" className={cx('flex items-center px-1.5', meta(k).right && 'justify-end')}>{k === 'estimate' ? sum('expected_min') : k === 'spent' ? sum('spent_min') : ''}</div>)}
               <span />
             </div>
           )}

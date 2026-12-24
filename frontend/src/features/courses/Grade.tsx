@@ -1,21 +1,25 @@
-import { PencilSimple, Plus, X } from '@phosphor-icons/react'
+import { CaretRight, PencilSimple, Plus, X } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useSaveComponents, useUpdateCourse } from '@/api/study'
-import type { Course } from '@/api/types'
+import { useUpdateTask } from '@/api/tasks'
+import type { Course, Task } from '@/api/types'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { useFormat } from '@/lib/format'
 import { Button, Dialog, IconButton, Input, Popover, Tooltip } from '@/ui'
+import { Score } from '../tasks/TaskPanel'
+import { useOpenTask } from '../tasks/TaskRow'
 
 const number = (v: string) => { const n = Number(v.replace(',', '.')); return v.trim() && Number.isFinite(n) && n >= 0 ? n : null }
 
 /** Where the grade stands: earned, still possible and out of reach on one line, with the target marked. */
-export function Grade({ course: c }: { course: Course }) {
+export function Grade({ course: c, tasks }: { course: Course; tasks: Task[] }) {
   const t = useT()
   const f = useFormat()
   const g = t.courses.grade
   const update = useUpdateCourse(c.id)
   const [editing, setEditing] = useState(false)
+  const [opened, setOpened] = useState<string | null>(null)
   const { grade } = c
   const total = grade.total_weight || 100
   const share = (v: number) => `${Math.min(100, Math.max(0, (100 * v) / total))}%`
@@ -50,19 +54,38 @@ export function Grade({ course: c }: { course: Course }) {
           </div>
           {verdict && <p className="mt-1.5 text-sm text-ink-2">{verdict}</p>}
           <div className="mt-3">
-            {c.components.map((x) => (
-              <div key={x.id} className="flex min-h-8 items-center gap-3 border-t border-line text-sm first:border-0">
-                <span className="min-w-0 flex-1 truncate" title={x.name}>{x.name}</span>
-                {x.total! > 0 && <span className="text-ink-3 tabular-nums">{g.graded(x.graded ?? 0, x.total ?? 0)}</span>}
-                <span className="w-10 text-right text-ink-3 tabular-nums">{f.percent(x.weight)}</span>
-                <span className={cx('w-10 text-right font-medium tabular-nums', x.percent === null && 'font-normal text-ink-4')}>{x.percent !== null ? f.percent(x.percent!) : '—'}</span>
-              </div>
-            ))}
+            {c.components.map((x) => {
+              const works = tasks.filter((w) => w.component_id === x.id && w.status !== 'dropped')
+              const open = opened === x.id
+              return (
+                <div key={x.id} className="border-t border-line text-sm first:border-0">
+                  <button type="button" disabled={!works.length} aria-expanded={open} onClick={() => setOpened(open ? null : x.id)} className="group/c -mx-2 flex min-h-8 w-[calc(100%+16px)] items-center gap-3 rounded-md px-2 text-left enabled:hover:bg-hover touch:min-h-11">
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5" title={x.name}><span className="truncate">{x.name}</span>{works.length > 0 && <CaretRight size={10} weight="bold" className={cx('shrink-0 text-ink-4 transition-transform', open && 'rotate-90')} />}</span>
+                    {x.total! > 0 && <span className="text-ink-3 tabular-nums">{g.graded(x.graded ?? 0, x.total ?? 0)}</span>}
+                    <span className="w-10 text-right text-ink-3 tabular-nums">{f.percent(x.weight)}</span>
+                    <span className={cx('w-10 text-right font-medium tabular-nums', x.percent === null && 'font-normal text-ink-4')}>{x.percent !== null ? f.percent(x.percent!) : '—'}</span>
+                  </button>
+                  {open && <ul className="pb-2">{works.map((w) => <Work key={w.id} task={w} />)}</ul>}
+                </div>
+              )
+            })}
           </div>
         </>
       )}
       {editing && <SchemeDialog course={c} onClose={() => setEditing(false)} />}
     </section>
+  )
+}
+
+/** One graded piece of work: its result can be typed right here, whether or not it is ticked off yet. */
+function Work({ task }: { task: Task }) {
+  const { show } = useOpenTask()
+  const update = useUpdateTask()
+  return (
+    <li className="flex min-h-8 items-center gap-2 pl-3 text-ink-2">
+      <button type="button" onClick={() => show(task.id)} className="min-w-0 flex-1 truncate text-left hover:text-ink" title={task.title}>{task.title}</button>
+      <Score task={task} onSave={(p) => update.mutate({ id: task.id, ...p })} />
+    </li>
   )
 }
 

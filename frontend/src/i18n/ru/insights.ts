@@ -31,7 +31,7 @@ export const insights = {
       what: 'На что', spent: 'Время', share: 'Доля', other: 'Остальное', little: 'Записанного времени пока мало. Начните фокус или отметьте блок в плане, и картина появится.',
     },
     plan: {
-      question: 'Сбывается ли план?', answer: (share: string, kept: string, planned: string) => `Сбылось ${b(share)} запланированного: ${kept} из ${planned}.`, most: 'План и жизнь почти совпадают.', planned: 'в плане', kept: 'сбылось', all: 'вся работа', finished: 'закрыто задач', week: 'Неделя',
+      question: 'Сбывается ли план?', answer: (share: string, kept: string, planned: string) => `Сбылось ${b(share)} запланированного: ${kept} из ${planned}.`, away: 'пауза, в расчёт не входит', most: 'План и жизнь почти совпадают.', planned: 'в плане', kept: 'сбылось', all: 'вся работа', finished: 'закрыто задач', week: 'Неделя',
       little: 'Сравнить план с жизнью получится, когда пройдёт хотя бы один день с планом.',
     },
     focus: {

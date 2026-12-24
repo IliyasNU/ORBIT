@@ -32,6 +32,7 @@ class BlockOut(BaseModel):
     area_id: uuid.UUID | None = None
     color: str | None = None
     task_done: bool = False
+    due_date: date | None = None
 
 
 class BlockIn(BaseModel):
@@ -89,6 +90,7 @@ class ProposedBlock(BaseModel):
     course_id: uuid.UUID | None = None
     project_id: uuid.UUID | None = None
     color: str | None = None
+    due_date: date | None = None
 
 
 class UnplacedOut(BaseModel):
@@ -173,6 +175,7 @@ class WeekLoadOut(BaseModel):
     capacity: int
     demand: int
     fixed: int
+    norms: int = Field(0, description="Of `demand`: weekly norms of projects. They give way, so they do not make a week dense")
     by_group: dict[str, int] = Field(description="Minutes per course or project id; empty key = other tasks")
     deadlines: list[uuid.UUID]
 
@@ -180,6 +183,7 @@ class WeekLoadOut(BaseModel):
 class ForecastOut(BaseModel):
     until: date
     weeks: list[WeekLoadOut]
+    flexible: list[str] = Field(default_factory=list, description="Groups whose minutes are weekly norms")
     tasks: list[TaskOut] = Field(description="Tasks with deadlines inside the period")
 
 

@@ -22,6 +22,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta, tzinfo
+from heapq import heappop, heappush
 from typing import Any
 
 GRID = 15  # minutes; block starts snap to this grid
@@ -36,6 +37,7 @@ HABIT_WINDOWS: dict[str, tuple[time, time]] = {
     "day": (time(11), time(17)),
     "evening": (time(17), time(23)),
 }
+ERRAND_HOURS = (time(10), time(20))  # shops are open, people pick up the phone
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,20 +68,23 @@ class Work:
     weekly: str | None = None  # name of the protected-time budget this task is drawn from
     estimated: bool = True  # False when the duration is a default guess
     soft: bool = False  # `due` is only a pace (interim date of a project), not a promise to anyone
+    window: str = "any"  # part of the day the user has asked for
+    follows: tuple[str, ...] = ()  # better after these, but not at any price: an essay after the text it is about
 
 
 @dataclass(slots=True)
 class Routine:
-    """A habit that wants calendar time."""
+    """Something small that wants a moment of the day and no focus: a habit, or an errand for a certain day."""
 
     id: str
     title: str
     minutes: int
-    per_week: int
+    per_week: int = 1
     weekdays: tuple[int, ...] = ()
     window: str = "any"
     fixed: time | None = None
     done_days: frozenset[date] = frozenset()  # days already logged or already planned by hand
+    on: date | None = None  # an errand and its day
 
 
 @dataclass(slots=True)
@@ -347,7 +352,9 @@ def _plan(
     if anchored:
         blocks += _anchor(cal, ready, list(routines), old, finish, yield_to)
         routines = [replace(r, done_days=r.done_days | _days_of(blocks, r.id, rules.tz)) for r in routines]
-    blocks += _place_routines(cal, routines, old)
+    placed_routines, no_room = _place_routines(cal, routines, old)
+    blocks += placed_routines
+    unplaced += no_room
 
     sessions, later = _sessions(cal, ready, horizon_end)
     unplaced += later
@@ -368,7 +375,10 @@ def _plan(
         s = replace(s, earliest=earliest)
         lane = s.work.weekly
         placed = []
-        if lane in stream and stream[lane] > earliest:
+        read = max((finish[i] for i in s.work.follows if i in finish), default=earliest)
+        if read > earliest:
+            placed = _place(cal, replace(s, earliest=read), old)
+        if not placed and lane in stream and stream[lane] > earliest:
             placed = _place(cal, replace(s, earliest=stream[lane]), old)
         placed = placed or _place(cal, s, old)
         if not placed:
@@ -439,11 +449,11 @@ def _anchor(
     for r in routines:
         for e in old.get(r.id, []):
             day = e.start.astimezone(tz).date()
-            wrong_day = r.weekdays and day.isoweekday() not in r.weekdays
+            wrong_day = day != r.on if r.on else r.weekdays and day.isoweekday() not in r.weekdays
             if day in r.done_days or wrong_day or Span(e.start, e.end).minutes != r.minutes or not fits(e):
                 continue
             cal.occupy(day, Span(e.start, e.end))
-            out.append(Placed(r.id, "habit", r.title, e.start, e.end, [{"code": "habit", "window": r.window}]))
+            out.append(_routine_block(r, e.start))
 
     for w in ready:
         left = w.minutes
@@ -498,13 +508,30 @@ def _resequence(blocks: list[Placed], by_id: dict[str, Work]) -> None:
 # Habits
 
 
-def _place_routines(cal: Calendar, routines: Iterable[Routine], old: dict[str, list[Existing]]) -> list[Placed]:
+def _routine_block(r: Routine, start: datetime) -> Placed:
+    kind, code = ("task", "on_day") if r.on else ("habit", "habit")
+    return Placed(r.id, kind, r.title, start, start + timedelta(minutes=r.minutes), [{"code": code, "window": r.window}])
+
+
+def _place_routines(
+    cal: Calendar, routines: Iterable[Routine], old: dict[str, list[Existing]]
+) -> tuple[list[Placed], list[Unplaced]]:
     out: list[Placed] = []
+    no_room: list[Unplaced] = []
+    # An errand has only its day, a habit has the whole week.
+    for r in sorted((r for r in routines if r.on), key=lambda r: (-r.minutes, r.title)):
+        if r.on not in cal.busy or r.on in r.done_days:
+            continue
+        if block := _place_routine(cal, r, r.on, old.get(r.id, [])):
+            out.append(block)
+        else:
+            end = datetime.combine(r.on, time(23, 59), cal.rules.tz)
+            no_room.append(Unplaced(r.id, r.title, r.minutes, "no_time_before_due", end))
     weeks: dict[tuple[int, int], list[date]] = defaultdict(list)
     for d in cal.days:
         weeks[d.isocalendar()[:2]].append(d)
 
-    ordered = sorted(routines, key=lambda r: (r.fixed is None, len(r.weekdays) == 0, -r.minutes, r.title))
+    ordered = sorted((r for r in routines if not r.on), key=lambda r: (r.fixed is None, len(r.weekdays) == 0, -r.minutes, r.title))
     for r in ordered:
         for days in weeks.values():
             done = {d for d in r.done_days if d.isocalendar()[:2] == days[0].isocalendar()[:2]}
@@ -525,7 +552,7 @@ def _place_routines(cal: Calendar, routines: Iterable[Routine], old: dict[str, l
                             break
                 if block:
                     out.append(block)
-    return out
+    return out, no_room
 
 
 def _spread_days(days: list[date], count: int, done: set[date], kept: list[date]) -> list[date]:
@@ -548,7 +575,8 @@ def _spread_days(days: list[date], count: int, done: set[date], kept: list[date]
 def _place_routine(cal: Calendar, r: Routine, day: date, old: list[Existing]) -> Placed | None:
     tz = cal.rules.tz
     length = timedelta(minutes=r.minutes)
-    lo, hi = HABIT_WINDOWS.get(r.window, (cal.rules.wake, cal.rules.sleep))
+    window = HABIT_WINDOWS.get(r.window) or (ERRAND_HOURS if r.on else None)
+    lo, hi = window or (cal.rules.wake, cal.rules.sleep)
     prior = next((e for e in old if e.start.astimezone(tz).date() == day), None)
     best: tuple[float, datetime] | None = None
     focus = [
@@ -563,7 +591,7 @@ def _place_routine(cal: Calendar, r: Routine, day: date, old: list[Existing]) ->
             score = 0.0
             if r.fixed:
                 score += abs(minute - (r.fixed.hour * 60 + r.fixed.minute)) / 15
-            elif r.window != "any":
+            elif window:
                 a, b = lo.hour * 60 + lo.minute, hi.hour * 60 + hi.minute
                 if minute < a:
                     score += (a - minute) / 15 + 4
@@ -586,7 +614,7 @@ def _place_routine(cal: Calendar, r: Routine, day: date, old: list[Existing]) ->
     start = best[1]
     span = Span(start, start + length)
     cal.occupy(day, span)
-    return Placed(r.id, "habit", r.title, span.start, span.end, [{"code": "habit", "window": r.window}])
+    return _routine_block(r, span.start)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -787,26 +815,31 @@ def _weekly_sessions(
 
 
 def _keep_dependency_order(sessions: list[_Session]) -> list[_Session]:
-    """A task is never placed before the tasks it depends on."""
+    """The most urgent session first, but never before the tasks it builds on."""
     pending: dict[str, int] = defaultdict(int)
     for s in sessions:
         pending[s.work.id] += 1
-    out: list[_Session] = []
-    queue = sessions
-    while queue:
-        rest: list[_Session] = []
-        moved = False
-        for s in queue:
-            if any(pending.get(d, 0) for d in s.work.depends_on):
-                rest.append(s)
-                continue
-            out.append(s)
-            pending[s.work.id] -= 1
-            moved = True
-        if not moved:
-            return out + rest
-        queue = rest
-    return out
+    waiting: dict[str, list[int]] = defaultdict(list)
+    missing = []
+    for i, s in enumerate(sessions):
+        needs = {d for d in (*s.work.depends_on, *s.work.follows) if d in pending and d != s.work.id}
+        missing.append(len(needs))
+        for d in needs:
+            waiting[d].append(i)
+    ready = [i for i, n in enumerate(missing) if not n]
+    order: list[int] = []
+    while ready:
+        i = heappop(ready)
+        order.append(i)
+        work = sessions[i].work.id
+        pending[work] -= 1
+        if not pending[work]:
+            for j in waiting[work]:
+                missing[j] -= 1
+                if not missing[j]:
+                    heappush(ready, j)
+    rest = set(range(len(sessions))) - set(order)  # only a cycle leaves something behind
+    return [sessions[i] for i in [*order, *sorted(rest)]]
 
 
 def _place(cal: Calendar, s: _Session, old: dict[str, list[Existing]]) -> list[Placed]:
@@ -974,7 +1007,10 @@ def _slot_cost(
     tz = rules.tz
     end = start + length
     cost = 0.0
-    if peak:
+    if wanted := HABIT_WINDOWS.get(s.work.window):
+        w_lo, w_hi = (datetime.combine(day, p, tz) for p in wanted)
+        cost += 2.5 * (1 - max(0.0, (min(end, w_hi) - max(start, w_lo)) / length))
+    elif peak:
         p_lo, p_hi = (datetime.combine(day, p, tz) for p in peak)
         inside = max(0.0, (min(end, p_hi) - max(start, p_lo)) / length)
         if s.work.deep:
@@ -1030,6 +1066,7 @@ class WeekLoad:
     demand: int
     fixed: int
     by_group: dict[str, int]
+    norms: int = 0  # of `demand`: protected time of projects, which gives way when a week is full
 
 
 def forecast(
@@ -1071,5 +1108,7 @@ def forecast(
     for name, minutes in (weekly or {}).items():
         for monday in list(weeks):
             in_week = sum(1 for d in cal.days if d - timedelta(days=d.weekday()) == monday)
-            add(max(monday, first), round(minutes * in_week / 7), name)
+            share = round(minutes * in_week / 7)
+            add(max(monday, first), share, name)
+            weeks[monday].norms += share
     return [weeks[k] for k in sorted(weeks)]

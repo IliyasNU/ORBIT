@@ -11,6 +11,7 @@ import { cx } from '@/lib/cx'
 import { isoDay, toDate, useFormat } from '@/lib/format'
 import { useToday } from '@/lib/now'
 import { Button, Empty, errorText, IconButton, Segmented, Skeleton } from '@/ui'
+import { crowded } from '../plan/model'
 import { Answer, Dash, Legend, PunchCard, Swatch, Table, TRACK, WeekColumns } from './charts'
 import { Part, PartsLoading } from './Part'
 import { Recommendations } from './Recommendations'
@@ -117,8 +118,10 @@ function Plan({ data, table }: Props) {
   const nav = useNavigate()
   const i = t.insights.plan
   const weeks = lived(data.weeks)
-  const planned = weeks.reduce((s, w) => s + w.planned, 0)
-  const kept = weeks.reduce((s, w) => s + w.kept, 0)
+  // Weeks without a single trace are a pause. They stay visible, but they do not count against anybody.
+  const counted = weeks.filter((w) => !w.away)
+  const planned = counted.reduce((s, w) => s + w.planned, 0)
+  const kept = counted.reduce((s, w) => s + w.kept, 0)
   const share = planned ? (100 * kept) / planned : 0
   return (
     <Question title={i.question} note={t.insights.weeks(data.weeks.length)} answer={planned ? [i.answer(f.percent(share), f.hours(kept), f.hours(planned)), share >= 90 && i.most].filter(Boolean).join(' ') : null} little={i.little}>
@@ -129,8 +132,8 @@ function Plan({ data, table }: Props) {
             <WeekColumns
               label={i.question} onPick={(week) => nav(`/review?week=${week}`)}
               columns={weeks.map((w) => ({
-                week: w.week, bar: w.kept, track: w.planned, strong: true,
-                facts: [{ label: i.planned, value: f.duration(w.planned) }, { label: i.kept, value: f.duration(w.kept) }, { label: i.all, value: f.duration(w.focus) }, { label: i.finished, value: String(w.finished) }],
+                week: w.week, bar: w.kept, track: w.away ? 0 : w.planned, strong: true,
+                facts: w.away ? [{ label: i.away, value: '' }] : [{ label: i.planned, value: f.duration(w.planned) }, { label: i.kept, value: f.duration(w.kept) }, { label: i.all, value: f.duration(w.focus) }, { label: i.finished, value: String(w.finished) }],
               }))}
             />
           </>
@@ -194,7 +197,7 @@ function Ahead({ data, table }: Props) {
   const i = t.insights.ahead
   const weeks = data.outlook
   const span = (w: { week: string }) => f.span(w.week, addDays(toDate(w.week), 6))
-  const tight = (w: (typeof weeks)[number]) => w.capacity > 0 && w.demand > w.capacity * 1.05
+  const tight = crowded
   const now = weeks[0] && tight(weeks[0]) ? weeks[0] : null
   const later = weeks.slice(1).filter(tight)
   const next = later[0] && (later.length > 1 ? i.crunches(later.length, span(later[0])) : i.crunch(span(later[0]), f.hours(later[0].demand), f.hours(later[0].capacity)))

@@ -43,13 +43,15 @@ function Loaded({ detail }: { detail: CourseDetail }) {
   const week = term && termWeek(term, today)
   const [showDone, setShowDone] = useState(false)
   const tasks = detail.tasks.filter((x) => !x.parent_id)
-  const ahead = tasks.filter((x) => x.status === 'todo' || x.status === 'doing')
+  const open = tasks.filter((x) => x.status === 'todo' || x.status === 'doing')
+  const passed = open.filter((x) => x.due_date && x.due_date < isoDay(today))
+  const ahead = open.filter((x) => !passed.includes(x))
   const done = tasks.filter((x) => x.status === 'done').reverse()
 
   const openNotes = async () => {
     if (c.page_id) { nav(`/p/${c.page_id}`); return }
     try {
-      const page = (await data(http.POST('/api/pages' as never, { body: { title: c.title, icon: 'notebook', course_id: c.id } } as never))) as { id: string }
+      const page = (await data(http.POST('/api/pages' as never, { body: { title: t.courses.notesTitle(c.title), icon: 'notebook', course_id: c.id } } as never))) as { id: string }
       await data(http.PATCH('/api/courses/{course_id}', { params: { path: { course_id: c.id } }, body: { page_id: page.id } as never }))
       await refresh('course', 'courses', 'pages')
       nav(`/p/${page.id}`)
@@ -71,6 +73,7 @@ function Loaded({ detail }: { detail: CourseDetail }) {
         </div>
         <div className="mt-6 grid gap-x-14 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">
+            {passed.length > 0 && <Section title={t.tasks.groups.decide} className="mt-0! mb-6" count={passed.length}><TaskList tasks={passed} hideContext /></Section>}
             <Section title={t.courses.upcoming} className="mt-0!" count={ahead.length || undefined}>
               {!tasks.length && <p className="pb-1 text-ink-3">{t.courses.noWork}</p>}
               <TaskList tasks={ahead} hideContext />
@@ -83,7 +86,7 @@ function Loaded({ detail }: { detail: CourseDetail }) {
             <Outline course={c} termStart={term?.start_date} onSave={(outline) => update.mutate({ outline })} />
           </div>
           <aside className="flex min-w-0 flex-col gap-8 max-lg:mt-8">
-            <Grade course={c} />
+            <Grade course={c} tasks={tasks} />
             <Classes detail={detail} />
             <Materials course={c} rows={detail.materials} />
             <About course={c} onSave={(p) => update.mutate(p)} />

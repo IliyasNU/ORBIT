@@ -48,7 +48,9 @@ class QuickAdd:
     kind: str = "task"
     due_date: date | None = None
     due_time: time | None = None
-    start_date: date | None = None  # "на следующей неделе": not before Monday, due by the end of that week
+    # "на следующей неделе": not before Monday, due by the end of that week. "Позвонить завтра": on that very day.
+    start_date: date | None = None
+    window: str = "any"  # morning|day|evening
     start: datetime | None = None
     end: datetime | None = None
     duration_min: int | None = None  # length of an exam or quiz written with a time range
@@ -109,7 +111,7 @@ _MOD = r"(?:(?P<mod>эт(?:у|от|о|ой|ого|ому)|следующ\w+|бл
 _WEEKDAY_RE = _i(rf"{_LEFT}(?P<prep>{_DUE})?{_MOD}?(?P<day>{WEEKDAY})(?!\w)\.?")
 _NOT_WEEKDAY = _i(r"(?:black|good|holy|ash|ч[её]рн\w+|страстн\w+|велик\w+|robinson)\s+$")
 _WEEK_PHRASE = _i(
-    rf"{_LEFT}(?:(?P<end>(?:до|к|by|before|until)?\s*(?:конц[ауе]|the\s+end\s+of|end\s+of)\s+(?:the\s+)?(?:(?P<endmod>этой|следующей|next|this)\s+)?(?P<endof>недели|месяца|week|month))"
+    rf"{_LEFT}(?:(?P<end>(?:до|к|в|by|at|before|until)?\s*(?:конц[ауе]|the\s+end\s+of|end\s+of)\s+(?:the\s+)?(?:(?P<endmod>этой|следующей|next|this)\s+)?(?P<endof>недели|месяца|week|month))"
     r"|(?:на\s+|в\s+)?(?P<mod>этой|эту|следующ(?:ей|ую|ем)|next|this)\s+(?P<unit>недел[еюи]|месяце?|week(?:end)?|month)"
     r"|(?P<weekend>(?:на|в)\s+выходн\w+|on\s+the\s+weekend))(?!\w)"
 )
@@ -145,6 +147,22 @@ _LAST_HOUR = _i(r"(?<!\w)(?:в|at)\s+(?P<h>[01]?\d|2[0-3])\s*$")
 _HOUR_RANGE = _i(r"\s*,?\s*(?:с\s+|from\s+)?(?P<a>[01]?\d|2[0-3])\s*(?:[-–—]|до|to)\s*(?P<b>[01]?\d|2[0-4])(?![\w%]|[:.,/]\d)")
 _CLOCK_AHEAD = _i(r"\s*,?\s*(?:в\s+|at\s+)?(?:\d{1,2}[:.]\d\d|\d{1,2}\s?[ap]m)")
 _DAYPART = _i(r"(?<!\w)(?:утром|дн[её]м|вечером|ночью|in\s+the\s+(?:morning|afternoon|evening))\s*,?\s*$")
+
+# "Вечером позвонить маме", "tomorrow morning", but not "в 7 вечера", which is a time.
+_WINDOW = _i(
+    r"(?<!\w)(?:(?P<morning>с\s+утра|утром|in\s+the\s+morning)|(?P<day>дн[её]м|после\s+обеда|in\s+the\s+afternoon|after\s+lunch)"
+    r"|(?P<evening>(?:ближе\s+)?к\s+вечеру|вечером|in\s+the\s+evening|tonight))(?!\w)"
+)
+_WINDOW_AFTER_DAY = _i(r"\s+(?:(?P<morning>morning)|(?P<day>afternoon)|(?P<evening>evening|night))(?!\w)")
+_WINDOWS = {"morning": (time(10), ("утром", "in the morning")), "day": (time(16), ("днём", "in the afternoon")), "evening": (time(22), ("вечером", "in the evening"))}
+# "до пятницы", "by Friday": earlier is fine. "В пятницу" is that day, unless it is homework.
+_BY = _i(r"\s*(?:не\s+позднее|не\s+позже|до|ко?|на|due|by|until|till|before|for|deadline|дедлайн|срок)(?!\w)")
+
+# "Сдать отчёт в пятницу в 18:00" is a deadline although it says "в"; a blood test is not.
+_HAND_IN = _i(
+    r"\W*(?:(?:надо|нужно|не\s+забыть|need\s+to|remember\s+to)\s+)?(?:сда(?:ть|м|ю|вать)(?!\s+(?:анализ|кровь|мазок))|отправ\w+|подать|загруз\w+"
+    r"|допис\w+|доде\w+|законч\w+|submit|hand\s+in|turn\s+in|finish|send|deliver|upload|complete)(?!\w)"
+)
 
 _NOT_ESTIMATE = _i(
     r"(?<!\w)(?:за|через|кажд\w+|после|до|раз\s+в|в|во|по|первы\w+|последни\w+|within|after|every|each|per|in|last|first|next|by|at|under)\s+$"
@@ -276,6 +294,7 @@ class _Parser:
         self.day: tuple[date | None, date] | None = None  # not before, due
         self.day_claim: _Claim | None = None
         self.explicit_day = False
+        self.vague_day = False  # "this week", "by the end of the month"
         self.span: tuple[time, time] | None = None
 
     # -- bookkeeping --
@@ -406,6 +425,7 @@ class _Parser:
         for m in _WEEK_PHRASE.finditer(self.text):
             if self._blocked(m.start()):
                 continue
+            self.vague_day = self.vague_day or self.day is None
             monday = week_monday(self.today, 1)
             if m["end"]:
                 later = (m["endmod"] or "").casefold() in ("следующей", "next")
@@ -538,6 +558,38 @@ class _Parser:
         if self.claim(m.start(), m.end(), "due_time", self.labels.time(moment)):
             self.out.due_time = moment
 
+    def windows(self) -> None:
+        """A part of the day instead of a time."""
+        if self.span or self.out.due_time:
+            return
+        m = _WINDOW_AFTER_DAY.match(self.text, self.day_claim.end) if self.day_claim else None
+        if m is None:
+            m = next((x for x in _WINDOW.finditer(self.text) if x[0].casefold() == "tonight" or self.free(x.start(), x.end())), None)
+        if m is None:
+            return
+        name = next(k for k in _WINDOWS if m[k])
+        if (hour := _BARE_HOUR.match(self.text, m.end())) and self.free(m.start(), hour.end()) and 1 <= int(hour["h"]) <= 12:
+            # "вечером в 7" is nineteen o'clock, "утром в 7" is not.
+            h = int(hour["h"]) % 12
+            moment = time(h if name == "morning" else h + 12 if name == "evening" or h < 7 else h)
+            if self.claim(m.start(), hour.end(), "due_time", self.labels.time(moment)):
+                self.out.due_time = moment
+                return
+        tonight = m[0].casefold() == "tonight"  # already claimed as the day
+        if tonight or self.claim(m.start(), m.end(), "window", _WINDOWS[name][1][self.labels.english]):
+            self.out.window = name
+            if self.day is None and not self.rule:
+                late = self.now.time() >= _WINDOWS[name][0]
+                self.day = (None, self.today + timedelta(days=late))
+
+    def _is_that_day(self) -> bool:
+        """Whether the date says when to do it rather than when it has to be ready."""
+        if self.out.kind != "task" or self.out.course_id is not None or self.out.project_id is not None or self.vague_day:
+            return False
+        if _HAND_IN.match(self.out.title):
+            return False
+        return not any(_BY.match(self.text, c.start) for c in self.claims if c.field in ("due_date", "due_time"))
+
     def durations(self) -> None:
         for hit in find_durations(self.text):
             if not self.free(hit.start, hit.end) or hit.minutes > 24 * 60:
@@ -618,6 +670,8 @@ class _Parser:
         hints += self.implied_course()
         self.inline_tags()
         out.title = self.title()
+        if self.text[:1].isupper() and out.title[:1].islower() and not self.text.startswith(out.title[:1]):
+            out.title = out.title[:1].upper() + out.title[1:]  # "Завтра позвонить маме"
         if self.rule:
             order = ("FREQ", "INTERVAL", "BYDAY", "BYMONTHDAY", "UNTIL")
             out.rrule = ";".join(f"{k}={self.rule[k]}" for k in order if k in self.rule)
@@ -638,7 +692,7 @@ class _Parser:
             self._event(due, out.due_time, end.time())
             out.estimate_min = None
         else:
-            out.due_date, out.start_date = due, first
+            out.due_date, out.start_date = due, first or (due if self._is_that_day() else None)
         renamed = {"due_date": "start", "due_time": "start", "estimate_min": "end"} if out.type == "event" else {}
         claims = [replace(c, field=renamed.get(c.field, c.field)) for c in self.claims] + hints
         out.tokens = _tokens(self.text, claims)
@@ -776,5 +830,6 @@ def parse_quick_add(
     parser.recurrence()
     parser.dates()
     parser.times()
+    parser.windows()
     parser.durations()
     return parser.finish()

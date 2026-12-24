@@ -46,6 +46,7 @@ class Planning(BaseModel):
     autopilot: Literal["off", "suggest", "auto"] = "suggest"
     estimates: dict[str, int] = Field(
         default_factory=lambda: {
+            "errand": 15,
             "task": 45,
             "assignment": 150,
             "lab": 150,

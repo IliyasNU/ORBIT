@@ -103,6 +103,9 @@ def insights(db: Session, user: User, weeks: int) -> InsightsOut:
             )
         )
 
+    for w in summary:
+        w.away = w.planned > 0 and not (w.kept or w.focus or w.finished)
+
     accuracy = _accuracy(db, user, groups)
     forecast = planner.forecast(db, user, None)
     courses = db.scalars(live(Course, user.id).where(Course.archived.is_(False)).order_by(Course.position)).all()
@@ -175,13 +178,13 @@ def _recommend(db: Session, user: User, data: InsightsOut) -> list[Recommendatio
 
     # 1. A crunch week is coming: start earlier while there is still slack.
     for i, w in enumerate(data.outlook[:8]):
-        if i == 0 or not w.capacity or w.demand < w.capacity * 1.05:
+        if i == 0 or not w.capacity or w.demand - w.norms < w.capacity * 1.05:
             continue
         heavy = max(w.by_group.items(), key=lambda g: g[1], default=("", 0))[0]
         out.append(
             Recommendation(
                 key=f"crunch:{w.week}", code="crunch_week", weight=90 + min(9, i),
-                params={"week": w.week.isoformat(), "demand": w.demand, "capacity": w.capacity, "group": heavy, "deadlines": len(w.deadlines)},
+                params={"week": w.week.isoformat(), "demand": w.demand - w.norms, "capacity": w.capacity, "group": heavy, "deadlines": len(w.deadlines)},
                 action={"type": "open", "link": "/plan?view=term"},
             )
         )  # fmt: skip
@@ -239,7 +242,7 @@ def _recommend(db: Session, user: User, data: InsightsOut) -> list[Recommendatio
         )  # fmt: skip
 
     # 5. Plans are regularly larger than what gets done: a smaller plan is a better plan.
-    closed = [w for w in data.weeks[:-1] if w.planned >= 180]
+    closed = [w for w in data.weeks[:-1] if w.planned >= 180 and not w.away]
     if len(closed) >= 2:
         share = sum(w.kept for w in closed) / sum(w.planned for w in closed)
         if share < 0.6:

@@ -5,6 +5,7 @@ import { useFinishBlock, useFocusActions, useSkipBlock } from '@/api/planner'
 import { useToggleTask } from '@/api/tasks'
 import type { Block, EventItem } from '@/api/types'
 import { useContextOf } from '@/app/session'
+import { useRunning } from './FocusPill'
 import { splitTitle } from '@/features/plan/model'
 import { useOpenTask } from '@/features/tasks/TaskRow'
 import { useT } from '@/i18n'
@@ -67,6 +68,7 @@ function AgendaRow({ entry: e, now, next }: { entry: Entry; now: Date; next: boo
   const nav = useNavigate()
   const contextOf = useContextOf()
   const { show } = useOpenTask()
+  const toggle = useToggleTask()
   const item = e.type === 'event' ? e.event : e.block
   const context = contextOf(item)
   const [title, detail] = e.type === 'event' ? splitTitle(item.title, context?.title) : [item.title]
@@ -97,6 +99,7 @@ function AgendaRow({ entry: e, now, next }: { entry: Entry; now: Date; next: boo
         </div>}
       </div>
       {e.type === 'block' && !asking && <BlockActions block={e.block} current={current} />}
+      {e.type === 'event' && taskId && <span className="flex touch:-m-2 touch:p-2" onClick={(x) => x.stopPropagation()}><TaskCheck done={e.event.done} label={item.title} onChange={(d) => toggle({ id: taskId }, d)} /></span>}
     </div>
   )
 }
@@ -121,6 +124,8 @@ function DidItHappen({ block }: { block: Block }) {
 
 function BlockActions({ block, current }: { block: Block; current: boolean }) {
   const t = useT()
+  const f = useFormat()
+  const running = useRunning(block.task_id)
   const focus = useFocusActions()
   const finish = useFinishBlock()
   const skip = useSkipBlock()
@@ -129,7 +134,8 @@ function BlockActions({ block, current }: { block: Block; current: boolean }) {
   if (block.status === 'skipped') return null
   return (
     <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-      {block.task_id && (
+      {running !== null && <span className="flex h-7 items-center gap-1.5 text-sm text-sun-ink tabular-nums"><span className="size-1.5 rounded-full bg-sun" />{t.today.running(f.duration(running))}</span>}
+      {block.task_id && running === null && (
         <span className={cx(!current && 'hidden group-hover/row:block group-focus-within/row:block touch:hidden')}>
           <Button size="sm" variant={current ? 'primary' : 'ghost'} icon={Play} onClick={() => focus.start.mutate({ block_id: block.id })}>{t.today.startFocus}</Button>
         </span>

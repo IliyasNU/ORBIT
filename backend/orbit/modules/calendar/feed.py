@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from icalendar import Calendar
 from icalendar import Event as IcsEvent
-from sqlalchemy import select
+from sqlalchemy import not_, or_, select
 from sqlalchemy.orm import Session
 
 from orbit.core import clock
@@ -71,7 +71,7 @@ def build(db: Session, user: User) -> bytes:
 
     due = db.scalars(
         live(Task, user.id).where(
-            Task.status.in_(("todo", "doing")), Task.due_date >= lo.date(), Task.due_date <= hi.date(), Task.kind != "exam"
+            Task.status.in_(("todo", "doing")), Task.due_date >= lo.date(), Task.due_date <= hi.date(), not_(or_(Task.kind == "exam", service.on_day_at_a_time()))
         )
     )
     mark = "Срок" if prefs.locale == "ru" else "Due"

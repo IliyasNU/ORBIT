@@ -70,7 +70,9 @@ class Task(Entity, SoftDelete, Base):
     # Deadlines are wall-clock values in the user's timezone.
     due_date: Mapped[date | None]
     due_time: Mapped[time | None]
-    start_date: Mapped[date | None]  # do not plan before
+    # Do not plan before. The same day as `due_date` means "on that very day", not "by that day".
+    start_date: Mapped[date | None]
+    window: Mapped[str] = mapped_column(String(10), default="any")  # any|morning|day|evening
     # For exams and quizzes: how long the event itself lasts and where it takes place.
     duration_min: Mapped[int | None]
     location: Mapped[str] = mapped_column(String(200), default="")

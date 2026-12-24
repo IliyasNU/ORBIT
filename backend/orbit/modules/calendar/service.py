@@ -4,7 +4,7 @@ import uuid
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.orm import Session
 
 from orbit.core import clock
@@ -19,6 +19,14 @@ from .models import CalendarSource, Event, EventException
 from .schemas import EventOut
 
 FIXED_KINDS = ("exam", "quiz")  # tasks that happen at a certain time and place
+
+
+def on_day_at_a_time() -> ColumnElement[bool]:
+    """Errands for a certain time: "blood test on Thursday at 9". The counterpart of `work.is_on_day` in SQL."""
+    return and_(
+        Task.kind == "task", Task.course_id.is_(None), Task.project_id.is_(None), Task.parent_id.is_(None),
+        Task.due_time.is_not(None), Task.start_date == Task.due_date,
+    )  # fmt: skip
 
 
 def _instance(e: Event, start: datetime, end: datetime, occurrence: datetime, exc: EventException | None, readonly: bool) -> EventOut:
@@ -106,35 +114,34 @@ def _course_breaks(db: Session, user: User) -> dict[uuid.UUID, list[tuple[date, 
     }
 
 
-def exam_events(db: Session, user: User, lo: datetime, hi: datetime) -> list[EventOut]:
-    """Exams and quizzes with a time are commitments; they appear on the calendar without a second record."""
+def timed_tasks(db: Session, user: User, lo: datetime, hi: datetime) -> list[EventOut]:
+    """Exams, quizzes and errands with a time are commitments; they appear on the calendar without a second record."""
     tz = clock.zone(user_prefs(user).timezone)
     rows = db.scalars(
         live(Task, user.id).where(
-            Task.kind.in_(FIXED_KINDS),
+            or_(and_(Task.kind.in_(FIXED_KINDS), Task.duration_min.is_not(None)), on_day_at_a_time()),
             Task.due_date >= (lo - timedelta(days=1)).astimezone(tz).date(),
             Task.due_date <= hi.astimezone(tz).date(),
             Task.due_time.is_not(None),
             Task.status != "dropped",
-            Task.duration_min.is_not(None),
         )
     )
     out = []
     for t in rows:
         start = clock.at(t.due_date, t.due_time or time(9), tz).astimezone(clock.zone("UTC"))  # type: ignore[arg-type]
-        end = start + timedelta(minutes=t.duration_min or 60)
+        end = start + timedelta(minutes=t.duration_min or t.estimate_min or 30)
         if start < hi and end > lo:
             out.append(
                 EventOut(
-                    id=t.id, occurrence=start, title=t.title, kind="exam", start_at=start, end_at=end,
-                    location=t.location, course_id=t.course_id, project_id=t.project_id, area_id=t.area_id, task_id=t.id,
+                    id=t.id, occurrence=start, title=t.title, kind="exam" if t.kind in FIXED_KINDS else "task", start_at=start, end_at=end,
+                    location=t.location, course_id=t.course_id, project_id=t.project_id, area_id=t.area_id, task_id=t.id, done=t.status == "done",
                 )
             )  # fmt: skip
     return out
 
 
 def calendar_events(db: Session, user: User, lo: datetime, hi: datetime) -> list[EventOut]:
-    return sorted([*expand(db, user, lo, hi), *exam_events(db, user, lo, hi)], key=lambda e: (e.start_at, e.end_at))
+    return sorted([*expand(db, user, lo, hi), *timed_tasks(db, user, lo, hi)], key=lambda e: (e.start_at, e.end_at))
 
 
 def save_rule(event: Event) -> None:

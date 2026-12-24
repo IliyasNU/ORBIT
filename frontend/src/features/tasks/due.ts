@@ -9,6 +9,9 @@ export function dueLabel(task: Pick<Task, 'due_date' | 'due_time'>, f: Formatter
   return task.due_time ? `${day}, ${task.due_time.slice(0, 5)}` : day
 }
 
+/** Homework has a deadline, an errand has its day. Only errands can choose. */
+export const isErrand = (task: Pick<Task, 'kind' | 'course_id' | 'project_id' | 'parent_id'>) => task.kind === 'task' && !task.course_id && !task.project_id && !task.parent_id
+
 export type DueGroup = 'decide' | 'today' | 'tomorrow' | 'week' | 'nextWeek' | 'later' | 'none'
 
 export function dueGroup(task: Pick<Task, 'due_date'>, today: Date, first: 1 | 7): DueGroup {

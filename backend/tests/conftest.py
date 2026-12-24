@@ -26,6 +26,7 @@ import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import ProgrammingError
 
 from orbit.core import clock, security
 from orbit.core.db import Base, SessionLocal, engine
@@ -41,18 +42,26 @@ SAMPLES = Path(__file__).resolve().parents[2] / "samples"
 NOW = "2027-01-18T08:00:00+05:00"
 
 
+def _drop(c) -> None:
+    try:
+        c.execute(text(f'drop database if exists "{TEST_DB}" with (force)'))
+    except ProgrammingError:
+        # The server is vacuuming the database. "Force" may not stop that, while the plain command waits for it.
+        c.execute(text(f'drop database if exists "{TEST_DB}"'))
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _database():
     admin = create_engine(f"{BASE}/postgres", isolation_level="AUTOCOMMIT")
     with admin.connect() as c:
-        c.execute(text(f'drop database if exists "{TEST_DB}" with (force)'))
+        _drop(c)
         c.execute(text(f'create database "{TEST_DB}"'))
         c.execute(text(f'alter database "{TEST_DB}" set synchronous_commit = off'))
     Base.metadata.create_all(engine)
     yield
     engine.dispose()
     with admin.connect() as c:
-        c.execute(text(f'drop database if exists "{TEST_DB}" with (force)'))
+        _drop(c)
     admin.dispose()
 
 

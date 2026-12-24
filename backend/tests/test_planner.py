@@ -219,7 +219,7 @@ def test_two_weeks_away(api):
     r = api.get_("/api/return")
     assert r["active"] and r["days"] == 15 and r["missed_blocks"] > 5
     hint = {i["task"]["id"]: i["suggestion"] for i in r["items"]}
-    assert hint == {ids["hw"]: "done", ids["exam"]: "done", late: "keep", own: "keep"}
+    assert hint == {ids["hw"]: "drop", ids["exam"]: "done", late: "keep", own: "keep"}
     assert ahead in [x["id"] for x in r["upcoming"]]
 
     plan = api.post_("/api/return/resolve", {"decisions": [
@@ -259,3 +259,88 @@ def test_isolation(api, stranger):
         ("POST", "/api/blocks", {"task_id": ids["hw"], "start_at": b["start_at"], "end_at": b["end_at"]}),
     ]:
         assert stranger.request(method, url, json=body).status_code == 404, url
+
+
+# --- errands -----------------------------------------------------------------------------------------
+
+
+def capture(api, text):
+    """What the capture bar does with a line of text."""
+    p = api.post_("/api/capture/parse", {"text": text})
+    keep = ("title", "kind", "due_date", "due_time", "start_date", "window", "estimate_min", "rrule", "course_id")
+    return api.post_("/api/tasks", {k: p[k] for k in keep})
+
+
+def test_an_errand_stays_on_its_day(api):
+    call, plants, book = capture(api, "позвонить маме завтра вечером"), capture(api, "каждую среду полить цветы"), capture(api, "купить тетрадь в четверг")
+    assert (call["expected_min"], call["on_day"]) == (15, True)
+    p = api.post_("/api/plan/propose", {})
+    at = {b["task_id"]: (t(b["start_at"]), t(b["end_at"]), b["reasons"][0]["code"]) for b in p["blocks"]}
+    start, end, why = at[call["id"]]
+    assert start.date().isoformat() == "2027-01-19" and 17 <= start.hour < 23 and (end - start).seconds == 15 * 60 and why == "on_day"
+    assert at[plants["id"]][0].date().isoformat() == "2027-01-20"
+    assert at[book["id"]][0].date().isoformat() == "2027-01-21" and 10 <= at[book["id"]][0].hour < 20
+    api.post_(f"/api/plan/proposals/{p['id']}/apply")
+    again = api.post_("/api/plan/propose", {})["summary"]
+    assert (again["new"], again["moved"], again["removed"]) == (0, 0, [])
+
+
+def test_an_errand_with_a_time_stands_on_the_calendar(api):
+    test = capture(api, "послезавтра в 9 утра сдать анализы")
+    homework = api.post_("/api/tasks", {"title": "Отчёт", "due_date": "2027-01-20", "due_time": "18:00", "estimate_min": 240})
+    rows = api.get_("/api/events", params={"start": "2027-01-18T00:00:00+05:00", "end": "2027-01-25T00:00:00+05:00"})
+    assert [(r["title"], r["kind"], r["task_id"], t(r["start_at"]).strftime("%d %H:%M")) for r in rows] == [("сдать анализы", "task", test["id"], "20 09:00")]
+    p = api.post_("/api/plan/propose", {})
+    assert {b["task_id"] for b in p["blocks"]} == {homework["id"]}, "it needs no second place in the plan"
+    assert all(t(b["end_at"]) <= t(rows[0]["start_at"]) or t(b["start_at"]) >= t(rows[0]["end_at"]) for b in p["blocks"])
+    assert "BEGIN:VEVENT" in api.get(api.post_("/api/me/calendar-token")["url"].split("8000")[-1]).text
+
+
+def test_an_errand_moves_as_a_whole(api):
+    task = capture(api, "каждый понедельник в 19:00 полить цветы")
+    moved = api.patch_(f"/api/tasks/{task['id']}", {"due_date": "2027-01-20"})
+    assert (moved["start_date"], moved["on_day"]) == ("2027-01-20", True)
+    following = api.post_(f"/api/tasks/{task['id']}/complete")["next_task"]
+    assert (following["due_date"], following["start_date"], following["due_time"], following["on_day"]) == ("2027-01-25", "2027-01-25", "19:00:00", True)
+    done = api.patch_(f"/api/tasks/{following['id']}", {"due_date": None})
+    assert (done["start_date"], done["on_day"]) == (None, False)
+
+
+def test_a_part_of_the_day_counts_for_longer_work_too(api):
+    task = api.post_("/api/tasks", {"title": "Разобрать конспект", "due_date": "2027-01-22", "estimate_min": 60, "window": "evening"})
+    p = api.post_("/api/plan/propose", {})
+    starts = [t(b["start_at"]).hour for b in p["blocks"] if b["task_id"] == task["id"]]
+    assert starts and all(h >= 17 for h in starts)
+
+
+def test_a_finished_errand_needs_no_second_tick(api):
+    task = capture(api, "позвонить маме сегодня вечером")
+    api.post_("/api/tasks", {"title": "ДЗ", "kind": "assignment", "due_date": "2027-01-20", "estimate_min": 120})
+    p = api.post_("/api/plan/propose", {})
+    api.post_(f"/api/plan/proposals/{p['id']}/apply")
+    for b in all_blocks(api):
+        api.post_(f"/api/blocks/{b['id']}/done", {})
+    assert api.get_(f"/api/tasks/{task['id']}")["status"] == "done"
+    assert [x["title"] for x in api.get_("/api/tasks")] == ["ДЗ"], "homework is finished when it is handed in"
+
+
+def test_today_names_everything_once(api):
+    capture(api, "сдать анализы сегодня в 9 утра")
+    capture(api, "купить тетрадь сегодня")
+    view = api.get_("/api/today")
+    assert [e["title"] for e in view["events"]] == ["сдать анализы"] and [x["title"] for x in view["due"]] == ["купить тетрадь"]
+    api.patch_(f"/api/tasks/{view['events'][0]['task_id']}", {"status": "done"})
+    assert api.get_("/api/today")["events"][0]["done"] is True
+
+
+def test_the_text_is_read_before_the_answer_to_it(api):
+    c = api.post_("/api/courses", {"title": "Academic Writing"})
+    answer = api.post_("/api/tasks", {"title": "Reading response 1", "kind": "assignment", "course_id": c["id"], "due_date": "2027-01-26"})
+    text = api.post_("/api/tasks", {"title": "Reading: Valikhanov", "kind": "reading", "course_id": c["id"], "due_date": "2027-01-26"})
+    api.post_("/api/tasks", {"title": "Essay", "kind": "assignment", "course_id": c["id"], "due_date": "2027-02-02"})
+    assert answer["expected_min"] == 60, "a page about a text is not an essay"
+    blocks = api.post_("/api/plan/propose", {})["blocks"]
+    ends = [t(b["end_at"]) for b in blocks if b["task_id"] == text["id"]]
+    starts = [t(b["start_at"]) for b in blocks if b["task_id"] == answer["id"]]
+    assert ends and starts and max(ends) <= min(starts)
+    assert {b["due_date"] for b in blocks if b["task_id"] == text["id"]} == {"2027-01-26"}

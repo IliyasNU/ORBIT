@@ -74,11 +74,12 @@ class EventOut(BaseModel):
     id: uuid.UUID
     occurrence: datetime
     title: str
-    kind: EventKind | Literal["exam"]
+    kind: EventKind | Literal["exam", "task"]
     start_at: datetime
     end_at: datetime
     all_day: bool = False
     recurring: bool = False
+    done: bool = Field(False, description="For exams and errands, which are tasks: whether the task is finished")
     rrule: str | None = None
     changed: bool = False
     location: str = ""

@@ -28,6 +28,6 @@ export function parseWish(text: string, currency: string): Parsed {
   const year = /^20[1-4]\d$/.test(whole) && !cents
   const plain = !sign && !thousands && !/\D/.test(whole) && !cents
   if (!price || (plain && (year || price < (STRONG.has(currency) ? 20 : 100)))) return none
-  const title = name.trim().replace(/[\s,;:–—-]+(?:за)?$/u, '').replace(/\s+за$/i, '')
+  const title = name.trim().replace(/[\s,;:–—~≈-]+$/u, '').replace(/\s+(?:за|до|около|примерно|в\s+пределах|не\s+дороже|максимум|for|under|up\s+to|about|around|max)$/i, '').replace(/[\s,;:–—-]+$/u, '')
   return { title: title || none.title, price, currency: sign, url }
 }

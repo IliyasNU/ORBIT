@@ -222,3 +222,28 @@ def after_consultation(text: str) -> str | None:
 def is_presence(text: str) -> bool:
     """Participation, attendance and the like: a weight without pieces of work behind it."""
     return _PRESENCE.search(text) is not None
+
+
+_EFFORT = re.compile(
+    r"\b(?:подготов|готови|напис|напиш|дописа|изуч|выуч|разобра|разбор|прочита|дочита|читать|сделать\s+(?:презент|проект|сайт|отч)"
+    r"|разработ|настро|собра\w*\s+(?:портфолио|шкаф|мебель)|убра|уборк|генеральн|ремонт|перевести\s+текст|оформ|составить|резюме|портфолио"
+    r"|prepar|writ|draft|stud(?:y|ies)|learn|read\b|build|design|research|set\s*up|clean|tidy|organi[sz]e|refactor|résumé|resume\b|cv\b)",
+    re.IGNORECASE,
+)
+
+
+def takes_effort(title: str) -> bool:
+    """Whether a to-do sounds like more than a call or a purchase. Only decides which default length is assumed."""
+    return _EFFORT.search(title) is not None
+
+
+_SHORT_ANSWER = re.compile(
+    r"\b(?:reading\s+)?(?:responses?|reactions?)(?:\s+(?:paper|post|note)s?)?\b|\b(?:discussion|forum|blog)\s+(?:post|question|thread)s?\b|\b(?:reflection|summary|abstract|annotation)\b"
+    r"|\b(?:отклик|рецензи|аннотаци|рефлекси|реакци|краткий\s+(?:ответ|пересказ|конспект)|пост\s+(?:на|в)\s+форум)",
+    re.IGNORECASE,
+)
+
+
+def is_short_answer(title: str) -> bool:
+    """A page about a text is not an essay, although both are assignments."""
+    return _SHORT_ANSWER.search(title) is not None

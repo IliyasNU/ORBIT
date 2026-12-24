@@ -12,11 +12,11 @@ import { useToday } from '@/lib/now'
 import { useWidth } from '@/lib/size'
 import { Button, Empty, HUES, Segmented, Skeleton } from '@/ui'
 import { TaskRow } from '../tasks/TaskRow'
+import { crowded } from './model'
 
 type Week = Forecast['weeks'][number]
-type Series = { id: string; title: string; hue: string }
+type Series = { id: string; title: string; hue: string; norm: boolean }
 
-const crowded = (w: Week) => w.capacity > 0 && w.demand > w.capacity * 1.05
 
 export function TermView({ onWeek }: { onWeek: (d: Date) => void }) {
   const t = useT()
@@ -30,8 +30,8 @@ export function TermView({ onWeek }: { onWeek: (d: Date) => void }) {
     const ids = new Set((data?.weeks ?? []).flatMap((w) => Object.keys(w.by_group)))
     return [...ids].map((id) => {
       const c = contextOf({ course_id: id, project_id: id })
-      return { id, title: c?.title ?? t.plan.term.other, hue: c?.hue ?? 'slate' }
-    }).sort((a, b) => HUES.indexOf(a.hue as never) - HUES.indexOf(b.hue as never) || a.title.localeCompare(b.title))
+      return { id, title: c?.title ?? t.plan.term.other, hue: c?.hue ?? 'slate', norm: !!data?.flexible?.includes(id) }
+    }).sort((a, b) => Number(a.norm) - Number(b.norm) || HUES.indexOf(a.hue as never) - HUES.indexOf(b.hue as never) || a.title.localeCompare(b.title))
   }, [data, contextOf, t])
 
   if (!data) return <div className="scroll-area flex-1 px-4 md:px-10"><div className="mx-auto max-w-240 pt-8"><Skeleton className="h-6 w-56" /><Skeleton className="mt-6 h-56 w-full" /></div></div>
@@ -106,7 +106,7 @@ function LoadChart({ weeks, series, picked, onPick }: { weeks: Week[]; series: S
   return (
     <figure className="mt-5">
       <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
-        {series.map((s) => <span key={s.id} data-hue={s.hue} className="flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-hue" />{s.title}</span>)}
+        {series.map((s) => <span key={s.id} data-hue={s.hue} className="flex items-center gap-1.5"><span className={cx('size-2.5 rounded-xs', s.norm ? 'bg-hue-soft shadow-[inset_0_0_0_1px_var(--hue-line)]' : 'bg-hue')} />{s.title}{s.norm && <span className="text-ink-3">({t.plan.term.norm})</span>}</span>)}
         <span className="flex items-center gap-1.5"><svg width="16" height="2" aria-hidden><path d="M0 1H16" stroke="var(--ink-3)" strokeWidth="1.5" strokeDasharray="5 3" /></svg>{t.plan.term.capacity}</span>
       </div>
       <div ref={ref} className="relative" onPointerLeave={() => setHover(null)}>
@@ -131,7 +131,7 @@ function LoadChart({ weeks, series, picked, onPick }: { weeks: Week[]; series: S
                     const h = Math.max(1, y(at) - y1 - (k ? 2 : 0))
                     at += m
                     const r = k === parts.length - 1 ? Math.min(4, h) : 0
-                    return <path key={s.id} data-hue={s.hue} fill="var(--hue)" d={`M${x} ${y1 + h}V${y1 + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${y1 + h}Z`} />
+                    return <path key={s.id} data-hue={s.hue} fill={s.norm ? 'var(--hue-soft)' : 'var(--hue)'} stroke={s.norm ? 'var(--hue-line)' : undefined} d={`M${x} ${y1 + h}V${y1 + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${y1 + h}Z`} />
                   })}
                   {(label || now) && <text x={AXIS + i * step + step / 2} y={H + 18} textAnchor="middle" className={cx('text-[11px]', now ? 'fill-sun-ink font-medium' : 'fill-ink-3')}>{now ? t.plan.term.today : f.monthShort(start)}</text>}
                 </g>

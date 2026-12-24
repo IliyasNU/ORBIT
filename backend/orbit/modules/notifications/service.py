@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, not_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -22,7 +22,7 @@ from orbit.modules.accounts.models import LoginSession, User
 from orbit.modules.accounts.preferences import Notifications, Preferences
 from orbit.modules.accounts.service import prefs as user_prefs
 from orbit.modules.calendar.schemas import EventOut
-from orbit.modules.calendar.service import FIXED_KINDS, calendar_events
+from orbit.modules.calendar.service import FIXED_KINDS, calendar_events, on_day_at_a_time
 from orbit.modules.planner import service as planner
 from orbit.modules.planner.models import Proposal
 from orbit.modules.work import service as work
@@ -251,7 +251,7 @@ def _deadlines(db: Session, user: User, prefs: Preferences, now: datetime, since
         day = today + timedelta(days=prefs.notifications.deadline_days)
         tasks = db.scalars(
             live(Task, user.id)
-            .where(Task.status.in_(work.OPEN), Task.due_date == day, Task.parent_id.is_(None))
+            .where(Task.status.in_(work.OPEN), Task.due_date == day, Task.parent_id.is_(None), not_(on_day_at_a_time()))
             .order_by(Task.due_time.nulls_last(), Task.priority.desc(), Task.position)
         ).all()
         for t in work.tasks_out(db, user, tasks):

@@ -57,6 +57,7 @@ def blocks_out(db: Session, user: User, blocks: Sequence[PlanBlock]) -> list[Blo
             o.title, o.kind, o.course_id, o.project_id, o.area_id = t.title, t.kind, t.course_id, t.project_id, t.area_id
             o.color = colors.get(t.course_id) or colors.get(t.project_id)
             o.task_done = t.status == "done"
+            o.due_date = t.due_date
         elif h:
             o.title, o.kind, o.color, o.area_id = h.title, "habit", h.color, h.area_id
         out.append(o)
@@ -144,6 +145,7 @@ def propose(db: Session, user: User, body: ProposeIn, *, capacity: dict[date, fl
                 "kind": t.kind if t else "habit",
                 "course_id": str(t.course_id) if t and t.course_id else None,
                 "project_id": str(t.project_id) if t and t.project_id else None,
+                "due_date": t.due_date.isoformat() if t and t.due_date else None,
                 "color": (colors.get(t.course_id) or colors.get(t.project_id)) if t else (h.color if h else None),
             }
         )
@@ -399,7 +401,9 @@ def plan_status(db: Session, user: User) -> PlanStatus:
         )  # fmt: skip
         for t in work.tasks_out(db, user, db.scalars(near).all()):
             gap = t.expected_min - t.spent_min - t.planned_min
-            if gap >= 20 and str(t.id) not in known and not t.blocked:
+            if t.on_day and t.due_time:
+                continue  # it stands on the calendar by itself
+            if gap >= (10 if t.on_day else 20) and str(t.id) not in known and not t.blocked:
                 issues.append(Issue(code="uncovered", title=t.title, task_id=t.id, minutes=gap, due=t.due_date))
 
     suggestion = "none"
@@ -463,9 +467,11 @@ def complete_block(db: Session, user: User, block: PlanBlock, minutes: int | Non
         elif block.habit_id:
             work.log_time(db, user, habit_id=block.habit_id, block_id=block.id, start=block.start_at, end=end, source="block")
             set_habit_log(db, user, block.habit_id, block.start_at.astimezone(tz).date(), "done")
-    if complete_task and block.task_id:
-        task = owned(db, Task, block.task_id, user.id)
-        if task.status in work.OPEN:
+    if block.task_id:
+        task = owned(db, Task, block.task_id, user.id, deleted=True)
+        # The call has been made, the plants are watered: nobody wants to say it twice.
+        small = work.is_errand(task) and task.spent_min >= work.expected_minutes(task, user_prefs(user))
+        if task.status in work.OPEN and task.deleted_at is None and (complete_task or small):
             work.finish_task(db, user, task)
     db.flush()
     return block
@@ -608,8 +614,8 @@ def forecast(db: Session, user: User, until: date | None) -> ForecastOut:
     out = []
     for w in weeks:
         ids = [t.id for t in due if w.week <= t.due_date <= w.week + timedelta(days=6)]  # type: ignore[operator]
-        out.append(WeekLoadOut(week=w.week, capacity=w.capacity, demand=w.demand, fixed=w.fixed, by_group=w.by_group, deadlines=ids))
-    return ForecastOut(until=end, weeks=out, tasks=work.tasks_out(db, user, due))
+        out.append(WeekLoadOut(week=w.week, capacity=w.capacity, demand=w.demand, fixed=w.fixed, norms=w.norms, by_group=w.by_group, deadlines=ids))
+    return ForecastOut(until=end, weeks=out, flexible=sorted(data.weekly), tasks=work.tasks_out(db, user, due))
 
 
 def entries_for(db: Session, user: User, task_id: uuid.UUID) -> list[TimeEntry]:

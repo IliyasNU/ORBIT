@@ -2,6 +2,7 @@ import { ArrowUpRight, CheckCircle, Clock, MapPin, PencilSimple, Play, PushPin, 
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useDeleteBlock, useDeleteEvent, useEditDraft, useFinishBlock, useFocusActions, useMoveBlock, useSkipBlock } from '@/api/planner'
+import { useToggleTask } from '@/api/tasks'
 import { useContextOf } from '@/app/session'
 import { useT } from '@/i18n'
 import { isoMoment, isoTime, useFormat } from '@/lib/format'
@@ -14,10 +15,11 @@ type Reason = { code: string; days?: number; part?: number; of?: number; name?: 
 
 export function useReasonText() {
   const t = useT()
+  const f = useFormat()
   const r = t.plan.reasons
-  return (x: Reason): string | null => {
+  return (x: Reason, due?: string | null): string | null => {
     switch (x.code) {
-      case 'deadline': return r.deadline(x.days ?? 0)
+      case 'deadline': return due ? r.due(f.day(due)) : r.deadline(x.days ?? 0)
       case 'spread': return r.spread(x.part ?? 1, x.of ?? 1)
       case 'weekly': return r.weekly(x.name ?? '')
       default: return (r as unknown as Record<string, string>)[x.code] ?? null
@@ -38,12 +40,13 @@ export function ItemCard({ item, proposalId, onClose, onEdit, onOpenTask }: { it
   const focus = useFocusActions()
   const editDraft = useEditDraft()
   const removeEvent = useDeleteEvent()
+  const toggle = useToggleTask()
   const [asking, setAsking] = useState(false)
   const { block, draft, event } = item
   const source = block ?? draft ?? event!
   const context = contextOf(source)
   const taskId = block?.task_id ?? draft?.task_id ?? event?.task_id
-  const reasons = ((block?.reasons ?? draft?.reasons ?? []) as Reason[]).map(reason).filter(Boolean)
+  const reasons = ((block?.reasons ?? draft?.reasons ?? []) as Reason[]).map((r) => reason(r, block?.due_date ?? draft?.due_date)).filter(Boolean)
   const past = item.end <= new Date()
   const act = (fn: () => void) => () => { fn(); onClose() }
 
@@ -88,6 +91,7 @@ export function ItemCard({ item, proposalId, onClose, onEdit, onOpenTask }: { it
         {block && !past && block.status === 'planned' && block.task_id && <Button size="sm" variant="ghost" icon={Play} onClick={act(() => focus.start.mutate({ block_id: block.id }))}>{t.today.startFocus}</Button>}
         {block && block.status === 'planned' && <Button size="sm" variant="ghost" icon={CheckCircle} onClick={act(() => finish.mutate({ id: block.id }))}>{t.today.markDone}</Button>}
         {block && past && block.status === 'planned' && <Button size="sm" variant="ghost" onClick={act(() => skip.mutate(block.id))}>{t.today.no}</Button>}
+        {event && taskId && !event.done && <Button size="sm" variant="ghost" icon={CheckCircle} onClick={act(() => toggle({ id: taskId }, true))}>{t.today.markDone}</Button>}
         <span className="flex-1" />
         {taskId && <IconButton icon={ArrowUpRight} label={t.plan.openTask} onClick={act(() => onOpenTask(taskId))} />}
         {block && block.status === 'planned' && !past && <IconButton icon={block.pinned ? PushPinSlash : PushPin} label={block.pinned ? t.plan.unpin : t.plan.pin} onClick={act(() => move.mutate({ id: block.id, pinned: !block.pinned }))} />}

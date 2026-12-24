@@ -19,13 +19,14 @@ from orbit.modules.calendar.service import calendar_events
 from orbit.modules.rhythm.models import Habit, HabitLog
 from orbit.modules.study.models import Course
 from orbit.modules.work.models import Milestone, Project, Task, TaskDependency
-from orbit.modules.work.service import expected_minutes
+from orbit.modules.work.service import expected_minutes, is_on_day
 from orbit.planning.engine import Existing, Routine, Rules, Span, Work
 
 from .models import PlanBlock
 
 DEEP_KINDS = {"assignment", "lab", "exam", "quiz", "project", "presentation", "step"}
 SPREAD_KINDS = {"exam", "quiz"}
+ERRAND_MIN, ERRAND_MAX = 10, 45  # minutes
 INTENSITY = {"light": 0.7, "normal": 1.0, "intense": 1.3}
 
 
@@ -88,9 +89,12 @@ def collect(
     ).all()
 
     tasks = _open_tasks(db, user, skip or set())
+    errands = {str(t.id): t for t in tasks if is_on_day(t) and today <= t.due_date < end.date()}
+    # With a time an errand is an event already, with an hour of work it needs focus like everything else.
+    errands = {k: t for k, t in errands.items() if t.due_time or expected_minutes(t, prefs) <= ERRAND_MAX}
     habits = {str(h.id): h for h in db.scalars(live(Habit, user.id).where(Habit.in_plan, Habit.paused.is_(False)))}
 
-    work_by_id, weekly = _work(db, user, prefs, tasks, now, end)
+    work_by_id, weekly = _work(db, user, prefs, [t for t in tasks if str(t.id) not in errands], now, end)
     rules.weekly_budgets = weekly
 
     existing: list[Existing] = []
@@ -111,6 +115,8 @@ def collect(
             busy.append(span)
             if b.habit_id:
                 habit_days[key].add(span.start.date())
+        if fixed and key in errands:
+            habit_days[key].add(errands[key].due_date)  # type: ignore[arg-type]
 
     work: list[Work] = []
     for key, w in work_by_id.items():
@@ -138,6 +144,14 @@ def collect(
             window=h.window, fixed=h.fixed_time, done_days=frozenset(habit_days.get(k, ())),
         )
         for k, h in habits.items()
+    ]  # fmt: skip
+    routines += [
+        Routine(
+            id=k, title=t.title, minutes=max(ERRAND_MIN, expected_minutes(t, prefs) - t.spent_min), window=t.window, on=t.due_date,
+            done_days=frozenset(habit_days.get(k, ())),
+        )
+        for k, t in errands.items()
+        if not t.due_time
     ]  # fmt: skip
     return Inputs(
         rules=rules, work=work, routines=routines, busy=busy, existing=existing, pinned=pinned,
@@ -215,6 +229,7 @@ def _work(
             deep={"deep": True, "light": False}.get(t.energy or "", True if t.kind in DEEP_KINDS else (False if t.kind == "reading" else None)),
             group=str(t.course_id or t.project_id or "") or None,
             spread=t.kind in SPREAD_KINDS and remaining >= 90,
+            window=t.window,
             depends_on=tuple(str(d) for d in deps.get(t.id, ())),
             order=order,
             estimated=t.estimate_min is not None,
@@ -229,6 +244,12 @@ def _work(
                 paced[(project.id, project.due_date, 1e9)].append(w)
         out[w.id] = w
 
+    for t in tasks:
+        if t.kind in ("assignment", "presentation") and t.course_id and t.due_date and str(t.id) in out:
+            out[str(t.id)].follows = tuple(
+                str(r.id) for r in tasks
+                if r.kind == "reading" and r.course_id == t.course_id and r.due_date and 0 <= (t.due_date - r.due_date).days <= 3
+            )  # fmt: skip
     _pace(paced, now, tz)
     _limit_backlog(out, prefs, now, end)
     return out, weekly

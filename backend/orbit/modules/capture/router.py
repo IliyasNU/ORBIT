@@ -42,6 +42,7 @@ class CaptureOut(BaseModel):
     due_date: date | None
     due_time: time | None
     start_date: date | None
+    window: Literal["any", "morning", "day", "evening"] = Field(description="Part of the day, for example \"вечером\"")
     start: datetime | None
     end: datetime | None
     duration_min: int | None

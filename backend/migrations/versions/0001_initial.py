@@ -637,6 +637,7 @@ def upgrade() -> None:
         sa.Column("due_date", sa.Date(), nullable=True),
         sa.Column("due_time", sa.Time(), nullable=True),
         sa.Column("start_date", sa.Date(), nullable=True),
+        sa.Column("window", sa.String(length=10), nullable=False),
         sa.Column("duration_min", sa.Integer(), nullable=True),
         sa.Column("location", sa.String(length=200), nullable=False),
         sa.Column("estimate_min", sa.Integer(), nullable=True),

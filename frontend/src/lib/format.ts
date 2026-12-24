@@ -67,9 +67,9 @@ export function formatter(locale: Locale) {
       if (!h) return `${r}${nbsp}${M}`
       return r ? `${h}${nbsp}${H}${nbsp}${r}${nbsp}${M}` : `${h}${nbsp}${H}`
     },
-    /** 1,5 ч — for charts and totals where minutes are noise */
+    /** 1,5 ч, but 72 ч — for charts and totals where minutes are noise */
     hours(min: number) {
-      const h = Math.round((min / 60) * 10) / 10
+      const h = min >= 600 ? Math.round(min / 60) : Math.round(min / 30) / 2
       return `${h.toLocaleString(isRu ? 'ru-RU' : 'en-GB', { maximumFractionDigits: 1 })}${nbsp}${isRu ? 'ч' : 'h'}`
     },
     number: (n: number, digits = 0) =>

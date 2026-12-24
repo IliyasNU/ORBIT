@@ -7,7 +7,7 @@ def task(api, title="Задача", **kw):
 
 def test_task_lifecycle(api):
     t = task(api, "Сдать отчёт", due_date="2027-01-20", priority=2)
-    assert t["expected_min"] == 45 and t["estimate_min"] is None
+    assert t["expected_min"] == 15 and t["estimate_min"] is None
     t = api.patch_(f"/api/tasks/{t['id']}", {"estimate_min": 90, "notes": "черновик"})
     assert (t["expected_min"], t["priority"], t["due_date"]) == (90, 2, "2027-01-20")
     done = api.post_(f"/api/tasks/{t['id']}/complete")

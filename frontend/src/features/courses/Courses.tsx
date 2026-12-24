@@ -91,7 +91,7 @@ function CourseRow({ course: c }: { course: Course }) {
         </div>
         <div className="min-w-0 max-w-64 text-right max-sm:hidden">
           <div className="truncate text-ink-2">{c.next_due_title ?? <span className="text-ink-3">{t.courses.nothingDue}</span>}</div>
-          {c.next_due && <div className="text-sm text-ink-3">{f.relativeDay(c.next_due)}</div>}
+          {(c.next_due || c.passed) ? <div className="text-sm text-ink-3">{[c.next_due && f.relativeDay(c.next_due), c.passed && t.courses.passed(c.passed)].filter(Boolean).join(' · ')}</div> : null}
         </div>
         <div className="w-14 text-right text-section tabular-nums">{c.grade.current !== null ? f.percent(c.grade.current) : <span className="font-normal text-ink-4">—</span>}</div>
         <Menu items={menu}><IconButton icon={DotsThree} weight="bold" size="sm" label={t.common.more} onClick={(e) => e.stopPropagation()} className="opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 group-hover/row:opacity-100 max-md:hidden" /></Menu>

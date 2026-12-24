@@ -13,6 +13,7 @@ TaskKind = Literal[
     "task", "assignment", "lab", "reading", "quiz", "exam", "project", "presentation", "step"
 ]
 TaskStatus = Literal["todo", "doing", "done", "dropped"]
+Window = Literal["any", "morning", "day", "evening"]
 ProjectStatus = Literal["active", "paused", "done", "archived"]
 ProjectKind = Literal["project", "roadmap"]
 ProjectView = Literal["board", "list", "timeline", "table", "map"]
@@ -26,7 +27,8 @@ class TaskFields(BaseModel):
     priority: int = Field(0, ge=0, le=3)
     due_date: date | None = None
     due_time: time | None = None
-    start_date: date | None = None
+    start_date: date | None = Field(None, description="Not before this day; equal to `due_date` it means on that very day")
+    window: Window = "any"
     duration_min: int | None = Field(None, ge=5, le=1440)
     location: str = Field("", max_length=200)
     estimate_min: int | None = Field(None, ge=5, le=10_000)
@@ -84,6 +86,7 @@ class TaskOut(BaseModel):
     due_date: date | None
     due_time: time | None
     start_date: date | None
+    window: Window
     duration_min: int | None
     location: str
     estimate_min: int | None
@@ -112,6 +115,7 @@ class TaskOut(BaseModel):
     next_block: datetime | None = None
     depends_on: list[uuid.UUID] = Field(default_factory=list)
     blocked: bool = False
+    on_day: bool = Field(False, description="To be done on `due_date` itself; with a time it stands on the calendar")
     subtasks_done: int = 0
     subtasks_total: int = 0
 

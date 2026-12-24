@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from collections.abc import Sequence
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,6 +14,7 @@ from orbit.core.db import live
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import prefs as user_prefs
 from orbit.modules.work.models import Project, Task
+from orbit.modules.work.service import OPEN, deadline
 
 from .models import Course, GradeComponent, Term
 from .schemas import ComponentOut, CourseOut, GradeSummary
@@ -86,12 +88,14 @@ def courses_out(db: Session, user: User, courses: Sequence[Course]) -> list[Cour
     )
     for t in rows:
         tasks[t.course_id].append(t)
-    today = clock.today(user_prefs(user).timezone)
+    now, tz = clock.now(), user_prefs(user).timezone
     out = []
     for c in courses:
         mine = tasks.get(c.id, [])
         components, grade = grade_summary(c, mine)
-        upcoming = next((t for t in mine if t.status in ("todo", "doing") and t.due_date and t.due_date >= today), None)
+        due = [(t, deadline(t, tz)) for t in mine if t.status in OPEN and t.due_date]
+        # A quiz is over when its time is, not at midnight.
+        upcoming = next((t for t, at in due if at and at + timedelta(minutes=t.duration_min or 0) > now), None)
         counted = [t for t in mine if t.status != "dropped"]
         out.append(
             CourseOut.model_validate(
@@ -101,6 +105,7 @@ def courses_out(db: Session, user: User, courses: Sequence[Course]) -> list[Cour
                     "grade": grade,
                     "tasks_total": len(counted),
                     "tasks_done": sum(t.status == "done" for t in counted),
+                    "passed": sum(at is not None and at + timedelta(minutes=t.duration_min or 0) <= now for t, at in due),
                     "next_due": upcoming.due_date if upcoming else None,
                     "next_due_title": upcoming.title if upcoming else None,
                 }

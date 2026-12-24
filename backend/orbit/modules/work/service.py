@@ -19,6 +19,7 @@ from orbit.modules.areas.models import Area
 from orbit.modules.planner.models import PlanBlock, TimeEntry
 from orbit.modules.rhythm.models import Goal
 from orbit.modules.study.models import Course, GradeComponent
+from orbit.nlp.lexicon import is_short_answer, takes_effort
 
 from .models import Milestone, Project, Task, TaskDependency
 from .schemas import (
@@ -40,9 +41,23 @@ def default_columns(locale: str) -> list[dict[str, str]]:
     return [{"id": i, "name": n, "status": s} for i, n, s in COLUMNS.get(locale, COLUMNS["ru"])]
 
 
+def is_errand(task: Task) -> bool:
+    """A plain to-do of one's own life: call somebody, buy something, water the plants."""
+    return task.kind == "task" and not (task.course_id or task.project_id or task.parent_id)
+
+
+def is_on_day(task: Task) -> bool:
+    """"Call mum on Wednesday" belongs to Wednesday, while homework for Wednesday is better done before."""
+    return is_errand(task) and task.due_date is not None and task.start_date == task.due_date
+
+
 def expected_minutes(task: Task, prefs: Preferences) -> int:
     if task.estimate_min:
         return task.estimate_min
+    if is_errand(task) and not takes_effort(task.title):
+        return prefs.planning.estimates.get("errand", 15)
+    if task.kind == "assignment" and is_short_answer(task.title):
+        return min(60, prefs.planning.estimates.get("assignment", 150))
     return prefs.planning.estimates.get(task.kind) or prefs.planning.estimates.get("task", 45)
 
 
@@ -112,6 +127,7 @@ def tasks_out(db: Session, user: User, tasks: Sequence[Task]) -> list[TaskOut]:
                     "next_block": first,
                     "depends_on": deps.get(t.id, []),
                     "blocked": t.id in blocked,
+                    "on_day": is_on_day(t),
                     "subtasks_done": done,
                     "subtasks_total": total,
                 }
@@ -246,6 +262,8 @@ def update_task(db: Session, user: User, task: Task, data: dict) -> Task:
     if data.get("parent_id") == task.id:
         raise OrbitError("dependency_cycle")
     status = data.pop("status", None)
+    if "due_date" in data and "start_date" not in data and task.start_date and task.start_date == task.due_date:
+        data["start_date"] = data["due_date"]  # what belongs to a day moves together with it
     if "column_id" in data and data["column_id"] and "status" not in data and status is None:
         project = db.get(Project, data.get("project_id") or task.project_id) if (data.get("project_id") or task.project_id) else None
         column = next((c for c in (project.columns if project else []) if c["id"] == data["column_id"]), None)
@@ -323,9 +341,10 @@ def _spawn_next(db: Session, user: User, task: Task) -> Task | None:
     keep = {
         "title", "notes", "kind", "priority", "due_time", "duration_min", "location", "estimate_min", "auto_plan",
         "energy", "area_id", "course_id", "component_id", "project_id", "milestone_id", "goal_id", "rrule",
-        "position",
+        "position", "window",
     }  # fmt: skip
-    copy = Task(user_id=user.id, tags=list(task.tags), due_date=moment.date(), **{k: getattr(task, k) for k in keep})
+    start = moment.date() - (base - task.start_date) if task.start_date else None
+    copy = Task(user_id=user.id, tags=list(task.tags), due_date=moment.date(), start_date=start, **{k: getattr(task, k) for k in keep})
     db.add(copy)
     db.flush()
     _sync_context(db, copy)

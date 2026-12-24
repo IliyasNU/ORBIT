@@ -10,12 +10,22 @@ import { useContextOf } from '@/app/session'
 import { useOpenTask } from '@/features/tasks/TaskRow'
 import { useT } from '@/i18n'
 import { spring } from '@/lib/motion'
+import { useNow } from '@/lib/now'
 import { IconButton, Menu } from '@/ui'
+
+const useFocus = () => useQuery({ queryKey: keys.focus, queryFn: () => data(http.GET('/api/focus')), staleTime: 30_000 }).data
+
+/** Minutes the clock has been running for a task, or null when it is not. */
+export function useRunning(taskId: string | null): number | null {
+  const entry = useFocus()?.entry
+  const now = useNow()
+  return entry && taskId && entry.task_id === taskId ? Math.max(1, Math.round((+now - +new Date(entry.started_at)) / 60_000)) : null
+}
 
 /** The running focus session. Present on every screen, never in the way. */
 export function FocusPill() {
   const t = useT()
-  const { data: focus } = useQuery({ queryKey: keys.focus, queryFn: () => data(http.GET('/api/focus')), staleTime: 30_000 })
+  const focus = useFocus()
   const { stop } = useFocusActions()
   const { show } = useOpenTask()
   const contextOf = useContextOf()
@@ -36,7 +46,7 @@ export function FocusPill() {
               side="top"
               items={[
                 { icon: Stop, label: t.today.stopFocus, onSelect: () => stop.mutate({}) },
-                { icon: CheckCircle, label: `${t.today.stopFocus}, ${t.tasks.done.toLowerCase()}`, onSelect: () => stop.mutate({ complete_task: true }) },
+                { icon: CheckCircle, label: t.today.stopAndFinish, onSelect: () => stop.mutate({ complete_task: true }) },
               ]}
             >
               <IconButton icon={Check} weight="bold" label={t.today.stopFocus} tooltipSide="top" className="size-9 rounded-full bg-ink text-inverse hover:bg-ink hover:text-inverse hover:opacity-85 aria-expanded:bg-ink aria-expanded:text-inverse" />

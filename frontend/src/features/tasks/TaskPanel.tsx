@@ -1,7 +1,4 @@
-import {
-  ArrowUpRight, Bell, BookOpen, CalendarBlank, CaretDown, Clock, DotsThree, FileText, Flag, FolderSimple, GraduationCap, HourglassSimple, type Icon, LinkSimple, ListBullets,
-  MapPin, Play, Plus, PushPin, Repeat, Shapes, Tag, Target, TreeStructure, X,
-} from '@phosphor-icons/react'
+import { ArrowUpRight, Bell, BookOpen, CalendarBlank, CaretDown, Clock, DotsThree, FileText, Flag, FolderSimple, GraduationCap, HourglassSimple, type Icon, LinkSimple, ListBullets, MapPin, Play, Plus, PushPin, Repeat, Shapes, SunHorizon, Tag, Target, TreeStructure, X } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
@@ -22,7 +19,7 @@ import { useToday } from '@/lib/now'
 import {
   Button, Combo, type ComboItem, DatePicker, DurationField, Empty, IconButton, InlineEdit, Input, Menu, type MenuEntry, PropertyButton, Skeleton, Switch, TaskCheck, TextArea, toast,
 } from '@/ui'
-import { dueLabel } from './due'
+import { dueLabel, isErrand } from './due'
 import { describeRule, type RepeatKey, repeatKey, repeatRule } from './recurrence'
 import { TaskRow, useOpenTask } from './TaskRow'
 import { useTaskMenu } from './useTaskMenu'
@@ -51,7 +48,7 @@ export function Row({ icon: I, label, children }: { icon: Icon; label: string; c
   )
 }
 
-type Extra = 'start' | 'repeat' | 'where' | 'depends' | 'tags' | 'energy' | 'milestone' | 'reminder'
+type Extra = 'start' | 'window' | 'repeat' | 'where' | 'depends' | 'tags' | 'energy' | 'milestone' | 'reminder'
 
 function Details({ task, onClose }: { task: Task; onClose: () => void }) {
   const t = useT()
@@ -74,12 +71,12 @@ function Details({ task, onClose }: { task: Task; onClose: () => void }) {
   const fixed = task.kind === 'exam' || task.kind === 'quiz'
 
   const has: Record<Extra, boolean> = {
-    start: !!task.start_date, repeat: !!task.rrule, where: fixed || !!task.location, depends: (task.depends_on?.length ?? 0) > 0, tags: task.tags.length > 0, energy: !!task.energy,
+    start: !!task.start_date && !task.on_day, window: task.window !== 'any', repeat: !!task.rrule, where: fixed || !!task.location, depends: (task.depends_on?.length ?? 0) > 0, tags: task.tags.length > 0, energy: !!task.energy,
     milestone: !!task.milestone_id, reminder: reminders.length > 0,
   }
   const visible = (k: Extra) => has[k] || shown.has(k)
   const extraLabels: [Extra, Icon, string][] = [
-    ['reminder', Bell, t.tasks.reminder], ['repeat', Repeat, t.tasks.repeat], ['start', CalendarBlank, t.tasks.start], ['depends', TreeStructure, t.tasks.dependsOn], ['tags', Tag, t.tasks.tags], ['where', MapPin, t.tasks.where], ['energy', Target, t.tasks.energy],
+    ['reminder', Bell, t.tasks.reminder], ['repeat', Repeat, t.tasks.repeat], ['start', CalendarBlank, t.tasks.start], ['window', SunHorizon, t.tasks.window], ['depends', TreeStructure, t.tasks.dependsOn], ['tags', Tag, t.tasks.tags], ['where', MapPin, t.tasks.where], ['energy', Target, t.tasks.energy],
   ]
   const hidden = extraLabels.filter(([k]) => !visible(k))
 
@@ -109,10 +106,17 @@ function Details({ task, onClose }: { task: Task; onClose: () => void }) {
         </div>
 
         <div>
-          <Row icon={CalendarBlank} label={fixed ? t.dates.date : t.tasks.due}>
-            <DatePicker value={task.due_date} time={task.due_time} withTime onChange={(d, time) => patch({ due_date: d, due_time: time })}>
-              <PropertyButton empty={!task.due_date}>{dueLabel(task, f, today) ?? t.dates.noDate}</PropertyButton>
-            </DatePicker>
+          <Row icon={CalendarBlank} label={fixed ? t.dates.date : task.on_day ? t.tasks.when : t.tasks.due}>
+            <div className="flex min-w-0 items-center">
+              <DatePicker value={task.due_date} time={task.due_time} withTime onChange={(d, time) => patch({ due_date: d, due_time: time })}>
+                <PropertyButton empty={!task.due_date} className="w-auto shrink-0">{dueLabel(task, f, today) ?? t.dates.noDate}</PropertyButton>
+              </DatePicker>
+              {task.due_date && isErrand(task) && (
+                <Menu align="start" items={([[true, t.tasks.onDay], [false, t.tasks.byDay]] as const).map(([on, label]): MenuEntry => ({ type: 'check', label, checked: !!task.on_day === on, onSelect: () => patch({ start_date: on ? task.due_date : null }) }))}>
+                  <PropertyButton className="ml-2 w-auto min-w-0 text-ink-3"><span className="truncate">{task.on_day ? t.tasks.onDay : t.tasks.byDay}</span></PropertyButton>
+                </Menu>
+              )}
+            </div>
           </Row>
           <Row icon={HourglassSimple} label={fixed ? t.tasks.preparation : t.tasks.estimate}>
             <div className="-ml-2 flex items-center gap-2">
@@ -151,6 +155,13 @@ function Details({ task, onClose }: { task: Task; onClose: () => void }) {
           {visible('start') && (
             <Row icon={CalendarBlank} label={t.tasks.start}>
               <DatePicker value={task.start_date} onChange={(d) => patch({ start_date: d })}><PropertyButton empty={!task.start_date}>{task.start_date ? f.relativeDay(task.start_date) : t.dates.noDate}</PropertyButton></DatePicker>
+            </Row>
+          )}
+          {visible('window') && (
+            <Row icon={SunHorizon} label={t.tasks.window}>
+              <Menu align="start" items={(['any', 'morning', 'day', 'evening'] as const).map((w): MenuEntry => ({ type: 'check', label: t.tasks.windows[w], checked: task.window === w, onSelect: () => patch({ window: w }) }))}>
+                <PropertyButton empty={task.window === 'any'}>{t.tasks.windows[task.window]}</PropertyButton>
+              </Menu>
             </Row>
           )}
           {visible('where') && <Row icon={MapPin} label={t.tasks.where}><div className="-ml-2"><QuietInput value={task.location} label={t.tasks.where} placeholder="—" onSave={(v) => patch({ location: v })} /></div></Row>}
@@ -211,7 +222,7 @@ export function QuietInput({ value, onSave, label, placeholder, className }: { v
   )
 }
 
-function Score({ task, onSave }: { task: Task; onSave: (p: TaskPatch) => void }) {
+export function Score({ task, onSave }: { task: Task; onSave: (p: TaskPatch) => void }) {
   const t = useT()
   const f = useFormat()
   const number = (v: string) => { const n = Number(v.replace(',', '.')); return v.trim() && Number.isFinite(n) && n >= 0 ? n : null }

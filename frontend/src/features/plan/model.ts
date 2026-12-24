@@ -41,3 +41,6 @@ export function buildItems(events: EventItem[], blocks: Block[], proposal: Propo
   }
   return out
 }
+
+/** Judged by work with a date. Weekly norms of projects give way when a week is full. */
+export const crowded = (w: { capacity: number; demand: number; norms?: number }) => w.capacity > 0 && w.demand - (w.norms ?? 0) > w.capacity * 1.05

@@ -101,6 +101,7 @@ class CourseOut(BaseModel):
     grade: GradeSummary
     tasks_total: int = 0
     tasks_done: int = 0
+    passed: int = Field(0, description="Open work whose date has passed")
     next_due: date | None = None
     next_due_title: str | None = None
 

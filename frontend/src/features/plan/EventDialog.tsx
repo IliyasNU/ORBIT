@@ -8,8 +8,10 @@ import { cx } from '@/lib/cx'
 import { isoDay, isoMoment, isoTime, toDate, useFormat } from '@/lib/format'
 import { Button, Combo, type ComboItem, DatePicker, Dialog, Field, Input, Select, Switch, TextArea, TimeField } from '@/ui'
 import { byDay, repeatKey, rruleDays } from '../tasks/recurrence'
+import { Overlap } from './Overlap'
 import { ScopeDialog, type Scope } from './Scope'
 
+const moment = (day: string, time: string) => new Date(`${day}T${time}`)
 type Kind = 'event' | 'class' | 'meeting' | 'work' | 'workout' | 'personal'
 type Repeat = 'never' | 'daily' | 'weekly' | 'biweekly' | 'monthly'
 
@@ -104,6 +106,7 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
             {!allDay && <><TimeField required value={from} label={e.starts} onChange={(v) => { if (!v) return; const shift = mins(v) - mins(from); setFrom(v); setTo(hhmm(mins(to) + shift)) }} className="w-18 text-center" /><span className="text-ink-3">–</span><TimeField required value={to} label={e.ends} onChange={(v) => v && setTo(v)} className="w-18 text-center" /></>}
             <label className="ml-auto flex items-center gap-2 text-sm text-ink-2"><Switch checked={allDay} onChange={setAllDay} label={t.plan.allDay} />{t.plan.allDay}</label>
           </div>
+          {!allDay && busy && <Overlap start={moment(day, from)} end={moment(day, to)} own={event?.id} className="-mt-2 text-sm" />}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t.tasks.pickContext}>
               <Combo items={contexts} value={context ?? ''} onPick={pickContext} trigger={<Button className="w-full justify-start font-normal">{current ? <><span data-hue={current.hue} className="size-2.5 rounded-full bg-hue" /><span className="truncate">{current.title}</span></> : <span className="text-ink-4">{t.common.none}</span>}</Button>} />

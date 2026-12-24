@@ -30,6 +30,7 @@ class WeekSummary(BaseModel):
     kept: int = Field(description="Of those, minutes that were done")
     focus: int = Field(description="All tracked minutes")
     finished: int
+    away: bool = Field(False, description="Nothing at all was recorded: a pause, which says nothing about the plan")
 
 
 class Accuracy(BaseModel):

@@ -69,7 +69,8 @@ def today_view(db: Session, user: User, day: date | None = None) -> TodayOut:
         events=events,
         blocks=service.blocks_out(db, user, visible),
         habits=habits_today(db, user, day),
-        due=work.tasks_out(db, user, due),
+        # An exam or an errand with a time is on the calendar of the day already.
+        due=work.tasks_out(db, user, [t for t in due if t.id not in {e.task_id for e in events}]),
         decide=work.tasks_out(db, user, decide),
         done=work.tasks_out(db, user, done),
         unconfirmed=service.blocks_out(db, user, unconfirmed),
@@ -156,11 +157,11 @@ def _suggest(t: Task, today: date) -> tuple[str, str, date | None]:
         return "done", "event_passed", None
     if t.rrule:
         return "keep", "recurring", _next_from_rule(t, today)
-    if t.course_id and t.kind in ("reading",) and late > 10:
-        return "drop", "old_reading", None
+    if t.kind == "reading":  # nobody collects it, but the class has moved on
+        return ("drop", "old_reading", None) if late > 5 else ("keep", "still_relevant", today + timedelta(days=2))
     if t.course_id:
-        # Coursework is usually handed in outside of the app, or accepted late only for a short while.
-        return ("done", "coursework_closed", None) if late > 7 else ("keep", "coursework_recent", today + timedelta(days=3))
+        # Whether it was handed in is for the student to say; ORBIT never claims work that nobody has confirmed.
+        return ("drop", "coursework_closed", None) if late > 7 else ("keep", "coursework_recent", today + timedelta(days=3))
     if late > 45 and t.priority == 0:
         return "drop", "long_ago", None
     return "keep", "still_relevant", None
@@ -182,6 +183,8 @@ def resolve_return(db: Session, user: User, body: ReturnResolve) -> Proposal:
     for d in body.decisions:
         task = owned(db, Task, d.task_id, user.id)
         if d.action == "keep":
+            if work.is_on_day(task):
+                task.start_date = d.due_date
             task.due_date = d.due_date
             if d.due_date is None:
                 task.due_time = None

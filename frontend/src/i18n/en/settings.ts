@@ -9,7 +9,7 @@ export const settings: Pick<Dictionary, 'settings'> = {
       sessions: 'Signed in on', thisDevice: 'this device', endSession: 'End', lastUsed: (d) => `last used ${d}`,
     },
     rhythm: {
-      day: 'Day', wake: 'Wake up', sleep: 'Sleep', windows: 'When it is good to work', windowsHint: 'Drag along a line to add time. Planning never leaves these limits.', copy: 'Use Monday for all weekdays', free: 'day off', total: (a, b) => `${a} available per week, up to ${b} of focused work`,
+      day: 'Day', wake: 'Wake up', sleep: 'Sleep', windows: 'When it is good to work', windowsHint: 'Drag along a line to add time. Planning never leaves these limits.', copy: 'Use Monday for all weekdays', free: 'day off', total: (a, b) => `Up to ${b} of focused work a week, within ${a} of windows`,
       focus: 'Focused work per day', focusHint: 'ORBIT never plans more, even if there is time', block: 'Comfortable stretch', blockHint: 'Large tasks are split into parts of this length', peak: 'Best time to think', peaks: { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', any: 'Any time' }, removeWindow: 'Remove this stretch',
       autopilot: 'When the plan drifts from life', autopilots: { off: 'Do nothing', suggest: 'Suggest a fix', auto: 'Fix it quietly' }, autopilotHints: { off: 'The plan only changes by hand', suggest: 'A quiet hint on Today, you decide', auto: 'Small fixes are applied at once and can be undone' },
       more: 'Fine tuning', buffer: 'Break between blocks', horizon: 'Plan ahead for', days: (x) => n(x, 'day'), margin: 'Finish before the due date by', stretch: 'Allow fuller days before a deadline', stretchHint: 'By a quarter at most', estimates: 'How long things usually take', estimatesHint: 'For tasks without a duration',

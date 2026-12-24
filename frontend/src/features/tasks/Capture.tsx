@@ -1,4 +1,4 @@
-import { ArrowElbowDownLeft, CalendarBlank, Clock, Flag, FolderSimple, Hash, type Icon, Repeat, Shapes, Timer, X } from '@phosphor-icons/react'
+import { ArrowElbowDownLeft, CalendarBlank, Clock, Flag, FolderSimple, Hash, type Icon, Repeat, Shapes, SunHorizon, Timer, X } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Dialog as D } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -7,6 +7,7 @@ import { data, http, type Schemas } from '@/api/client'
 import { useSaveEvent } from '@/api/planner'
 import { useCreateTask } from '@/api/tasks'
 import { ui, useUi } from '@/app/ui-state'
+import { Overlap } from '@/features/plan/Overlap'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { isoDay, useFormat } from '@/lib/format'
@@ -15,7 +16,7 @@ import { Button, Kbd, Switch, toast, Tooltip, useCompact } from '@/ui'
 type Parsed = Schemas['CaptureOut']
 
 const ICONS: Record<string, Icon> = {
-  due_date: CalendarBlank, due_time: Clock, start: Clock, end: Clock, start_date: CalendarBlank, estimate_min: Timer, duration_min: Timer, priority: Flag, tags: Hash,
+  due_date: CalendarBlank, due_time: Clock, start: Clock, end: Clock, start_date: CalendarBlank, window: SunHorizon, estimate_min: Timer, duration_min: Timer, priority: Flag, tags: Hash,
   course_id: FolderSimple, project_id: FolderSimple, area_id: FolderSimple, rrule: Repeat, kind: Shapes,
 }
 
@@ -58,6 +59,14 @@ export function Highlighted({ text, tokens }: { text: string; tokens: Parsed['to
   )
 }
 
+/** Where on the calendar the line of text will stand, if it names a time. */
+function momentOf(p: Parsed): { start: Date | null; end: Date | null } {
+  if (p.start && p.end) return { start: new Date(p.start), end: new Date(p.end) }
+  if (p.kind !== 'task' || !p.due_time || p.start_date !== p.due_date) return { start: null, end: null }
+  const start = new Date(`${p.due_date}T${p.due_time}`)
+  return { start, end: new Date(+start + (p.estimate_min ?? 30) * 60_000) }
+}
+
 export function useCapture() {
   const create = useCreateTask()
   const saveEvent = useSaveEvent()
@@ -78,7 +87,7 @@ export function useCapture() {
       return
     }
     const task = await create.mutateAsync({
-      title: p.title || text.trim(), kind: p.kind as never, due_date: p.due_date ?? defaults.due ?? null, due_time: p.due_time, start_date: p.start_date, estimate_min: p.estimate_min,
+      title: p.title || text.trim(), kind: p.kind as never, due_date: p.due_date ?? defaults.due ?? null, due_time: p.due_time, start_date: p.start_date, window: p.window, estimate_min: p.estimate_min,
       duration_min: p.duration_min, priority: p.priority, tags: p.tags, rrule: p.rrule, area_id: p.area_id,
       course_id: p.course_id ?? defaults.course_id ?? null, project_id: p.project_id ?? (p.course_id ? null : defaults.project_id) ?? null,
     })
@@ -156,6 +165,7 @@ function CaptureForm({ initial }: { initial: NonNullable<ReturnType<typeof ui>['
           )
         })}
       </div>
+      {parsed && <Overlap {...momentOf(parsed)} className="block px-5 pt-1 text-sm" />}
       <div className="mt-1 flex items-center justify-between border-t border-line px-5 py-3">
         <label className="flex items-center gap-2 text-sm text-ink-3">
           <Switch checked={keep} onChange={setKeep} label={t.tasks.captureKeep} />

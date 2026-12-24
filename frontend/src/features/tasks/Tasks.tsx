@@ -1,4 +1,4 @@
-import { CalendarBlank, CheckCircle, CheckSquareOffset, FolderSimple, MagnifyingGlass, SlidersHorizontal, Trash, X } from '@phosphor-icons/react'
+import { CalendarBlank, CaretRight, CheckCircle, CheckSquareOffset, FolderSimple, MagnifyingGlass, SlidersHorizontal, Trash, X } from '@phosphor-icons/react'
 import { AnimatePresence } from 'motion/react'
 import * as motion from 'motion/react-m'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -8,12 +8,13 @@ import { Page, PageTitle, Section } from '@/app/Page'
 import { useContextOf, useCourses, usePrefs, useProjects } from '@/app/session'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
+import { useFormat } from '@/lib/format'
 import { useHotkeys } from '@/lib/hotkeys'
 import { spring } from '@/lib/motion'
 import { useToday } from '@/lib/now'
 import { Button, Combo, DatePicker, Empty, IconButton, ListSkeleton, match, Menu, Segmented } from '@/ui'
 import { InlineCapture } from './Capture'
-import { type DueGroup, dueGroup } from './due'
+import { dueGroup } from './due'
 import { TaskList } from './TaskList'
 
 type Filter = 'all' | 'study' | 'projects' | 'personal' | 'done'
@@ -27,6 +28,7 @@ export default function Tasks() {
   const today = useToday()
   const prefs = usePrefs()
   const contextOf = useContextOf()
+  const f = useFormat()
   const [filter, setFilter] = useState<Filter>('all')
   const [groupBy, setGroupBy] = useState<GroupBy>(() => read('orbit.tasks.group', 'due'))
   const [waiting, setWaiting] = useState(() => localStorage.getItem('orbit.tasks.waiting') === 'yes')
@@ -35,6 +37,8 @@ export default function Tasks() {
   const { data: done } = useDoneTasks(filter === 'done')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const last = useRef<string | null>(null)
+  // Steps without a date live in their projects; here they would bury everything else.
+  const [steps, setSteps] = useState(false)
 
   const source = filter === 'done' ? done : open
   const visible = useMemo(() => (source ?? []).filter((x) => {
@@ -56,16 +60,22 @@ export default function Tasks() {
     }
     const order = [...shown].sort((a, b) => (a.due_date ?? '9').localeCompare(b.due_date ?? '9') || (a.due_time ?? '99').localeCompare(b.due_time ?? '99') || b.priority - a.priority || a.position - b.position)
     for (const x of order) {
-      if (groupBy === 'due') { const g = dueGroup(x, today, prefs.week_start); push(g, t.tasks.groups[g], x) }
+      if (groupBy === 'due') {
+        const g = dueGroup(x, today, prefs.week_start)
+        if (g === 'later') push(`later ${x.due_date!.slice(0, 7)}`, f.month(x.due_date!), x)
+        else if (g === 'none' && x.project_id) push('steps', t.tasks.groups.steps, x)
+        else push(g, t.tasks.groups[g], x)
+      }
       else if (groupBy === 'context') { const c = contextOf(x); push(c?.id ?? 'none', c?.title ?? t.tasks.noContext, x, c?.hue) }
       else if (groupBy === 'priority') push(String(x.priority), t.priorities[x.priority]!, x)
       else push('all', '', x)
     }
-    const rank: DueGroup[] = ['decide', 'today', 'tomorrow', 'week', 'nextWeek', 'later', 'none']
-    return [...by.values()].sort((a, b) => groupBy === 'due' ? rank.indexOf(a.key as DueGroup) - rank.indexOf(b.key as DueGroup) : groupBy === 'priority' ? Number(b.key) - Number(a.key) : Number(a.key === 'none') - Number(b.key === 'none'))
-  }, [shown, groupBy, filter, today, prefs.week_start, contextOf, t])
+    const rank = ['decide', 'today', 'tomorrow', 'week', 'nextWeek', 'later', 'none', 'steps']
+    const place = (key: string) => rank.indexOf(key.split(' ')[0]!)
+    return [...by.values()].sort((a, b) => groupBy === 'due' ? place(a.key) - place(b.key) || a.key.localeCompare(b.key) : groupBy === 'priority' ? Number(b.key) - Number(a.key) : Number(a.key === 'none') - Number(b.key === 'none'))
+  }, [shown, groupBy, filter, today, prefs.week_start, contextOf, t, f])
 
-  const flat = useMemo(() => groups.flatMap((g) => g.tasks.map((x) => x.id)), [groups])
+  const flat = useMemo(() => groups.filter((g) => g.key !== 'steps' || steps).flatMap((g) => g.tasks.map((x) => x.id)), [groups, steps])
   // biome-ignore lint: a new filter starts a new selection
   useEffect(() => { setSelected(new Set()) }, [filter, groupBy])
   const pick = useCallback((id: string, e: { shift: boolean; mod: boolean }) => {
@@ -119,7 +129,9 @@ export default function Tasks() {
       {filter !== 'done' && <div className="mt-4"><InlineCapture defaults={{}} placeholder={t.tasks.addHint} /></div>}
       {isPending ? <div className="mt-6"><ListSkeleton rows={9} /></div> : empty ? (
         <Empty icon={CheckCircle} title={search ? t.tasks.emptyFilter : filter === 'done' ? t.tasks.emptyDone : t.tasks.empty} text={search || filter === 'done' ? undefined : t.tasks.emptyText} />
-      ) : groups.map((g) => (
+      ) : groups.map((g) => g.key === 'steps' && !steps && filter !== 'projects' ? (
+        <button key={g.key} type="button" aria-expanded={false} onClick={() => setSteps(true)} className="mt-6 flex h-8 items-center gap-1.5 text-section text-ink-2 hover:text-ink"><CaretRight size={11} weight="bold" />{g.title}<span className="font-normal text-ink-3 tabular-nums">{g.tasks.length}</span></button>
+      ) : (
         <Section key={g.key} className={cx(g.title ? 'mt-6' : 'mt-2')} count={g.title ? g.tasks.length : undefined} title={g.title && <span data-hue={g.hue} className="inline-flex items-center gap-2">{g.hue && <span className="size-2 rounded-full bg-hue" />}{g.title}</span>}>
           <TaskList tasks={g.tasks} hideContext={groupBy === 'context'} hideDue={groupBy === 'due' && (g.key === 'today' || g.key === 'tomorrow')} selectedIds={selected} onPick={pick} />
         </Section>

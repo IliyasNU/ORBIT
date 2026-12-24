@@ -63,7 +63,7 @@ function Body({ view }: { view: TodayData }) {
   const classes = view.events.filter((e) => e.kind === 'class').length
   const others = view.events.filter((e) => !e.all_day && e.kind !== 'class').length
   const facts = [
-    classes > 0 && t.today.classes(classes), others > 0 && t.today.events(others), view.focus_planned > 0 && t.today.focus(f.duration(view.focus_planned)), view.free_min >= 30 && t.today.free(f.duration(view.free_min)),
+    classes > 0 && t.today.classes(classes), others > 0 && t.today.events(others), view.focus_planned > 0 && t.today.focus(f.duration(view.focus_planned)),
   ].filter(Boolean)
   const habits = view.habits.filter((h) => h.due || h.status)
   const dueToday = view.due.filter((x) => x.due_date === view.day)
@@ -93,7 +93,7 @@ function Body({ view }: { view: TodayData }) {
           {view.decide.length > 0 && <Decide tasks={view.decide} />}
         </div>
         <div className="min-w-0 max-lg:mt-8">
-          <Section title={t.tasks.groups.today} className="mt-0!" count={dueToday.length || undefined}>
+          <Section title={t.today.toDo} className="mt-0!" count={dueToday.length || undefined}>
             <TaskList tasks={dueToday} hideDue stacked />
             <InlineCapture defaults={{ due: view.day }} placeholder={t.today.addToday} />
           </Section>

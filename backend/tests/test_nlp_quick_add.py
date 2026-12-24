@@ -21,11 +21,14 @@ def parse(text, **kw):
 
 def summary(r) -> str:
     """Everything that was understood, in one readable line."""
-    names = ("kind", "due_date", "due_time", "start_date", "start", "end", "duration_min", "estimate_min", "priority", "tags", "course_id", "project_id", "area_id", "rrule")
+    names = ("kind", "due_date", "due_time", "start_date", "window", "start", "end", "duration_min", "estimate_min", "priority", "tags", "course_id", "project_id", "area_id", "rrule")
     out = []
     for name in names:
         value = getattr(r, name)
-        if value in (None, 0, [], "task"):
+        if value in (None, 0, [], "task", "any"):
+            continue
+        if name == "start_date" and value == r.due_date:
+            out.append("that_day")
             continue
         if name in ("start", "end"):
             value = f"{value:%m-%dT%H:%M}"
@@ -41,28 +44,41 @@ def summary(r) -> str:
         # relative days
         ("сдать лабу завтра", "сдать лабу", "kind=lab due_date=2027-01-19"),
         ("Сдать завтра лабу по физике", "Сдать лабу по физике", "kind=lab due_date=2027-01-19 course=phys"),
-        ("сегодня оплатить интернет", "оплатить интернет", "due_date=2027-01-18"),
-        ("Прочитать главу 5 послезавтра", "Прочитать главу 5", "due_date=2027-01-20"),
-        ("через 3 дня позвонить в деканат", "позвонить в деканат", "due_date=2027-01-21"),
+        ("сегодня оплатить интернет", "оплатить интернет", "due_date=2027-01-18 that_day"),
+        ("Прочитать главу 5 послезавтра", "Прочитать главу 5", "due_date=2027-01-20 that_day"),
+        ("через 3 дня позвонить в деканат", "позвонить в деканат", "due_date=2027-01-21 that_day"),
         ("через неделю экзамен", "экзамен", "kind=exam due_date=2027-01-25"),
         ("на следующей неделе сдать эссе", "сдать эссе", "kind=assignment due_date=2027-01-31 start_date=2027-01-25"),
         ("отчёт до конца недели", "отчёт", "due_date=2027-01-24"),
-        ("renew passport in 2 weeks", "renew passport", "due_date=2027-02-01"),
+        ("renew passport in 2 weeks", "renew passport", "due_date=2027-02-01 that_day"),
         ("Read chapter 12 by tomorrow", "Read chapter 12", "due_date=2027-01-19"),
+        # a day to do it on, a day to have it done by, a part of the day
+        ("позвонить маме завтра вечером", "позвонить маме", "due_date=2027-01-19 that_day window=evening"),
+        ("послезавтра в 9 утра сдать анализы", "сдать анализы", "due_date=2027-01-20 due_time=09:00 that_day"),
+        ("Вечером вынести мусор", "Вынести мусор", "due_date=2027-01-18 that_day window=evening"),
+        ("завтра вечером в 7 ужин с Айгерим", "ужин с Айгерим", "due_date=2027-01-19 due_time=19:00 that_day"),
+        ("call mom tomorrow evening", "call mom", "due_date=2027-01-19 that_day window=evening"),
+        ("tonight take out the trash", "take out the trash", "due_date=2027-01-18 that_day window=evening"),
+        ("купить подарок до пятницы", "купить подарок", "due_date=2027-01-22"),
+        ("завтра до 18:00 забрать посылку", "забрать посылку", "due_date=2027-01-19 due_time=18:00"),
+        ("Сдать отчёт в пятницу в 18:00", "Сдать отчёт", "due_date=2027-01-22 due_time=18:00"),
+        ("на завтра купить торт", "купить торт", "due_date=2027-01-19"),
+        ("в конце месяца сверить счета", "сверить счета", "due_date=2027-01-31"),
+        ("разобрать конспект по физике завтра днём", "разобрать конспект по физике", "due_date=2027-01-19 window=day course=phys"),
         # weekdays
-        ("в пятницу забрать справку", "забрать справку", "due_date=2027-01-22"),
+        ("в пятницу забрать справку", "забрать справку", "due_date=2027-01-22 that_day"),
         ("Повторить главы 1-3 к пятнице", "Повторить главы 1-3", "due_date=2027-01-22"),
         ("submit report by monday", "submit report", "due_date=2027-01-25"),
-        ("next fri call the bank", "call the bank", "due_date=2027-01-29"),
+        ("next fri call the bank", "call the bank", "due_date=2027-01-29 that_day"),
         ("лаба пт", "лаба", "kind=lab due_date=2027-01-22"),
         # explicit dates and times
         ("контрольная 15.02", "контрольная", "kind=quiz due_date=2027-02-15"),
         ("экзамен по физике 20 мая в 9:00", "экзамен по физике", "kind=exam due_date=2027-05-20 due_time=09:00 course=phys"),
         ("Submit HW3 on Feb 5, 11:59 pm", "Submit HW3", "kind=assignment due_date=2027-02-05 due_time=23:59"),
-        ("5 may dentist 9:30", "dentist", "due_date=2027-05-05 due_time=09:30"),
+        ("5 may dentist 9:30", "dentist", "due_date=2027-05-05 due_time=09:30 that_day"),
         ("купить подарок маме к 8 марта", "купить подарок маме", "due_date=2027-03-08"),
-        ("позвонить маме в 18:00", "позвонить маме", "due_date=2027-01-18 due_time=18:00"),
-        ("Встретиться с Аней в пятницу в 18:00 у метро", "Встретиться с Аней у метро", "due_date=2027-01-22 due_time=18:00"),
+        ("позвонить маме в 18:00", "позвонить маме", "due_date=2027-01-18 due_time=18:00 that_day"),
+        ("Встретиться с Аней в пятницу в 18:00 у метро", "Встретиться с Аней у метро", "due_date=2027-01-22 due_time=18:00 that_day"),
         # estimates and priorities
         ("Лаба 3 по физике до пятницы 18:00 2ч !!", "Лаба 3 по физике", "kind=lab due_date=2027-01-22 due_time=18:00 estimate=120 priority=2 course=phys"),
         ("Сделать дз по @матан до среды 1.5 часа", "Сделать дз", "kind=assignment due_date=2027-01-20 estimate=90 course=calc"),
@@ -71,7 +87,7 @@ def summary(r) -> str:
         ("эссе !высокий 90 мин", "эссе", "kind=assignment estimate=90 priority=3"),
         ("Study for the final exam by friday", "Study for the final exam", "due_date=2027-01-22"),
         # tags and mentions
-        ("Купить молоко #дом завтра", "Купить молоко", "due_date=2027-01-19 tags=дом"),
+        ("Купить молоко #дом завтра", "Купить молоко", "due_date=2027-01-19 that_day tags=дом"),
         ("Исправить #баг в логине", "Исправить баг в логине", "tags=баг"),
         ("quiz 3 @csci235 Feb 12 at 10:00", "quiz 3", "kind=quiz due_date=2027-02-12 due_time=10:00 course=dsa"),
         ("@Data Structures лаба 2 до 5 февраля", "лаба 2", "kind=lab due_date=2027-02-05 course=dsa"),
@@ -81,12 +97,12 @@ def summary(r) -> str:
         ("анализы @здоровье", "анализы", "area=health"),
         ("прочитать @кто-то", "прочитать @кто-то", ""),
         # recurrence
-        ("каждый день пить воду", "пить воду", "due_date=2027-01-18 rrule=FREQ=DAILY"),
-        ("каждую пятницу уборка", "уборка", "due_date=2027-01-22 rrule=FREQ=WEEKLY;BYDAY=FR"),
-        ("по будням зарядка в 7:30", "зарядка", "due_date=2027-01-19 due_time=07:30 rrule=FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"),
-        ("каждые 2 недели отчёт", "отчёт", "due_date=2027-01-18 rrule=FREQ=WEEKLY;INTERVAL=2"),
-        ("оплатить интернет каждое 15 число", "оплатить интернет", "due_date=2027-02-15 rrule=FREQ=MONTHLY;BYMONTHDAY=15"),
-        ("water plants every monday", "water plants", "due_date=2027-01-18 rrule=FREQ=WEEKLY;BYDAY=MO"),
+        ("каждый день пить воду", "пить воду", "due_date=2027-01-18 that_day rrule=FREQ=DAILY"),
+        ("каждую пятницу уборка", "уборка", "due_date=2027-01-22 that_day rrule=FREQ=WEEKLY;BYDAY=FR"),
+        ("по будням зарядка в 7:30", "зарядка", "due_date=2027-01-19 due_time=07:30 that_day rrule=FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"),
+        ("каждые 2 недели отчёт", "отчёт", "due_date=2027-01-18 that_day rrule=FREQ=WEEKLY;INTERVAL=2"),
+        ("оплатить интернет каждое 15 число", "оплатить интернет", "due_date=2027-02-15 that_day rrule=FREQ=MONTHLY;BYMONTHDAY=15"),
+        ("water plants every monday", "water plants", "due_date=2027-01-18 that_day rrule=FREQ=WEEKLY;BYDAY=MO"),
         # events
         ("завтра 14:00-15:30 встреча", "встреча", "kind=meeting start=01-19T14:00 end=01-19T15:30"),
         ("Созвон с командой завтра в 15:00", "Созвон с командой", "kind=meeting start=01-19T15:00 end=01-19T16:00"),
@@ -143,7 +159,7 @@ def test_token_offsets_count_like_javascript():
 
 
 def test_times_that_have_passed_move_to_tomorrow():
-    assert summary(parse("позвонить в 9:00")) == "due_date=2027-01-19 due_time=09:00"
+    assert summary(parse("позвонить в 9:00")) == "due_date=2027-01-19 due_time=09:00 that_day"
     assert parse("зарядка каждый день 7:00").due_date.isoformat() == "2027-01-19"
 
 
