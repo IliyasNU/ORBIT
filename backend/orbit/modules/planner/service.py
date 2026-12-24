@@ -21,7 +21,7 @@ from orbit.modules.work import service as work
 from orbit.modules.work.models import Project, Task
 from orbit.planning import engine
 
-from .inputs import build_rules, collect
+from .inputs import Inputs, build_rules, collect
 from .models import PlanBlock, Proposal, TimeEntry
 from .schemas import (
     BlockOut,
@@ -76,16 +76,16 @@ def blocks_between(db: Session, user: User, lo: datetime, hi: datetime) -> list[
 # --- proposals -------------------------------------------------------------------------------------
 
 
-def _weekly_shortfall(result: engine.Plan, data: Any) -> dict[str, tuple[int, int]]:
+def _weekly_shortfall(result: engine.Plan, data: Inputs) -> dict[str, tuple[int, int]]:
     """Protected time that found its place and the amount the projects are meant to get, for projects that come up short."""
     lanes = {w.id: w.weekly for w in data.work if w.weekly}
     placed: dict[str, int] = defaultdict(int)
     for b in result.blocks:
         if b.item in lanes:
             placed[lanes[b.item]] += int((b.end - b.start).total_seconds()) // 60
-    for span, work in data.pinned:
-        if work.weekly:
-            placed[work.weekly] += span.minutes
+    for span, item in data.pinned:
+        if item.weekly:
+            placed[item.weekly] += span.minutes
     missing: dict[str, int] = defaultdict(int)
     for u in result.unplaced:
         if u.reason == "no_free_time" and u.item in lanes:
