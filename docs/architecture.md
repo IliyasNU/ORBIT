@@ -40,6 +40,15 @@ there is one adapter for Anthropic and one for any OpenAI-compatible endpoint, w
 **The assistant proposes `Action`s.** Write tools never run directly: they produce a preview, wait for approval and record
 how to undo. Text from documents is data, never instructions.
 
+**Documents are read by rules first.** `modules/imports` extracts text and tables, classifies the document and parses it into an
+editable draft with the source line and a confidence for every date. Applying a draft is one change that can be undone. If a
+model is configured, it reads only documents that left doubts (or on request), and what it returns is checked against the text:
+a line it cannot quote is marked for review.
+
+**Offline means honest.** The service worker keeps the last answers for the day, the week, tasks, courses and pages. Without a
+connection the app opens with them and says how old they are; changes fail at once with a clear message instead of waiting in
+a tab. Page texts are the exception: the editor keeps a local copy until the server has them. Signing out empties the cache.
+
 **Wall-clock deadlines.** `due_date` + `due_time` are what the syllabus says, in the user's timezone. Recurring events keep
 their local time across daylight-saving changes.
 
@@ -57,7 +66,20 @@ tested per module.
 ## Extending
 
 - A new backend module is a package in `orbit/modules` with `router.py`; it is mounted automatically. Add its models to
-  `modules/models.py` and create a migration.
-- A new assistant ability is one entry in `modules/assistant/tools.py`; both AI and command mode can use it.
+  `modules/models.py` and create a migration: `uv run alembic revision --autogenerate -m "…"`. Never edit a released one;
+  `tests/test_migrations.py` compares the result with the models.
+- A new table must belong to a user, directly or through a parent: export, restore and account removal find it by that, and
+  `tests/test_portability.py` fails until it is covered.
+- A new error code needs a text in both dictionaries (`errors` in `i18n/*/common.ts`); `tests/test_codes.py` checks it.
+- A new assistant ability is one tool in `modules/assistant/tools/`, with a preview and undo; AI and command mode share it.
 - A new import format is an extractor in `modules/imports/extract.py`; parsers work on the extracted text and tables.
 - A new language is one dictionary per file in `frontend/src/i18n`, checked by the compiler against the Russian shape.
+
+## Checks
+
+- `backend`: `uv run pytest -n 4` (pure logic directly, everything else through HTTP against a real PostgreSQL), `ruff`
+- `frontend`: `npm run check` (types, lint, unit tests of pure logic)
+- `e2e`: journeys through the real interface with the documents in `samples/`: from five syllabi, a timetable, a roadmap and a
+  project to a semester plan; progress and undo; an unexpected appointment; reminders; two weeks away; archive and restore; a
+  phone in English. `npm test` starts the container image with a movable clock (`ORBIT_ENV=test`); `ORBIT_URL` points it at a
+  server that is already running that way.

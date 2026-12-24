@@ -75,7 +75,7 @@ verbs: «Собрать план», «Перенести». Empty states say wha
 Use these before writing anything new: `Button`, `IconButton`, `Input`, `TextArea`, `Select`, `Menu`, `ContextMenu`,
 `Popover`, `Dialog`, `Sheet`, `Tooltip`, `Segmented`, `Switch`, `Field`, `TaskCheck`, `OrbitRing`, `DatePicker`,
 `TimeField`, `DurationField`, `ColorPicker`, `InlineEdit`, `Empty`, `Skeleton`, `Kbd`, `toast`. Icons: Phosphor, `regular`
-weight at 16–18 px, `fill` only for the active navigation item.
+weight at 16–18 px, `bold` for small signs, `fill` for the active navigation item. Other weights are not built.
 
 ## Checklist for a finished screen
 
