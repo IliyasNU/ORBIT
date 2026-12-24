@@ -229,6 +229,18 @@ def test_project_uses_the_language_of_the_user():
     assert detail["project"]["view"] == "board" and detail["project"]["due_date"] == "2027-05-28"
     assert [c["name"] for c in detail["project"]["columns"]] == ["To do", "In progress", "Done"]
     assert {t["kind"] for t in detail["tasks"]} == {"task"} and len(detail["milestones"]) == 5
+    # «Qadam — приложение для …»: the name is short, what it is goes to the summary
+    assert detail["project"]["title"] == "Qadam" and detail["project"]["summary"]
+
+
+def test_a_named_week_is_not_a_doubt(api):
+    [row] = upload(api, "syllabus-academic-writing.md")
+    items = {i["title"]: i for i in row["draft"]["items"]}
+    analysis = items["Source analysis"]
+    # "due Week 4" with "Friday at 18:00 of the week shown" elsewhere: as good as a date
+    assert (analysis["due_date"], analysis["due_time"]) == ("2027-02-12", "18:00:00")
+    assert analysis["confidence"] >= 0.65 and not analysis["by_week"]
+    assert all(i["by_week"] for i in items.values() if i["kind"] == "reading" and i["due_date"])
 
 
 def test_notes_become_a_page(api):

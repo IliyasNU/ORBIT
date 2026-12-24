@@ -40,7 +40,7 @@ export function Grade({ course: c, tasks }: { course: Course; tasks: Task[] }) {
         <>
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-title tabular-nums">{grade.current !== null ? f.percent(grade.current) : <span className="text-section font-normal text-ink-3">{g.none}</span>}</span>
-            <Popover align="end" trigger={<button type="button" className="-mr-1.5 rounded-md px-1.5 py-0.5 text-sm text-ink-2 hover:bg-hover">{grade.target !== null ? `${g.target} ${f.percent(grade.target)}` : g.setTarget}</button>}>
+            <Popover align="end" trigger={<button type="button" className="tap -mr-1.5 rounded-md px-1.5 py-0.5 text-sm text-ink-2 hover:bg-hover">{grade.target !== null ? `${g.target} ${f.percent(grade.target)}` : g.setTarget}</button>}>
               <TargetInput value={c.target_percent} onSave={(v) => update.mutate({ target_percent: v })} label={g.target} />
             </Popover>
           </div>

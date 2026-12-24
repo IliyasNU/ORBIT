@@ -62,3 +62,27 @@ def test_weekly_review_and_reflection(api):
     first = api.post_("/api/review/note", {"week": "2027-01-24", "text": "Хорошая неделя.\n\n- меньше созвонов"})
     again = api.post_("/api/review/note", {"week": "2027-01-20", "text": "Уточнение"})
     assert first == again and api.get_("/api/review")["page_id"] == first["page_id"]
+
+
+def test_a_pause_says_nothing_about_the_plan(api):
+    t = api.post_("/api/tasks", {"title": "Курсовая", "due_date": "2027-02-20", "estimate_min": 600})
+    for day in ("18", "19", "20"):
+        api.post_("/api/blocks", {"task_id": t["id"], "start_at": f"2027-01-{day}T18:00:00+05:00", "end_at": f"2027-01-{day}T20:00:00+05:00"})
+    api.at("2027-01-26T10:00:00+05:00")
+    [week] = [w for w in api.get_("/api/insights")["weeks"] if w["week"] == "2027-01-18"]
+    assert week["planned"] == 360 and week["away"]
+    api.post_("/api/time", {"task_id": t["id"], "minutes": 30, "started_at": "2027-01-19T18:00:00+05:00"})
+    [week] = [w for w in api.get_("/api/insights")["weeks"] if w["week"] == "2027-01-18"]
+    assert not week["away"]
+
+
+def test_a_weekly_norm_does_not_make_a_week_dense(api):
+    api.post_("/api/projects", {"title": "Бэкенд", "kind": "roadmap", "weekly_min": 1200, "target_date": "2027-05-30"})
+    p = api.get_("/api/projects")[0]
+    for i in range(12):
+        api.post_("/api/tasks", {"title": f"Шаг {i}", "project_id": p["id"], "estimate_min": 600})
+    out = api.get_("/api/insights")
+    assert not [r for r in out["recommendations"] if r["code"] == "crunch_week"]
+    forecast = api.get_("/api/plan/forecast")
+    assert forecast["flexible"] == [p["id"]]
+    assert all(w["norms"] <= w["demand"] for w in forecast["weeks"]) and any(w["norms"] for w in forecast["weeks"])

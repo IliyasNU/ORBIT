@@ -38,7 +38,7 @@ export function Agenda({ rows }: { rows: Entry[] }) {
   return (
     <div>
       {past.length > 0 && (
-        <button type="button" onClick={() => setShowPast(!showPast)} className="mb-1 flex h-7 items-center text-sm text-ink-3 hover:text-ink">
+        <button type="button" onClick={() => setShowPast(!showPast)} className="tap mb-1 flex h-7 items-center text-sm text-ink-3 hover:text-ink">
           {showPast ? t.common.showLess : `${t.today.earlier} · ${past.length}`}
         </button>
       )}
@@ -91,7 +91,8 @@ function AgendaRow({ entry: e, now, next }: { entry: Entry; now: Date; next: boo
       <span className={cx('w-23 shrink-0 text-sm tabular-nums', current ? 'font-medium text-sun-ink' : 'text-ink-3')}>{f.range(e.start, e.end)}</span>
       <span className={cx('h-8 w-0.75 shrink-0 rounded-full', e.type === 'event' ? 'bg-hue' : 'shadow-[inset_0_0_0_1px_var(--hue)]', over && 'opacity-40')} />
       <div className="min-w-0 flex-1">
-        <div className={cx('truncate', current && 'font-medium')}>{title}</div>
+        {/* The whole row answers a click; the title is there for the keyboard. */}
+        <button type="button" className={cx('block max-w-full truncate rounded-sm text-left', current && 'font-medium')}>{title}</button>
         {asking ? <DidItHappen block={e.block} /> : <div className="flex min-w-0 items-center gap-1.5 text-sm text-ink-3">
           <span className="truncate">{sub.join(' · ')}</span>
           {e.type === 'event' && e.event.location && <span className="flex max-w-[70%] shrink-0 items-center gap-1 truncate">{sub.length > 0 && '·'}<MapPin size={12} className="shrink-0" />{e.event.location}</span>}

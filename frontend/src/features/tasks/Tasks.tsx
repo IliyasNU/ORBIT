@@ -137,7 +137,7 @@ export default function Tasks() {
         </Section>
       ))}
       {held > 0 && (
-        <button type="button" onClick={() => { setWaiting(true); localStorage.setItem('orbit.tasks.waiting', 'yes') }} className="mt-6 text-sm text-ink-3 hover:text-ink">{t.tasks.heldBack(held)}</button>
+        <button type="button" onClick={() => { setWaiting(true); localStorage.setItem('orbit.tasks.waiting', 'yes') }} className="tap mt-6 text-sm text-ink-3 hover:text-ink">{t.tasks.heldBack(held)}</button>
       )}
       <SelectionBar ids={[...selected]} onClear={() => setSelected(new Set())} />
     </Page>

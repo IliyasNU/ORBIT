@@ -151,7 +151,7 @@ function ColumnView({ project, column: c, index, last, count, edit, adding, onAd
         {renaming ? (
           <NameField value={c.name} label={t.projects.columns.name} onDone={(name) => { setRenaming(false); if (name) edit.rename(c.id, name) }} className="flex-1 font-medium" />
         ) : (
-          <button type="button" title={c.name} onClick={() => setRenaming(true)} className="min-w-0 cursor-text truncate font-medium">{c.name}</button>
+          <button type="button" title={c.name} onClick={() => setRenaming(true)} className="tap min-w-0 cursor-text font-medium"><span className="block truncate">{c.name}</span></button>
         )}
         {!renaming && <span className="text-ink-3 tabular-nums">{count || ''}</span>}
         <span className="flex-1" />

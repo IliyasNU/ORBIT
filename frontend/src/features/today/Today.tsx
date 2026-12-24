@@ -207,10 +207,10 @@ function Decide({ tasks }: { tasks: Task[] }) {
       <p className="-mt-1 mb-1 text-sm text-ink-3">{t.today.decideText}</p>
       {tasks.map((x) => (
         <div key={x.id} data-hue={contextOf(x)?.hue} className="group/row -mx-2 flex min-h-11 items-center gap-x-3 gap-y-1 rounded-lg px-2 hover:bg-hover @max-[520px]:flex-wrap @max-[520px]:py-2">
-          <button type="button" onClick={() => show(x.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left @max-[520px]:basis-full">
+          <button type="button" onClick={() => show(x.id)} className="tap flex min-w-0 flex-1 items-center gap-2 text-left @max-[520px]:basis-full">
             <span className="size-1.5 shrink-0 rounded-full bg-(--hue,var(--ink-4))" /><span className="truncate">{x.title}</span><span className="shrink-0 text-sm text-ink-3">{f.dayShort(x.due_date!)}</span>
           </button>
-          <div className="flex gap-1 @max-[520px]:pl-3.5">
+          <div className="relative flex gap-1 @max-[520px]:pl-3.5">
             <Button size="sm" onClick={() => toggle(x, true)}>{t.today.markDone}</Button>
             <DatePicker value={null} withTime={false} align="end" onChange={(d) => d && update.mutate({ id: x.id, due_date: d })}><Button size="sm" variant="ghost">{t.today.reschedule}</Button></DatePicker>
             <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: x.id, status: 'dropped' })}>{t.today.letGo}</Button>

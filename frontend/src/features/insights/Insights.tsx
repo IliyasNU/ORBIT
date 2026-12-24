@@ -203,7 +203,7 @@ function Ahead({ data, table }: Props) {
   const next = later[0] && (later.length > 1 ? i.crunches(later.length, span(later[0])) : i.crunch(span(later[0]), f.hours(later[0].demand), f.hours(later[0].capacity)))
   const answer = !weeks.some((w) => w.demand > 0) ? null : now ? `${i.now(f.hours(now.demand), f.hours(now.capacity))} ${next ?? i.nowThen}` : (next ?? i.calm)
   return (
-    <Question title={i.question} answer={answer} little={i.little} note={<Link to="/plan?view=term" className="inline-flex items-center gap-1 hover:text-ink">{i.open}<ArrowUpRight size={12} /></Link>}>
+    <Question title={i.question} answer={answer} little={i.little} note={<Link to="/plan?view=term" className="tap inline-flex items-center gap-1 hover:text-ink">{i.open}<ArrowUpRight size={12} /></Link>}>
       {table ? <Table head={[t.insights.plan.week, i.demand, i.capacity, i.deadlines]} rows={weeks.map((w) => [span(w), f.hours(w.demand), f.hours(w.capacity), w.deadlines.length || ''])} />
         : (
           <>

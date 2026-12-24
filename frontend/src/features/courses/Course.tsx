@@ -66,7 +66,7 @@ function Loaded({ detail }: { detail: CourseDetail }) {
     >
       <div data-hue={c.color} className="mx-auto max-w-240">
         <div className="flex items-start gap-3">
-          <Popover trigger={<button type="button" aria-label={t.common.color} className="mt-2 size-4 shrink-0 rounded-full bg-hue outline-offset-3 transition-transform hover:scale-110" />}><div className="w-40"><HueSwatches value={c.color} onChange={(color) => update.mutate({ color })} /></div></Popover>
+          <Popover trigger={<button type="button" aria-label={t.common.color} className="tap mt-2 size-4 shrink-0 rounded-full bg-hue outline-offset-3 transition-transform hover:scale-110" />}><div className="w-40"><HueSwatches value={c.color} onChange={(color) => update.mutate({ color })} /></div></Popover>
           <div className="min-w-0 flex-1">
             <h1 className="contents"><InlineEdit value={c.title} onSave={(title) => update.mutate({ title })} label={t.courses.newHint} className="text-title!" /></h1>
             <p className="text-ink-2">{[c.code, term?.name, week && t.courses.weekOf(...week), c.credits && t.courses.creditsCount(c.credits)].filter(Boolean).join(' · ')}</p>
@@ -222,7 +222,7 @@ function About({ course: c, onSave }: { course: CourseT; onSave: (p: Partial<Cou
       {rows.map(([k, label]) => (
         <div key={k} className="grid min-h-8 grid-cols-[104px_minmax(0,1fr)] items-center text-sm">
           <span className="text-ink-3">{label}</span>
-          <span className="-ml-2.5 flex items-center"><QuietInput value={c[k]} label={label} placeholder={(k === 'short_name' && c.short_hint) || '—'} onSave={(v) => onSave({ [k]: v })} className="text-sm!" />{k === 'short_name' && !c.short_name && c.short_hint && <Button size="sm" variant="ghost" onClick={() => onSave({ short_name: c.short_hint })}>{t.courses.useShort}</Button>}{k === 'email' && c.email && <a href={`mailto:${c.email}`} aria-label={t.courses.email} className="text-ink-3 hover:text-ink"><EnvelopeSimple size={15} /></a>}</span>
+          <span className="-ml-2.5 flex items-center"><QuietInput value={c[k]} label={label} placeholder={(k === 'short_name' && c.short_hint) || '—'} onSave={(v) => onSave({ [k]: v })} className="text-sm!" />{k === 'short_name' && !c.short_name && c.short_hint && <Button size="sm" variant="ghost" onClick={() => onSave({ short_name: c.short_hint })}>{t.courses.useShort}</Button>}{k === 'email' && c.email && <a href={`mailto:${c.email}`} aria-label={t.courses.email} className="tap text-ink-3 hover:text-ink"><EnvelopeSimple size={15} /></a>}</span>
         </div>
       ))}
     </section>

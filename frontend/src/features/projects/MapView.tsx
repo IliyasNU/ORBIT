@@ -427,7 +427,7 @@ function StepMap({ project, milestones, all, filter }: ViewProps) {
                 className={cx('group/band pointer-events-none absolute left-0 top-0 flex items-center gap-1', direction === 'right' ? 'h-10' : 'h-9 w-full bg-canvas/94 pl-4 pr-3')}
               >
                 <button
-                  type="button" title={title} className="pointer-events-auto flex min-w-0 items-center gap-2 text-sm"
+                  type="button" title={title} className="tap pointer-events-auto flex min-w-0 items-center gap-2 text-sm"
                   onClick={(e) => { e.stopPropagation(); const el = frame.current!; const k = direction === 'right' ? Math.min(1, el.clientWidth / (b.to - b.from)) : 1; camera.fly(around(direction === 'right' ? b.from + (el.clientWidth * 0.36) / k : 0, direction === 'right' ? layout.height / 2 : b.from + el.clientHeight * 0.32, k)) }}
                 >
                   {complete && <CheckCircle size={15} weight="fill" className="shrink-0 text-hue" />}

@@ -170,7 +170,7 @@ function Habits({ rows }: { rows: WeekHabit[] }) {
         {rows.map(({ h, w }) => (
           <li key={h.id} data-hue={h.color} className="flex min-h-9 min-w-0 items-center gap-3 touch:min-h-11">
             <span className="grid w-4.5 shrink-0 place-items-center"><OrbitRing size={16} value={Math.min(1, w.done / w.target)} /></span>
-            <Link to={`/goals?habit=${h.id}`} className="min-w-0 truncate hover:underline @max-2xl:flex-1">{h.title}</Link>
+            <Link to={`/goals?habit=${h.id}`} className="tap min-w-0 hover:underline @max-2xl:flex-1"><span className="block truncate">{h.title}</span></Link>
             <span className="-ml-1.5 shrink-0 text-sm text-ink-3 tabular-nums">{t.common.of(w.done, w.target)}</span>
           </li>
         ))}
@@ -278,7 +278,7 @@ function Note({ week, pageId }: { week: string; pageId: string | null }) {
 
 const PageLink = ({ id }: { id: string }) => {
   const t = useT()
-  return <Link to={`/p/${id}`} className="inline-flex items-center gap-1 hover:text-ink">{t.review.openPage}<ArrowUpRight size={12} /></Link>
+  return <Link to={`/p/${id}`} className="tap inline-flex items-center gap-1 hover:text-ink">{t.review.openPage}<ArrowUpRight size={12} /></Link>
 }
 
 function NoteField({ week, pageId, initial }: { week: string; pageId: string | null; initial: string }) {
