@@ -28,11 +28,15 @@ Read this first when continuing the work. Update it at every checkpoint.
 - `frontend` (`npm run check`): types, lint, pure logic
 - `e2e` (`npm test`): twelve journeys against the container image
 - CI runs all three (`.github/workflows/ci.yml`)
+- By hand before 1.0: an independent security review (19 findings) and a first-time user review (22 findings), all fixed;
+  every screen in Russian and English, light and dark, desktop and phone; an account with three years of data (5,000 tasks, 600
+  pages): every request under 250 ms, ticking one of 500 tasks without a noticeable pause on a CPU slowed down four times
 
 ## Known limits
 
 - AI providers and push services were tested against local stand-ins that speak their protocols, not against the real services
 - Scanned PDFs without a text layer are recognised as such and refused; there is no OCR
+- Equations inside Word documents are skipped on import; in pages formulas are LaTeX between dollar signs
 - One process serves everything; several workers are possible (`ORBIT_WORKERS`), the background jobs then run in one of them
 
 ## Ideas for later

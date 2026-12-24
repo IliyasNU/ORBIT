@@ -5,6 +5,12 @@
 Drop in your syllabi, timetable, learning roadmap and project notes, say when you like to work, and get a realistic,
 editable plan for the week and an honest outlook for the whole semester. Russian by default, English included.
 
+![Today: the day as an arc, the schedule and what is due](docs/images/today.webp)
+
+| The week as a proposal | A roadmap as a map | On the phone |
+|---|---|---|
+| ![The week with a proposed plan](docs/images/plan.webp) | ![A learning roadmap in the dark theme](docs/images/roadmap.webp) | <img src="docs/images/phone.webp" alt="Today on the phone" width="200"> |
+
 ## What it does
 
 - **Reads your documents.** PDF, DOCX, XLSX, CSV, ICS, Markdown and plain text become courses, deadlines, grading schemes,
@@ -13,7 +19,7 @@ editable plan for the week and an honest outlook for the whole semester. Russian
   protected time, days are never overfilled, and what does not fit is said plainly. Repairs move only what they must.
 - **Keeps everything connected.** Assignments, exams, project tasks and roadmap steps are the same kind of thing, so progress,
   time and planning work across all of them. Nothing is entered twice.
-- **Pages and databases** with blocks, templates, views, history and live task lists inside documents.
+- **Pages and databases** with blocks, formulas, templates, views, history and live task lists inside documents.
 - **Welcomes you back.** After two weeks away it asks a handful of questions with sensible answers already chosen and builds a
   lighter plan. No red counters, no broken streaks.
 - **Works without AI.** Import, capture, planning and a command mode of the assistant are rule-based. Connect Anthropic, OpenAI
@@ -26,7 +32,8 @@ editable plan for the week and an honest outlook for the whole semester. Russian
 docker compose up -d
 ```
 
-Open http://localhost:8000 and create the first account; after that, sign-up is closed (`ORBIT_SIGNUP` changes this).
+Open http://localhost:8000 and create the first account; after that, sign-up is closed (`ORBIT_SIGNUP` changes this). To look
+around first, take the sample semester that the second step offers (also in Settings → Data); one button removes it again.
 Settings such as port, public address and an optional AI provider go into `.env`, see `.env.example`.
 
 For access from other devices put a reverse proxy with HTTPS in front and set `ORBIT_PUBLIC_URL=https://…`. HTTPS is also

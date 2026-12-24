@@ -30,6 +30,13 @@ plan is a proposal with reasons and a diff. Repairs keep every block that still 
 threatened deadline give way; a full rebuild happens on request. Blocks moved by hand are pinned. Applying is one
 transaction and can be undone.
 
+**On a day or by a day.** "Homework for Friday" is better done before Friday, "call mum on Friday" belongs to Friday. Both are
+tasks: the second has the same start and due date (`work.service.is_on_day`), takes a quarter of an hour unless said otherwise,
+stands on the calendar when it has a time and is placed on its own day when it has none. Capture tells them apart by wording.
+
+**Weekly norms give way.** Protected hours for a project are a wish, not a deadline. They are planned after dated work, shown
+paler in the semester view, and never make a week count as dense.
+
 **Honest capacity.** Days are never filled beyond the chosen focus limit (at most 25 % more under deadline pressure).
 What does not fit is reported with the missing amount and concrete ways out.
 
@@ -41,13 +48,20 @@ there is one adapter for Anthropic and one for any OpenAI-compatible endpoint, w
 how to undo. Text from documents is data, never instructions.
 
 **Documents are read by rules first.** `modules/imports` extracts text and tables, classifies the document and parses it into an
-editable draft with the source line and a confidence for every date. Applying a draft is one change that can be undone. If a
+editable draft with the source line and a confidence for every date. Applying a draft is one change that can be undone; tasks
+that have been done, graded or worked on by then stay. The same document again updates its course and doubles nothing. If a
 model is configured, it reads only documents that left doubts (or on request), and what it returns is checked against the text:
 a line it cannot quote is marked for review.
 
 **Offline means honest.** The service worker keeps the last answers for the day, the week, tasks, courses and pages. Without a
 connection the app opens with them and says how old they are; changes fail at once with a clear message instead of waiting in
 a tab. Page texts are the exception: the editor keeps a local copy until the server has them. Signing out empties the cache.
+
+**One day of a series.** A changed occurrence (`EventException`) stores only what differs, so the rest keeps following when the
+series is moved or renamed. Time, title, place and notes can differ; the rhythm and the kind belong to the series.
+
+**One change at a time.** A second tab, a double click and the background worker would otherwise act on the same state. Endpoints
+that move the plan or a task take the person's lock first (`Turn` in `core/deps.py`, `one_at_a_time` in `core/db.py`).
 
 **Wall-clock deadlines.** `due_date` + `due_time` are what the syllabus says, in the user's timezone. Recurring events keep
 their local time across daylight-saving changes.
@@ -60,8 +74,19 @@ welcome-back flow offers a decision for each passed deadline and rebuilds the pl
 Sessions are opaque tokens in an HttpOnly, SameSite=Lax cookie, stored hashed; passwords use Argon2. Writes are accepted
 only from the same origin. A strict CSP forbids inline scripts. Uploads are typed by content, served as downloads or
 from a small allow-list in a sandbox. Addresses given by users (calendars, AI endpoints, push) may not lead into the
-server's network. AI keys are encrypted at rest and never returned. Every query is scoped to the owner; isolation is
+server's network: `core/outbound.py` looks a name up once, checks every address and connects to exactly that one, with one
+deadline for the whole request. AI keys are encrypted at rest and never returned. Every query is scoped to the owner; isolation is
 tested per module.
+
+What strangers can send is bounded: bodies by size before they are read, repetition rules by what they can expand to, documents
+by the length of their lines and tables, so that the time to read one grows with its size and not faster. A person can keep
+only a few slow jobs running at once (`Slots`). `tests/test_safety.py` holds a case for each of these.
+
+## Long lists
+
+An account of several years holds thousands of tasks. Lists therefore begin with a few screens and grow while one scrolls
+(`lib/growing.tsx`), and rows take the names and colours of courses from one provider (`WithNames` in `app/session.tsx`) that
+changes only when a name does. Rows are memoised: pass them stable functions.
 
 ## Extending
 

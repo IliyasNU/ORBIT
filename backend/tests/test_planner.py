@@ -198,6 +198,17 @@ def test_today_view(api):
     assert [x["id"] for x in api.get_("/api/today")["decide"]] == [ids["hw"]]
 
 
+def test_today_asks_only_what_is_still_open(api):
+    quiz = api.post_("/api/tasks", {"title": "Quiz 1", "kind": "quiz", "due_date": "2027-01-18", "due_time": "09:00"})["id"]
+    reading = api.post_("/api/tasks", {"title": "Глава 4", "kind": "reading", "due_date": "2027-01-17", "estimate_min": 60})["id"]
+    ids = lambda name: [x["id"] for x in api.get_("/api/today")[name]]  # noqa: E731
+    assert ids("due") == [quiz] and ids("decide") == [reading]
+    api.at("2027-01-18T10:40:00+05:00")
+    assert ids("due") == [] and ids("decide") == [quiz, reading], "the quiz is over: nothing to do, but maybe a result to note"
+    api.post_("/api/blocks", {"task_id": reading, "start_at": "2027-01-18T12:00:00+05:00", "end_at": "2027-01-18T13:00:00+05:00"})
+    assert ids("decide") == [quiz], "what has its time today has been decided"
+
+
 def test_forecast_shows_the_term(api):
     workspace(api)
     f = api.get_("/api/plan/forecast")

@@ -18,6 +18,7 @@ physical sense). Nothing decorative.
 6. **Everything has an undo.** Prefer doing it at once with an undo toast over a confirmation dialog. Dialogs only for
    irreversible things.
 7. **Keyboard and touch are equals.** Every action is reachable by keyboard; touch targets are at least 40 px on mobile.
+   A word or a dot that is a button of its own gets the utility `tap`, which widens its area without moving anything.
 
 ## Signature elements
 
@@ -73,8 +74,9 @@ verbs: «Собрать план», «Перенести». Empty states say wha
 ## Components (`src/ui`)
 
 Use these before writing anything new: `Button`, `IconButton`, `Input`, `TextArea`, `Select`, `Menu`, `ContextMenu`,
-`Popover`, `Dialog`, `Sheet`, `Tooltip`, `Segmented`, `Switch`, `Field`, `TaskCheck`, `OrbitRing`, `DatePicker`,
-`TimeField`, `DurationField`, `ColorPicker`, `InlineEdit`, `Empty`, `Skeleton`, `Kbd`, `toast`. Icons: Phosphor, `regular`
+`Combo`, `Popover`, `Dialog`, `Confirm`, `Tooltip`, `Segmented`, `Switch`, `Slider`, `Field`, `TaskCheck`, `OrbitRing`,
+`DatePicker`, `TimeField`, `DurationField`, `HueSwatches`, `IconPicker`, `InlineEdit`, `Markdown`, `Empty`, `Skeleton`, `Kbd`,
+`toast`; `app/SidePanel` is the slot on the right that becomes a sheet on phones. Icons: Phosphor, `regular`
 weight at 16–18 px, `bold` for small signs, `fill` for the active navigation item. Other weights are not built.
 
 ## Checklist for a finished screen

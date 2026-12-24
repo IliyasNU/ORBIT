@@ -208,7 +208,7 @@ function Decide({ tasks }: { tasks: Task[] }) {
       {tasks.map((x) => (
         <div key={x.id} data-hue={contextOf(x)?.hue} className="group/row -mx-2 flex min-h-11 items-center gap-x-3 gap-y-1 rounded-lg px-2 hover:bg-hover @max-[520px]:flex-wrap @max-[520px]:py-2">
           <button type="button" onClick={() => show(x.id)} className="tap flex min-w-0 flex-1 items-center gap-2 text-left @max-[520px]:basis-full">
-            <span className="size-1.5 shrink-0 rounded-full bg-(--hue,var(--ink-4))" /><span className="truncate">{x.title}</span><span className="shrink-0 text-sm text-ink-3">{f.dayShort(x.due_date!)}</span>
+            <span className="size-1.5 shrink-0 rounded-full bg-(--hue,var(--ink-4))" /><span className="truncate">{x.title}</span><span className="shrink-0 text-sm text-ink-3">{f.relativeDay(x.due_date!).toLowerCase()}</span>
           </button>
           <div className="relative flex gap-1 @max-[520px]:pl-3.5">
             <Button size="sm" onClick={() => toggle(x, true)}>{t.today.markDone}</Button>

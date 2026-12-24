@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -13,7 +14,7 @@ from orbit.core.db import live, owned
 from orbit.core.rrules import next_after
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import prefs as user_prefs
-from orbit.modules.calendar.service import calendar_events
+from orbit.modules.calendar.service import FIXED_KINDS, calendar_events
 from orbit.modules.rhythm.models import Habit, HabitLog
 from orbit.modules.work import service as work
 from orbit.modules.work.models import Project, Task
@@ -42,7 +43,14 @@ def today_view(db: Session, user: User, day: date | None = None) -> TodayOut:
         open_tasks.where(Task.due_date >= day, Task.due_date <= day + timedelta(days=1))
         .order_by(Task.due_date, Task.due_time.nulls_last(), Task.priority.desc())
     ).all()
-    decide = db.scalars(open_tasks.where(Task.due_date < day).order_by(Task.due_date.desc()).limit(50)).all()
+    # A quiz of this morning is over and nothing to do any more. What has its time in the plan is decided already.
+    over = [t for t in due if t.due_date == today and _is_over(t, now, tz)]
+    ahead = select(PlanBlock.task_id).where(
+        PlanBlock.user_id == user.id, PlanBlock.status == "planned", PlanBlock.end_at > now, PlanBlock.task_id.is_not(None)
+    )
+    decide = over + list(
+        db.scalars(open_tasks.where(Task.due_date < day, Task.id.not_in(ahead)).order_by(Task.due_date.desc()).limit(50))
+    )
     done = db.scalars(
         live(Task, user.id)
         .where(Task.status == "done", Task.completed_at >= lo, Task.completed_at < hi)
@@ -71,7 +79,7 @@ def today_view(db: Session, user: User, day: date | None = None) -> TodayOut:
         blocks=service.blocks_out(db, user, visible),
         habits=habits_today(db, user, day),
         # An exam or an errand with a time is on the calendar of the day already.
-        due=work.tasks_out(db, user, [t for t in due if t.id not in {e.task_id for e in events}]),
+        due=work.tasks_out(db, user, [t for t in due if t not in over and t.id not in {e.task_id for e in events}]),
         decide=work.tasks_out(db, user, decide),
         done=work.tasks_out(db, user, done),
         unconfirmed=service.blocks_out(db, user, unconfirmed),
@@ -81,6 +89,12 @@ def today_view(db: Session, user: User, day: date | None = None) -> TodayOut:
         status=service.plan_status(db, user),
         focus=service.focus_out(db, user),
     )
+
+
+def _is_over(t: Task, now: datetime, tz: ZoneInfo) -> bool:
+    if t.kind not in FIXED_KINDS or t.due_date is None or t.due_time is None:
+        return False
+    return clock.at(t.due_date, t.due_time, tz) + timedelta(minutes=t.duration_min or 60) <= now
 
 
 def habits_today(db: Session, user: User, day: date) -> list[HabitToday]:
