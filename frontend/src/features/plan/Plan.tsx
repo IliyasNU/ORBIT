@@ -1,4 +1,4 @@
-import { CaretLeft, CaretRight, ClockCounterClockwise, DotsThree, ListPlus, MagicWand, Plus, X } from '@phosphor-icons/react'
+import { CalendarCheck, CaretLeft, CaretRight, ClockCounterClockwise, DotsThree, ListPlus, MagicWand, Plus, X } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { addDays, addMonths, addWeeks, isSameDay, startOfMonth } from 'date-fns'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -14,6 +14,7 @@ import { cx } from '@/lib/cx'
 import { isoDay, isoMoment, startOfWeek, toDate, useFormat } from '@/lib/format'
 import { useHotkeys } from '@/lib/hotkeys'
 import { useToday } from '@/lib/now'
+import { useWidth } from '@/lib/size'
 import { Button, IconButton, Menu, Popover, Segmented, toast, useCompact } from '@/ui'
 import { useOpenTask } from '../tasks/TaskRow'
 import { EventDialog } from './EventDialog'
@@ -32,6 +33,7 @@ export default function Plan() {
   const t = useT()
   const f = useFormat()
   const compact = useCompact()
+  const [box, width] = useWidth()
   const prefs = usePrefs()
   const today = useToday()
   const [params, setParams] = useSearchParams()
@@ -126,6 +128,9 @@ export default function Plan() {
   const title = view === 'day' ? (compact ? f.day(date) : f.full(date)) : view === 'term' ? t.plan.views.term : (compact ? f.monthOnly : f.month)(view === 'week' ? addDays(first, 3) : date)
   const actionLabel = status?.has_plan ? t.plan.repair : t.plan.build
   const views = (compact ? ['day', 'month', 'term'] : ['day', 'week', 'month', 'term']) as View[]
+  // With a task opened beside it, or in a small window, the bar keeps the month and moves the rest into its menu.
+  const tight = !compact && width > 0 && width < 800
+  const small = compact || tight
 
   return (
     <>
@@ -133,14 +138,16 @@ export default function Plan() {
         flush name={t.plan.title} title={<BarTitle>{title}</BarTitle>}
         actions={
           <>
-            {!compact && view !== 'term' && <Pager t={t} onStep={step} onToday={() => go({ date: today })} />}
+            {!compact && view !== 'term' && <Pager t={t} short={tight} onStep={step} onToday={() => go({ date: today })} />}
             <Segmented size="sm" className="mx-1" label={t.plan.title} value={view} onChange={(v) => go({ view: v })} options={views.map((v) => ({ value: v, label: t.plan.views[v] }))} />
-            {!compact && !draft && view !== 'term' && view !== 'month' && <IconButton icon={ListPlus} label={t.plan.unplannedTitle} active={side} onClick={() => setSide(!side)} />}
-            {!compact && <IconButton icon={Plus} label={t.plan.newEvent} shortcut="N" onClick={() => setDialog({})} />}
-            {!draft && !compact && <Button size="sm" variant={status && status.suggestion !== 'none' ? 'primary' : 'secondary'} busy={propose.isPending} onClick={() => build()} className={cx('ml-1 transition-opacity', !status && 'opacity-0')}>{actionLabel}</Button>}
+            {!small && !draft && view !== 'term' && view !== 'month' && <IconButton icon={ListPlus} label={t.plan.unplannedTitle} active={side} onClick={() => setSide(!side)} />}
+            {!small && <IconButton icon={Plus} label={t.plan.newEvent} shortcut="N" onClick={() => setDialog({})} />}
+            {tight && !draft && <IconButton icon={MagicWand} label={actionLabel} active={!!status && status.suggestion !== 'none'} onClick={() => build()} />}
+            {!draft && !small && <Button size="sm" variant={status && status.suggestion !== 'none' ? 'primary' : 'secondary'} busy={propose.isPending} onClick={() => build()} className={cx('ml-1 transition-opacity', !status && 'opacity-0')}>{actionLabel}</Button>}
             <Menu items={[
               compact && { icon: MagicWand, label: actionLabel, onSelect: () => build() },
-              compact && { icon: Plus, label: t.plan.newEvent, onSelect: () => setDialog({}) },
+              tight && view !== 'term' && { icon: CalendarCheck, label: t.dates.today, onSelect: () => go({ date: today }) },
+              small && { icon: Plus, label: t.plan.newEvent, onSelect: () => setDialog({}) },
               { icon: ClockCounterClockwise, label: t.plan.rebuild, onSelect: () => build(true) },
             ]}
             ><IconButton icon={DotsThree} weight="bold" label={t.common.more} /></Menu>
@@ -149,7 +156,7 @@ export default function Plan() {
       >
         {wantedProposal && !draft && <Applied id={wantedProposal} onClose={closeApplied} />}
         {compact && view === 'day' && <DayStrip date={date} onPick={(d) => go({ date: d })} />}
-        <div className="flex min-h-0 flex-1">
+        <div ref={box} className="flex min-h-0 flex-1">
           {view === 'term' ? <TermView onWeek={(d) => go({ view: compact ? 'day' : 'week', date: d })} /> : view === 'month' ? (
             <MonthView first={first} month={date} events={events} tasks={tasks} onDay={(d) => go({ view: 'day', date: d })} onTask={show} />
           ) : (
@@ -159,12 +166,12 @@ export default function Plan() {
               allDay={(day) => <AllDay day={day} events={events} tasks={tasks} onTask={show} />}
             />
           )}
-          {side && !draft && !compact && (view === 'week' || view === 'day') && <Waiting tasks={waiting} onClose={() => setSide(false)} onDrag={(task, hue, e) => grid.current?.startTaskDrag(task, hue, e)} />}
+          {side && !draft && !small && (view === 'week' || view === 'day') && <Waiting tasks={waiting} onClose={() => setSide(false)} onDrag={(task, hue, e) => grid.current?.startTaskDrag(task, hue, e)} />}
         </div>
       </Page>
       {draft && !openTask && view !== 'term' && <ProposalPanel proposal={draft} />}
       <Popover
-        key={picked?.item.key} open={!!picked} onOpenChange={(o) => !o && setPicked(null)} side="right" align="start" className="p-0"
+        key={picked?.item.key} open={!!picked} onOpenChange={(o) => !o && setPicked(null)} side={beside(picked?.el) ? 'right' : 'bottom'} align="start" className="p-0"
         anchor={<span className="fixed" style={anchor(picked?.el)} />}
       >
         {picked && (
@@ -185,9 +192,16 @@ export default function Plan() {
   )
 }
 
+const CARD = 320
+/** In a narrow column the card stands next to what was picked. Where a block takes the whole width, on a phone or in the view of one day, there is no "next to". */
+const beside = (el?: HTMLElement) => {
+  const r = el?.getBoundingClientRect()
+  return !r || window.innerWidth - r.right > CARD || r.left > CARD
+}
 const anchor = (el?: HTMLElement) => {
   const r = el?.getBoundingClientRect()
-  return r ? { left: r.left, top: r.top, width: r.width, height: r.height, pointerEvents: 'none' as const } : { display: 'none' }
+  // Below a block of several hours the card could end up outside of the screen, so it opens right under its first lines.
+  return r ? { left: r.left, top: r.top, width: r.width, height: beside(el) ? r.height : Math.min(r.height, 52), pointerEvents: 'none' as const } : { display: 'none' }
 }
 function roundHour(day: Date) {
   const now = new Date()
@@ -212,11 +226,11 @@ function Applied({ id, onClose }: { id: string; onClose: () => void }) {
   )
 }
 
-function Pager({ t, onStep, onToday }: { t: ReturnType<typeof useT>; onStep: (n: number) => void; onToday: () => void }) {
+function Pager({ t, short, onStep, onToday }: { t: ReturnType<typeof useT>; short: boolean; onStep: (n: number) => void; onToday: () => void }) {
   return (
     <div className="flex items-center">
       <IconButton icon={CaretLeft} label={t.plan.prev} shortcut="←" onClick={() => onStep(-1)} />
-      <Button size="sm" variant="ghost" onClick={onToday}>{t.dates.today}</Button>
+      {!short && <Button size="sm" variant="ghost" onClick={onToday}>{t.dates.today}</Button>}
       <IconButton icon={CaretRight} label={t.plan.next} shortcut="→" onClick={() => onStep(1)} />
     </div>
   )

@@ -97,7 +97,7 @@ export function Review({ items, onChange, flush }: { items: ImportItem[]; onChan
                 <I size={20} className={cx('shrink-0', failed ? 'text-ink-4' : 'text-ink-2')} />
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-2"><span className={cx('truncate font-medium', failed && 'text-ink-2')}>{titleOf(item)}</span></div>
-                  <div className="truncate text-sm text-ink-3">
+                  <div className="text-sm text-ink-3 max-sm:line-clamp-2 sm:truncate">
                     {doubts > 0 && <span className="text-sun-ink sm:hidden">{t.imports.check(doubts)} · </span>}
                     {failed ? errorText(new ApiError(item.error ?? 'unreadable_file', 422)) : facts.length ? facts.join(' · ') : item.draft?.kind === 'notes' ? item.name : t.imports.nothing}
                   </div>

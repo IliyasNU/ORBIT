@@ -122,7 +122,7 @@ function Details({ task, onClose }: { task: Task; onClose: () => void }) {
             <div className="-ml-2 flex items-center gap-2">
               <DurationField
                 value={task.estimate_min} label={t.tasks.estimate} placeholder={t.tasks.estimateAuto(f.duration(task.expected_min))} onChange={(v) => patch({ estimate_min: v })}
-                className="w-36 px-2! shadow-none! hover:bg-hover focus:bg-transparent focus:shadow-[inset_0_0_0_1.5px_var(--ink)]!"
+                className="w-36 px-2! shadow-none! touch:w-44 hover:bg-hover focus:bg-transparent focus:shadow-[inset_0_0_0_1.5px_var(--ink)]!"
               />
               {task.spent_min > 0 && <span className="text-sm text-ink-3">{t.tasks.spent.toLowerCase()} {f.duration(task.spent_min)}</span>}
             </div>
