@@ -23,12 +23,14 @@ Read this first when continuing the work. Update it at every checkpoint.
 
 ## How it is checked
 
-- `backend/tests` (`uv run pytest -n 4`): behaviour through HTTP; randomised invariants of the scheduler; isolation of
-  accounts for every address (`test_isolation.py`); migrations against models; translations of every code
+- `backend/tests` (`uv run pytest -n 4`): behaviour through HTTP; randomised invariants of the scheduler, of changes to a series of
+  events (`test_calendar_random.py`) and of undo (`test_undo_random.py`; `ORBIT_SEEDS=300` tries more); isolation of accounts for
+  every address (`test_isolation.py`); migrations against models and on data of the first days; translations of every code
 - `frontend` (`npm run check`): types, lint, pure logic
 - `e2e` (`npm test`): twelve journeys against the container image
 - CI runs all three (`.github/workflows/ci.yml`)
-- By hand before 1.0: an independent security review (19 findings) and a first-time user review (22 findings), all fixed;
+- By hand before 1.0: independent reviews of security (19 findings), of the first use (22) and twice of the latest changes (14 and
+  12), all fixed; the image upgraded on a server with data;
   every screen in Russian and English, light and dark, desktop and phone; an account with three years of data (5,000 tasks, 600
   pages): every request under 250 ms, ticking one of 500 tasks without a noticeable pause on a CPU slowed down four times
 

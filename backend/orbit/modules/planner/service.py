@@ -19,7 +19,7 @@ from orbit.modules.rhythm.models import Habit, HabitLog
 from orbit.modules.study.models import Course
 from orbit.modules.work import service as work
 from orbit.modules.work.models import Project, Task
-from orbit.modules.work.schemas import ReopenIn
+from orbit.modules.work.schemas import ReopenIn, StoppedTimer
 from orbit.planning import engine
 
 from .inputs import Inputs, build_rules, collect
@@ -470,9 +470,9 @@ def complete_block(db: Session, user: User, block: PlanBlock, minutes: int | Non
         timer = work.running_timer(db, user)
         if task and timer and timer.task_id == task.id:
             # A timer that is running for this work knows better than the plan how long it took.
+            if undo:
+                undo.timer = StoppedTimer(id=timer.id, task_id=task.id, block_id=timer.block_id, started_at=timer.started_at)
             counted = work.stop_timer(db, timer, minutes)
-            if undo and counted:
-                undo.timer = counted.id
         elif task or block.habit_id:
             counted = work.count_block(db, user, block, end)
         block.status = "done"

@@ -98,7 +98,7 @@ def bulk_delete_tasks(body: BulkIds, user: Me, db: Db) -> DeletedOut:
 
 @router.post("/tasks/restore")
 def restore_tasks(body: RestoreIn, user: Me, db: Db) -> list[TaskOut]:
-    rows = service.restore_tasks(db, user, body.ids, body.blocks)
+    rows = service.restore_tasks(db, user, body)
     db.commit()
     return service.tasks_out(db, user, rows)
 

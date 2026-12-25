@@ -67,7 +67,8 @@ has none. `tests/test_calendar_random.py` tries random series and changes agains
 
 **Undo is an answer that goes back.** Finishing a task also counts time, frees planned blocks, stops a timer, closes subtasks and
 brings the next occurrence. The answer lists all of it in `undo`, and `reopen` takes that object as it is; deleting and restoring
-work the same way. What somebody has worked with in the meantime stays.
+work the same way. What somebody has worked with in the meantime stays. `tests/test_undo_random.py` tries random actions: afterwards
+tasks, planned and counted time, reminders and the timer have to be exactly as before.
 
 **One change at a time.** A second tab, a double click and the background worker would otherwise act on the same state. Endpoints
 that move the plan or a task take the person's lock first (`Turn` in `core/deps.py`, `one_at_a_time` in `core/db.py`).

@@ -3859,9 +3859,10 @@ export interface components {
          */
         DeletedOut: {
             /** Blocks */
-            blocks: components["schemas"]["FreedBlock"][];
+            blocks: components["schemas"]["ReleasedBlock"][];
             /** Ids */
             ids: string[];
+            timer: components["schemas"]["StoppedTimer"] | null;
         };
         /** DoneEvent */
         DoneEvent: {
@@ -4310,26 +4311,6 @@ export interface components {
             until: string;
             /** Weeks */
             weeks: components["schemas"]["WeekLoadOut"][];
-        };
-        /** FreedBlock */
-        FreedBlock: {
-            /**
-             * End At
-             * Format: date-time
-             */
-            end_at: string;
-            /** Pinned */
-            pinned: boolean;
-            /**
-             * Start At
-             * Format: date-time
-             */
-            start_at: string;
-            /**
-             * Task Id
-             * Format: uuid
-             */
-            task_id: string;
         };
         /** GoalIn */
         GoalIn: {
@@ -6571,20 +6552,37 @@ export interface components {
             /** Timezone */
             timezone?: string | null;
         };
-        /** ReleasedBlock */
+        /**
+         * ReleasedBlock
+         * @description Planned time that was given up. It returns as the same block: the plan it came from still knows it by its id.
+         */
         ReleasedBlock: {
             /**
              * End At
              * Format: date-time
              */
             end_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Pinned */
             pinned: boolean;
+            /** Reasons */
+            reasons?: {
+                [key: string]: unknown;
+            }[];
             /**
              * Start At
              * Format: date-time
              */
             start_at: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
         };
         /**
          * ReminderIn
@@ -6692,11 +6690,7 @@ export interface components {
              * @description Subtasks that were still open and went with it
              */
             subtasks?: string[];
-            /**
-             * Timer
-             * @description Running timer that was stopped
-             */
-            timer?: string | null;
+            timer?: components["schemas"]["StoppedTimer"] | null;
         };
         /** ReorderIn */
         ReorderIn: {
@@ -6738,9 +6732,10 @@ export interface components {
         /** RestoreIn */
         RestoreIn: {
             /** Blocks */
-            blocks?: components["schemas"]["FreedBlock"][];
+            blocks?: components["schemas"]["ReleasedBlock"][];
             /** Ids */
             ids: string[];
+            timer?: components["schemas"]["StoppedTimer"] | null;
         };
         /** Restored */
         Restored: {
@@ -7210,6 +7205,29 @@ export interface components {
             resources?: components["schemas"]["ResourceDraft"][];
             /** Title */
             title: string;
+        };
+        /**
+         * StoppedTimer
+         * @description A timer that ended together with its task, and what is needed to let it go on.
+         */
+        StoppedTimer: {
+            /** Block Id */
+            block_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
         };
         /** StorageUsage */
         StorageUsage: {

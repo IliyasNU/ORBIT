@@ -26,10 +26,11 @@ from .models import Milestone, Project, Task, TaskDependency
 from .schemas import (
     CompletionOut,
     DeletedOut,
-    FreedBlock,
     ProjectOut,
     ReleasedBlock,
     ReopenIn,
+    RestoreIn,
+    StoppedTimer,
     TaskOut,
 )
 
@@ -297,7 +298,7 @@ class Finished:
     follow_up: Task | None = None
     released: list[PlanBlock] = field(default_factory=list)
     counted: list[PlanBlock] = field(default_factory=list)
-    timer: TimeEntry | None = None
+    timer: StoppedTimer | None = None
 
 
 def finish_task(
@@ -316,12 +317,7 @@ def finish_task(
     task.completed_at = now
     _sync_context(db, task)
 
-    if (timer := running_timer(db, user)) and timer.task_id == task.id:
-        block = db.get(PlanBlock, timer.block_id) if timer.block_id else None
-        planned = block is not None and block.status == "planned"
-        out.timer = stop_timer(db, timer)
-        if block and planned and out.timer:
-            out.counted.append(block)
+    out.timer = _end_timer_of(db, user, {task.id})
     blocks = db.scalars(
         select(PlanBlock).where(
             PlanBlock.task_id == task.id, PlanBlock.status == "planned", PlanBlock.end_at > today_start
@@ -408,11 +404,11 @@ def complete(db: Session, user: User, task: Task, status: str = "done", repeat: 
         unblocked=_newly_available(db, user, task.id) if status == "done" else [],
         undo=ReopenIn(
             status=before,
-            restore=[ReleasedBlock(start_at=b.start_at, end_at=b.end_at, pinned=b.pinned) for b in out.released],
+            restore=[ReleasedBlock.model_validate(b) for b in out.released],
             remove_task_id=out.follow_up.id if out.follow_up else None,
             subtasks=steps,
             blocks=[b.id for b in out.counted],
-            timer=out.timer.id if out.timer else None,
+            timer=out.timer,
         ),
     )
 
@@ -437,13 +433,10 @@ def reopen(db: Session, user: User, task: Task, undo: ReopenIn) -> Task:
     for sub in db.scalars(live(Task, user.id).where(Task.parent_id == task.id, Task.id.in_(undo.subtasks))):
         sub.status, sub.completed_at = "todo", None
     _sync_context(db, task)
-    for b in undo.restore:
-        if b.end_at > b.start_at:
-            db.add(PlanBlock(user_id=user.id, task_id=task.id, start_at=b.start_at, end_at=b.end_at, pinned=b.pinned))
-    timer = db.get(TimeEntry, undo.timer) if undo.timer else None
-    if timer and timer.task_id == task.id and timer.source == "focus" and running_timer(db, user) is None:
-        timer.ended_at, timer.minutes = None, 0
+    _plan_again(db, user, undo.restore, {task.id})
     uncount(db, db.scalars(select(PlanBlock).where(PlanBlock.id.in_(undo.blocks), PlanBlock.task_id == task.id, PlanBlock.status == "done")).all())
+    if undo.timer:
+        resume_timer(db, user, undo.timer, {task.id})
     refresh_spent(db, task.id)
     if undo.remove_task_id:
         extra = db.get(Task, undo.remove_task_id)
@@ -459,6 +452,13 @@ def untouched(db: Session, follow_up: Task) -> bool:
     return follow_up.status in OPEN and all(t.created_at == t.updated_at == follow_up.created_at for t in (follow_up, *steps))
 
 
+def _plan_again(db: Session, user: User, blocks: Iterable[ReleasedBlock], tasks: set[uuid.UUID]) -> None:
+    for b in blocks:
+        if b.task_id in tasks and b.end_at > b.start_at and db.get(PlanBlock, b.id) is None:
+            db.add(PlanBlock(user_id=user.id, **b.model_dump()))
+    db.flush()
+
+
 def uncount(db: Session, blocks: Iterable[PlanBlock]) -> None:
     """Blocks that were counted as work are planned time again."""
     for b in blocks:
@@ -471,7 +471,8 @@ def delete_tasks(db: Session, user: User, tasks: Iterable[Task]) -> DeletedOut:
     """Move tasks and their subtasks to the trash and free their planned time."""
     now = clock.now()
     ids: list[uuid.UUID] = []
-    freed: list[FreedBlock] = []
+    freed: list[ReleasedBlock] = []
+    timer: StoppedTimer | None = None
     queue = list(tasks)
     while queue:
         t = queue.pop()
@@ -481,25 +482,23 @@ def delete_tasks(db: Session, user: User, tasks: Iterable[Task]) -> DeletedOut:
         ids.append(t.id)
         queue += db.scalars(live(Task, user.id).where(Task.parent_id == t.id)).all()
     if ids:
-        if (timer := running_timer(db, user)) and timer.task_id in ids:
-            stop_timer(db, timer)
+        timer = _end_timer_of(db, user, set(ids))
         # Also the block of this morning: nobody wants to be asked how the work on a deleted task went.
         for b in db.scalars(select(PlanBlock).where(PlanBlock.task_id.in_(ids), PlanBlock.status == "planned")).all():
-            if b.task_id:
-                freed.append(FreedBlock(task_id=b.task_id, start_at=b.start_at, end_at=b.end_at, pinned=b.pinned))
+            freed.append(ReleasedBlock.model_validate(b))
             db.delete(b)
     db.flush()
-    return DeletedOut(ids=ids, blocks=freed)
+    return DeletedOut(ids=ids, blocks=freed, timer=timer)
 
 
-def restore_tasks(db: Session, user: User, ids: Iterable[uuid.UUID], blocks: Iterable[FreedBlock] = ()) -> list[Task]:
-    rows = list(db.scalars(select(Task).where(Task.user_id == user.id, Task.id.in_(list(ids)))))
+def restore_tasks(db: Session, user: User, gone: RestoreIn) -> list[Task]:
+    rows = list(db.scalars(select(Task).where(Task.user_id == user.id, Task.id.in_(gone.ids))))
     back = {t.id for t in rows if t.deleted_at is not None}
     for t in rows:
         t.deleted_at = None
-    for b in blocks:
-        if b.task_id in back and b.end_at > b.start_at:
-            db.add(PlanBlock(user_id=user.id, task_id=b.task_id, start_at=b.start_at, end_at=b.end_at, pinned=b.pinned))
+    _plan_again(db, user, gone.blocks, back)
+    if gone.timer:
+        resume_timer(db, user, gone.timer, back)
     db.flush()
     return rows
 
@@ -581,6 +580,35 @@ def stop_timer(db: Session, entry: TimeEntry, minutes: int | None = None) -> Tim
     if entry.task_id:
         refresh_spent(db, entry.task_id)
     return entry
+
+
+def _end_timer_of(db: Session, user: User, tasks: set[uuid.UUID]) -> StoppedTimer | None:
+    """A timer ends with its task."""
+    timer = running_timer(db, user)
+    if timer is None or timer.task_id not in tasks:
+        return None
+    was = StoppedTimer(id=timer.id, task_id=timer.task_id, block_id=timer.block_id, started_at=timer.started_at)
+    stop_timer(db, timer)
+    return was
+
+
+def resume_timer(db: Session, user: User, was: StoppedTimer, tasks: set[uuid.UUID]) -> None:
+    """Let a timer go on as if it had never been stopped, unless another one is running by now."""
+    if was.task_id not in tasks or running_timer(db, user) is not None:
+        return
+    entry = db.get(TimeEntry, was.id)
+    block = db.get(PlanBlock, was.block_id) if was.block_id else None
+    block = block if block and block.task_id == was.task_id else None
+    if entry is None:  # it had only just begun, so nothing was written down
+        entry = TimeEntry(id=was.id, user_id=user.id, task_id=was.task_id, started_at=min(was.started_at, clock.now()), source="focus")
+        db.add(entry)
+    elif entry.task_id != was.task_id or entry.source != "focus":
+        return
+    entry.ended_at, entry.minutes, entry.block_id = None, 0, block.id if block else None
+    if block and block.status == "done":
+        block.status = "planned"
+    db.flush()
+    refresh_spent(db, was.task_id)
 
 
 def refresh_spent(db: Session, task_id: uuid.UUID) -> None:

@@ -2,9 +2,17 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime, time
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from orbit.core.colors import Color
 from orbit.core.rrules import valid_rrule
@@ -121,9 +129,24 @@ class TaskOut(BaseModel):
 
 
 class ReleasedBlock(BaseModel):
-    start_at: datetime
-    end_at: datetime
+    """Planned time that was given up. It returns as the same block: the plan it came from still knows it by its id."""
+
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    task_id: uuid.UUID
+    start_at: AwareDatetime
+    end_at: AwareDatetime
     pinned: bool
+    reasons: list[dict[str, Any]] = Field(default_factory=list, max_length=30)
+
+
+class StoppedTimer(BaseModel):
+    """A timer that ended together with its task, and what is needed to let it go on."""
+
+    id: uuid.UUID
+    task_id: uuid.UUID
+    block_id: uuid.UUID | None
+    started_at: AwareDatetime
 
 
 class ReopenIn(BaseModel):
@@ -134,7 +157,7 @@ class ReopenIn(BaseModel):
     remove_task_id: uuid.UUID | None = Field(None, description="Next occurrence that appeared; it stays if somebody has worked with it")
     subtasks: list[uuid.UUID] = Field(default_factory=list, max_length=500, description="Subtasks that were still open and went with it")
     blocks: list[uuid.UUID] = Field(default_factory=list, max_length=200, description="Planned time that was counted as work")
-    timer: uuid.UUID | None = Field(None, description="Running timer that was stopped")
+    timer: StoppedTimer | None = None
 
 
 class FinishIn(BaseModel):
@@ -159,19 +182,17 @@ class BulkIds(BaseModel):
     ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
 
 
-class FreedBlock(ReleasedBlock):
-    task_id: uuid.UUID
-
-
 class DeletedOut(BaseModel):
     """What has gone to the trash. Sent back as it is, it returns completely, with its place in the plan."""
 
     ids: list[uuid.UUID]
-    blocks: list[FreedBlock]
+    blocks: list[ReleasedBlock]
+    timer: StoppedTimer | None
 
 
 class RestoreIn(BulkIds):
-    blocks: list[FreedBlock] = Field(default_factory=list, max_length=2000)
+    blocks: list[ReleasedBlock] = Field(default_factory=list, max_length=2000)
+    timer: StoppedTimer | None = None
 
 
 class ReorderIn(BaseModel):
