@@ -10,9 +10,11 @@ from orbit.core import clock
 from orbit.core.db import check_ref, live, owned
 from orbit.core.deps import Db, Me
 from orbit.core.errors import NotFound, OrbitError
+from orbit.core.rrules import occurs
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import prefs as user_prefs
 from orbit.modules.areas.models import Area
+from orbit.modules.notifications import reminders
 from orbit.modules.study.models import Course
 from orbit.modules.work.models import Project
 
@@ -56,6 +58,16 @@ def create_event(body: EventIn, user: Me, db: Db) -> EventOut:
     return service._instance(event, event.start_at, event.end_at, event.start_at, None, False)
 
 
+def _day(event: Event, occurrence: datetime | None) -> datetime:
+    """The day of a series that is meant. After a change in another window there may be no such day, and nothing must be written for it."""
+    if occurrence is None or not event.rrule:
+        return event.start_at
+    at = as_utc(occurrence)
+    if not occurs(event.rrule, event.start_at, event.timezone, at):
+        raise NotFound("events")
+    return at
+
+
 @router.patch("/events/{event_id}")
 def update_event(
     event_id: uuid.UUID, body: EventPatch, user: Me, db: Db, scope: Scope = "all", occurrence: datetime | None = None
@@ -65,13 +77,14 @@ def update_event(
     _check(db, user, data)
     if "title" in data and not data["title"]:
         raise OrbitError("validation", status=422)
-    at = as_utc(occurrence) if occurrence and event.rrule else event.start_at
+    at, whole = _day(event, occurrence), event
     if event.rrule and scope == "this":
         out = service.edit_day(db, event, at, data)
     else:
         if event.rrule and scope == "following" and at > event.start_at:
             event = service.split_series(db, user, event, at)
         out = service.edit_series(db, event, at, data)
+    reminders.follow_event(db, user, event, whole)
     db.commit()
     return out
 
@@ -81,7 +94,7 @@ def delete_event(
     event_id: uuid.UUID, user: Me, db: Db, scope: Scope = "all", occurrence: datetime | None = None
 ) -> None:
     event = _editable(owned(db, Event, event_id, user.id))
-    at = as_utc(occurrence) if occurrence else event.start_at
+    at = _day(event, occurrence)
     if event.rrule and scope == "this":
         x = db.scalar(
             select(EventException).where(EventException.event_id == event.id, EventException.original_start == at)

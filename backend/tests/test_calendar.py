@@ -166,6 +166,29 @@ def test_a_class_moved_out_of_its_series_is_still_there(api):
     assert starts(span(api, "2027-01-01", "2027-03-01")) == ["2027-01-06T05:00"]
 
 
+def test_a_series_that_is_divided_is_announced_in_both_halves(api):
+    e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO")
+    url = f"/api/events/{e['id']}"
+    api.post_("/api/reminders", {"event_id": e["id"], "before_min": 15})
+    out = api.patch_(url, {"start_at": "2027-02-01T12:00:00+05:00"}, params={"scope": "following", "occurrence": "2027-02-01T05:00:00Z"})
+    times = {r["event_id"]: r["remind_at"][:16] for r in api.get_("/api/reminders")}
+    assert times == {e["id"]: "2027-01-18T04:45", out["id"]: "2027-02-01T06:45"}
+    api.patch_(url, {"start_at": "2027-01-18T09:00:00+05:00"}, params={"scope": "all", "occurrence": "2027-01-18T05:00:00Z"})
+    assert {r["event_id"]: r["remind_at"][:16] for r in api.get_("/api/reminders")}[e["id"]] == "2027-01-18T03:45", "and it moves at once"
+
+
+def test_a_day_that_is_not_there_any_more(api):
+    """Another window has moved the series by two hours. A change meant for the old time is refused instead of vanishing."""
+    e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO")
+    url, stale = f"/api/events/{e['id']}", {"scope": "this", "occurrence": "2027-01-25T05:00:00Z"}
+    api.patch_(url, {"start_at": "2027-01-18T12:00:00+05:00"})
+    assert api.patch(url, json={"notes": "Тест"}, params=stale).status_code == 404
+    assert api.delete(url, params=stale).status_code == 404
+    api.delete_(url, params={**stale, "occurrence": "2027-01-25T07:00:00Z"})
+    api.delete_(url, params={**stale, "occurrence": "2027-01-25T07:00:00Z"})
+    assert starts(span(api, "2027-01-18", "2027-02-02")) == ["2027-01-18T07:00", "2027-02-01T07:00"]
+
+
 def test_undo_brings_a_changed_day_back_as_it_was(api):
     e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO")
     url, day = f"/api/events/{e['id']}", {"occurrence": "2027-01-25T05:00:00Z"}
