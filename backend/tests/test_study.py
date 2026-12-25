@@ -82,3 +82,21 @@ def test_work_whose_date_has_passed_is_not_the_next_thing(api):
     assert facts() == [("Тест", 1)], "it is still going on"
     api.at("2027-01-18T18:00:00+05:00")
     assert facts() == [("Лаба 2", 2)]
+
+
+def test_a_course_shows_the_classes_that_are_still_to_come(api):
+    c = api.post_("/api/courses", {"title": "Физика"})
+    lecture = {"title": "Физика", "kind": "class", "course_id": c["id"], "rrule": "FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270228T185959Z",
+               "start_at": "2027-01-18T10:00:00+05:00", "end_at": "2027-01-18T11:15:00+05:00"}  # fmt: skip
+    e = api.post_("/api/events", lecture)
+    api.at("2027-02-03T09:00:00+05:00")
+    [k] = api.get_(f"/api/courses/{c['id']}")["classes"]
+    assert (k["weekdays"], k["next_at"][:16], k["begins"]) == ([1, 3], "2027-02-03T05:00", None)
+    # In the middle of the term the lectures move to the afternoon: until then both times are there, afterwards only the new one.
+    api.patch_(f"/api/events/{e['id']}?scope=following&occurrence=2027-02-15T05:00:00Z", {"start_at": "2027-02-15T15:00:00+05:00"})
+    rows = api.get_(f"/api/courses/{c['id']}")["classes"]
+    assert [(k["start"], k["begins"], k["next_at"][:10]) for k in rows] == [("10:00", None, "2027-02-03"), ("15:00", "2027-02-15", "2027-02-15")]
+    api.at("2027-02-16T09:00:00+05:00")
+    assert [k["start"] for k in api.get_(f"/api/courses/{c['id']}")["classes"]] == ["15:00"]
+    api.at("2027-03-02T09:00:00+05:00")
+    assert api.get_(f"/api/courses/{c['id']}")["classes"], "a course that is over still says when it was"

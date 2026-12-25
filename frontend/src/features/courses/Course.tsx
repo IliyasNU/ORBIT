@@ -151,9 +151,9 @@ function Classes({ detail }: { detail: CourseDetail }) {
       <div className="mb-1 flex min-h-8 items-center justify-between"><h2 className="text-section">{t.courses.classes}</h2><IconButton icon={Plus} size="sm" label={t.courses.addClass} onClick={() => setAdding(true)} /></div>
       {!detail.classes.length && <p className="text-ink-3">{t.courses.noClasses}</p>}
       {detail.classes.map((k) => (
-        <button key={k.id} type="button" onClick={() => nav(`/plan?date=${isoDay(today)}`)} className="-mx-2 flex w-[calc(100%+16px)] items-start gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-hover">
+        <button key={k.id} type="button" onClick={() => nav(k.next_at ? `/plan?date=${isoDay(new Date(k.next_at))}&event=${k.id}` : `/plan?date=${k.begins ?? isoDay(today)}`)} className="-mx-2 flex w-[calc(100%+16px)] items-start gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-hover">
           <span className="w-16 shrink-0 font-medium">{k.weekdays.map((d) => f.weekdayShort(new Date(2024, 0, d))).join(', ')}</span>
-          <span className="min-w-0 flex-1"><span className="tabular-nums">{k.start}–{k.end}</span><span className="flex min-w-0 items-center gap-1 text-sm text-ink-3">{k.title !== c.title && <span className="min-w-0 truncate">{splitTitle(k.title, { title: c.title, name: c.title })[1] ?? k.title}</span>}{k.location && <span className="flex shrink-0 items-center gap-1"><MapPin size={12} />{k.location}</span>}</span></span>
+          <span className="min-w-0 flex-1"><span className="tabular-nums">{k.start}–{k.end}</span>{k.begins && detail.classes.some((x) => !x.begins) && <span className="text-sm text-ink-3"> · {t.courses.classFrom(f.dayShort(k.begins))}</span>}<span className="flex min-w-0 items-center gap-1 text-sm text-ink-3">{k.title !== c.title && <span className="min-w-0 truncate">{splitTitle(k.title, { title: c.title, name: c.title })[1] ?? k.title}</span>}{k.location && <span className="flex shrink-0 items-center gap-1"><MapPin size={12} />{k.location}</span>}</span></span>
         </button>
       ))}
       {adding && <EventDialog course={c.id} title={c.title} onClose={() => setAdding(false)} />}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter
 from sqlalchemy import select
@@ -11,6 +12,7 @@ from orbit.core.deps import Db, Me
 from orbit.core.errors import OrbitError
 from orbit.modules.areas.models import Area
 from orbit.modules.calendar.models import Event
+from orbit.modules.calendar.service import expand
 from orbit.modules.files.models import File
 from orbit.modules.pages.models import Page
 from orbit.modules.rhythm.models import Goal
@@ -111,24 +113,34 @@ def get_course(course_id: uuid.UUID, user: Me, db: Db) -> CourseDetail:
     materials = db.scalars(
         select(Material).where(Material.course_id == course.id).order_by(Material.position, Material.created_at)
     )
+    now = clock.now()
     events = db.scalars(
         live(Event, user.id).where(Event.course_id == course.id, Event.rrule.is_not(None)).order_by(Event.start_at)
-    )
+    ).all()
+    # Of a series that was divided in the middle of a term the first half is over. A course that is over still shows its classes.
+    events = [e for e in events if e.until is None or e.until > now] or events
+    ahead: dict[uuid.UUID, datetime] = {}
+    for x in expand(db, user, now, now + timedelta(days=35)) if events else ():
+        if x.start_at > now:
+            ahead.setdefault(x.id, x.start_at)
     return CourseDetail(
         course=service.courses_out(db, user, [course])[0],
         tasks=work.tasks_out(db, user, tasks),
         materials=[MaterialOut.model_validate(m) for m in materials],
-        classes=[_series(e) for e in events],
+        classes=sorted((_series(e, now, ahead.get(e.id)) for e in events), key=lambda c: (c.weekdays[0], c.start)),
     )
 
 
-def _series(e: Event) -> ClassSeries:
+def _series(e: Event, now: datetime, following: datetime | None) -> ClassSeries:
     tz = clock.zone(e.timezone)
+    first = e.start_at.astimezone(tz).date()
     days = {"MO": 1, "TU": 2, "WE": 3, "TH": 4, "FR": 5, "SA": 6, "SU": 7}
     by = next((p[6:].split(",") for p in (e.rrule or "").split(";") if p.startswith("BYDAY=")), [])
     weekdays = [days[d[-2:]] for d in by if d[-2:] in days] or [e.start_at.astimezone(tz).isoweekday()]
     return ClassSeries(
         id=e.id,
+        next_at=following,
+        begins=first if first > now.astimezone(tz).date() else None,
         title=e.title,
         weekdays=weekdays,
         start=e.start_at.astimezone(tz).strftime("%H:%M"),

@@ -96,7 +96,9 @@ export default function Plan() {
   const wanted = params.get('event')
   useEffect(() => {
     if (!wanted) return
-    const item = items.find((i) => i.event?.id === wanted)
+    // A class on two days a week is the same event twice, and the link means the one of its date.
+    const mine = items.filter((i) => i.event?.id === wanted)
+    const item = mine.find((i) => isSameDay(i.start, date)) ?? mine[0]
     const el = item && document.querySelector<HTMLElement>(`[data-item="${CSS.escape(item.key)}"]`)
     if (item && el) { el.scrollIntoView({ block: 'center' }); setPicked({ item, el }) }
   }, [wanted, items])

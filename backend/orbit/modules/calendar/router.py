@@ -81,7 +81,7 @@ def update_event(
     if event.rrule and scope == "this":
         out = service.edit_day(db, event, at, data)
     else:
-        if event.rrule and scope == "following" and at > event.start_at:
+        if scope == "following" and service.has_earlier(event, at):
             event = service.split_series(db, user, event, at)
         out = service.edit_series(db, event, at, data)
     reminders.follow_event(db, user, event, whole)
@@ -103,7 +103,7 @@ def delete_event(
             x = EventException(user_id=user.id, event_id=event.id, original_start=at)
             db.add(x)
         x.cancelled = True
-    elif event.rrule and scope == "following" and at > event.start_at:
+    elif scope == "following" and service.has_earlier(event, at):
         service.cut_series(db, event, at)
     else:
         event.deleted_at = clock.now()

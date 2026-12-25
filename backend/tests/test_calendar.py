@@ -204,6 +204,17 @@ def test_undo_brings_a_changed_day_back_as_it_was(api):
     assert not any(r["changed"] for r in span(api, "2027-01-18", "2027-02-02"))
 
 
+def test_following_from_the_first_day_means_all(api):
+    """The series is entered on a Monday and meets on Wednesdays, so its first day is later than its start."""
+    course = api.post_("/api/courses", {"title": "Физика"})
+    e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=WE", course_id=course["id"])
+    url, first = f"/api/events/{e['id']}", {"scope": "following", "occurrence": "2027-01-20T05:00:00Z"}
+    assert api.patch_(url, {"location": "205"}, params=first)["id"] == e["id"]
+    assert len(api.get_(f"/api/courses/{course['id']}")["classes"]) == 1, "no empty half is left behind"
+    api.delete_(url, params=first)
+    assert span(api, "2027-01-18", "2027-03-01") == [] and api.get(url).status_code == 404
+
+
 def test_delete_following(api):
     e = lecture(api)
     api.delete_(f"/api/events/{e['id']}?scope=following&occurrence=2027-01-27T05:00:00Z")

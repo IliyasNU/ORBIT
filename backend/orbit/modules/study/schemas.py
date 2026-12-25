@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -173,6 +173,8 @@ class MaterialPatch(BaseModel):
 
 class ClassSeries(BaseModel):
     id: uuid.UUID
+    next_at: datetime | None = Field(None, description="Next occurrence within the coming weeks")
+    begins: date | None = Field(None, description="First day, when the series has not begun yet")
     title: str
     weekdays: list[int]
     start: str

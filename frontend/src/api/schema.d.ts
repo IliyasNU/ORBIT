@@ -3314,6 +3314,11 @@ export interface components {
         };
         /** ClassSeries */
         ClassSeries: {
+            /**
+             * Begins
+             * @description First day, when the series has not begun yet
+             */
+            begins?: string | null;
             /** End */
             end: string;
             /**
@@ -3323,6 +3328,11 @@ export interface components {
             id: string;
             /** Location */
             location: string;
+            /**
+             * Next At
+             * @description Next occurrence within the coming weeks
+             */
+            next_at?: string | null;
             /** Start */
             start: string;
             /** Title */

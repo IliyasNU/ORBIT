@@ -261,6 +261,11 @@ def edit_series(db: Session, event: Event, at: datetime, data: dict[str, Any]) -
     return occurrence(db, event, as_utc(place(spot).replace(tzinfo=tz))) or _instance(event, event.start_at, event.end_at, event.start_at, None, False)
 
 
+def has_earlier(event: Event, at: datetime) -> bool:
+    """Whether a series has days before `at`. "This and the following ones" of the first day are all of them."""
+    return event.rrule is not None and bool(occurrences(event.rrule, event.start_at, event.timezone, event.start_at, at))
+
+
 def cut_series(db: Session, event: Event, at: datetime) -> None:
     """End a series before the day `at`."""
     event.rrule = split(event.rrule or "", event.start_at, event.timezone, at)[0]
