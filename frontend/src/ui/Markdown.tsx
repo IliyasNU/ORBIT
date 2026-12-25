@@ -63,8 +63,8 @@ export function Markdown({ text }: { text: string }) {
   return <div className="[overflow-wrap:anywhere]">{blocks}</div>
 }
 
-// Formulas come first: a star or an underscore inside of them is not emphasis. «$5 and $10» is not one.
-const TOKEN = /(\$\$[^$]+\$\$|\$(?=[^\s$])[^$\n]*(?<=[^\s$])\$(?!\d)|\\\(.+?\\\)|\\\[.+?\\\]|\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*[^*\s][^*]*\*)/g
+// Formulas come first: a star or an underscore inside of them is not emphasis. «$5 and $10» and «50$, 100$» are not.
+const TOKEN = /(\$\$[^$]+\$\$|(?<![0-9A-Za-z])\$(?=[^\s$])[^$\n]*(?<=[^\s$])\$(?!\d)|\\\(.+?\\\)|\\\[.+?\\\]|\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*[^*\s][^*]*\*)/g
 
 function inline(text: string): ReactNode[] {
   return text.split(TOKEN).map((part, i) => {

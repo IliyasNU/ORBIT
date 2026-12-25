@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from orbit.core import clock
@@ -19,14 +19,17 @@ from orbit.modules.rhythm.models import Habit, HabitLog
 from orbit.modules.study.models import Course
 from orbit.modules.work import service as work
 from orbit.modules.work.models import Project, Task
+from orbit.modules.work.schemas import ReopenIn
 from orbit.planning import engine
 
 from .inputs import Inputs, build_rules, collect
 from .models import PlanBlock, Proposal, TimeEntry
 from .schemas import (
+    BlockDoneOut,
     BlockOut,
     DraftBlockPatch,
     FocusOut,
+    FocusStopped,
     ForecastOut,
     Issue,
     PlanStatus,
@@ -456,40 +459,50 @@ def auto_repair(db: Session, user: User) -> Proposal | None:
 # --- blocks and time -------------------------------------------------------------------------------
 
 
-def complete_block(db: Session, user: User, block: PlanBlock, minutes: int | None, complete_task: bool) -> PlanBlock:
+def complete_block(db: Session, user: User, block: PlanBlock, minutes: int | None, complete_task: bool) -> BlockDoneOut:
+    """The work of a block has been done. The answer carries what takes it back, also when a small thing was finished by it."""
     tz = clock.zone(user_prefs(user).timezone)
+    task = owned(db, Task, block.task_id, user.id, deleted=True) if block.task_id else None
+    undo = ReopenIn(status=task.status) if task and task.status in work.OPEN else None  # type: ignore[arg-type]
+    counted: TimeEntry | None = None
     if block.status != "done":
-        block.status = "done"
         end = block.start_at + timedelta(minutes=minutes) if minutes else block.end_at
-        if block.task_id:
-            work.log_time(db, user, task_id=block.task_id, block_id=block.id, start=block.start_at, end=end, source="block")
-            task = db.get(Task, block.task_id)
-            if task and task.status == "todo":
-                work.update_task(db, user, task, {"status": "doing"})
-        elif block.habit_id:
-            work.log_time(db, user, habit_id=block.habit_id, block_id=block.id, start=block.start_at, end=end, source="block")
+        timer = work.running_timer(db, user)
+        if timer and timer.block_id == block.id:
+            # A timer that was running for this block knows better than the plan how long it took.
+            counted = work.stop_timer(db, timer, minutes)
+            if undo and counted:
+                undo.timer = counted.id
+        elif task or block.habit_id:
+            counted = work.log_time(
+                db, user, task_id=block.task_id, habit_id=block.habit_id, block_id=block.id, start=block.start_at, end=end, source="block"
+            )
+        block.status = "done"
+        if task and task.status == "todo":
+            work.update_task(db, user, task, {"status": "doing"})
+        if block.habit_id:
             set_habit_log(db, user, block.habit_id, block.start_at.astimezone(tz).date(), "done")
-    if block.task_id:
-        task = owned(db, Task, block.task_id, user.id, deleted=True)
+    if task:
         # The call has been made, the plants are watered: nobody wants to say it twice.
         small = work.is_errand(task) and task.spent_min >= work.expected_minutes(task, user_prefs(user))
         if task.status in work.OPEN and task.deleted_at is None and (complete_task or small):
-            work.finish_task(db, user, task)
+            more = work.complete(db, user, task).undo
+            undo = more.model_copy(update={"status": undo.status, "timer": undo.timer}) if undo else more
     db.flush()
-    return block
+    return BlockDoneOut(**blocks_out(db, user, [block])[0].model_dump(), minutes=counted.minutes if counted else 0, undo=undo)
 
 
-def reopen_block(db: Session, user: User, block: PlanBlock) -> PlanBlock:
-    """Take back "done" or "skipped": the logged time disappears again."""
-    task_id = block.task_id
-    db.execute(delete(TimeEntry).where(TimeEntry.block_id == block.id, TimeEntry.source == "block"))
+def reopen_block(db: Session, user: User, block: PlanBlock, undo: ReopenIn | None = None) -> PlanBlock:
+    """Take back "done" or "skipped": the logged time disappears again, and what the block had finished is open again."""
+    work.uncount(db, [block])
     if block.habit_id:
         tz = clock.zone(user_prefs(user).timezone)
         set_habit_log(db, user, block.habit_id, block.start_at.astimezone(tz).date(), None)
-    block.status = "planned"
-    db.flush()
-    if task_id:
-        work.refresh_spent(db, task_id)
+    task = db.get(Task, block.task_id) if block.task_id else None
+    if task and undo:
+        work.reopen(db, user, task, undo)
+    elif task:
+        work.refresh_spent(db, task.id)
     return block
 
 
@@ -505,17 +518,8 @@ def set_habit_log(db: Session, user: User, habit_id: uuid.UUID, day: date, statu
     db.flush()
 
 
-def running_focus(db: Session, user: User) -> TimeEntry | None:
-    return db.scalar(
-        select(TimeEntry)
-        .where(TimeEntry.user_id == user.id, TimeEntry.source == "focus", TimeEntry.ended_at.is_(None))
-        .order_by(TimeEntry.started_at.desc())
-        .limit(1)
-    )
-
-
 def focus_out(db: Session, user: User) -> FocusOut:
-    entry = running_focus(db, user)
+    entry = work.running_timer(db, user)
     if entry is None:
         return FocusOut(entry=None)
     task = db.get(Task, entry.task_id) if entry.task_id else None
@@ -553,36 +557,16 @@ def start_focus(db: Session, user: User, task_id: uuid.UUID | None, block_id: uu
     return focus_out(db, user)
 
 
-def stop_focus(db: Session, user: User, minutes: int | None, complete_task: bool) -> TimeEntry | None:
-    entry = running_focus(db, user)
-    if entry is None:
-        return None
-    now = clock.now()
-    measured = round((now - entry.started_at).total_seconds() / 60)
-    if minutes is None:
-        # A session forgotten overnight is not eleven hours of work.
-        limit = 180
-        if entry.block_id and (b := db.get(PlanBlock, entry.block_id)):
-            limit = max(limit, _block_minutes(b) + 60)
-        minutes = min(measured, limit)
-    task_id = entry.task_id
-    if minutes < 1:
-        db.delete(entry)
-        db.flush()
-        return None
-    entry.minutes = minutes
-    entry.ended_at = entry.started_at + timedelta(minutes=minutes)
-    db.flush()
-    if entry.block_id and (block := db.get(PlanBlock, entry.block_id)) and block.status == "planned":
-        block.status = "done"
-    if task_id:
-        work.refresh_spent(db, task_id)
-        if complete_task:
-            task = owned(db, Task, task_id, user.id)
-            if task.status in work.OPEN:
-                work.finish_task(db, user, task)
-    db.flush()
-    return entry
+def stop_focus(db: Session, user: User, minutes: int | None, complete_task: bool) -> FocusStopped:
+    timer = work.running_timer(db, user)
+    if timer is None:
+        return FocusStopped()
+    task = db.get(Task, timer.task_id) if timer.task_id else None
+    entry = work.stop_timer(db, timer, minutes)
+    undo = None
+    if complete_task and task and task.deleted_at is None and task.status in work.OPEN:
+        undo = work.complete(db, user, task).undo
+    return FocusStopped(task_id=task.id if task else None, entry=TimeEntryOut.model_validate(entry) if entry else None, undo=undo)
 
 
 # --- semester outlook ------------------------------------------------------------------------------

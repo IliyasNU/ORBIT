@@ -1,9 +1,9 @@
 import {
-  ArrowCounterClockwise, CalendarBlank, CheckCircle, Copy, CopySimple, Flag, FolderSimple, MinusCircle, Play, Trash,
+  ArrowCounterClockwise, CalendarBlank, CheckCircle, Copy, CopySimple, Flag, FolderSimple, MinusCircle, Play, SkipForward, Trash,
 } from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import { useFocusActions } from '@/api/planner'
-import { useCreateTask, useDeleteTasks, useToggleTask, useUpdateTask } from '@/api/tasks'
+import { useCreateTask, useDeleteTasks, useDropTask, useToggleTask, useUpdateTask } from '@/api/tasks'
 import type { Task } from '@/api/types'
 import { useCourses, useProjects } from '@/app/session'
 import { useT } from '@/i18n'
@@ -15,6 +15,7 @@ export function useTaskMenu(task: Task, { onDeleted }: { onDeleted?: () => void 
   const t = useT()
   const today = useToday()
   const update = useUpdateTask()
+  const drop = useDropTask()
   const remove = useDeleteTasks()
   const create = useCreateTask()
   const toggle = useToggleTask()
@@ -57,8 +58,9 @@ export function useTaskMenu(task: Task, { onDeleted }: { onDeleted?: () => void 
           create.mutate({ title, notes, kind, priority, due_date, due_time, estimate_min, course_id, project_id, milestone_id, component_id, tags, location: where, duration_min, energy, auto_plan })
         },
       },
-      open && { icon: MinusCircle, label: t.tasks.drop, onSelect: () => update.mutate({ id: task.id, status: 'dropped' }) },
+      open && !!task.rrule && { icon: SkipForward, label: t.tasks.skipOnce, onSelect: () => drop.mutate({ id: task.id }) },
+      open && { icon: MinusCircle, label: t.tasks.drop, onSelect: () => drop.mutate({ id: task.id, forGood: true }) },
       { icon: Trash, label: t.common.delete, danger: true, onSelect: () => { remove.mutate([task.id]); onDeleted?.() } },
     ]
-  }, [task, t, today, courses, projects, update, remove, create, toggle, focus, onDeleted])
+  }, [task, t, today, courses, projects, update, drop, remove, create, toggle, focus, onDeleted])
 }

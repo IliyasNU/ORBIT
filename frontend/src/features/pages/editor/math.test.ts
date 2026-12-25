@@ -10,5 +10,5 @@ test('formulas between dollar signs', () => {
 })
 
 test('money is not mathematics', () => {
-  for (const text of ['$5 and $10', 'costs $5, maybe $7', '$5/$10', 'a $ b $ c', '$$', '$ $']) expect(read(text)).toEqual([])
+  for (const text of ['$5 and $10', 'costs $5, maybe $7', '$5/$10', 'a $ b $ c', '$$', '$ $', 'Билет 50$, отель 100$ за ночь', '20$/час или 150$/день', 'в US$, не в A$.']) expect(read(text)).toEqual([])
 })

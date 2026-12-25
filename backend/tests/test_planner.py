@@ -98,7 +98,7 @@ def test_completion_frees_time_and_can_be_undone(api):
     before = len(all_blocks(api))
     out = api.post_(f"/api/tasks/{ids['exam']}/complete")
     assert out["released_min"] == 360
-    api.post_(f"/api/tasks/{ids['exam']}/reopen", {"restore": out["released"]})
+    api.post_(f"/api/tasks/{ids['exam']}/reopen", out["undo"])
     assert len(all_blocks(api)) == before
 
 
@@ -114,18 +114,39 @@ def test_block_done_logs_time_and_moves_progress(api):
     assert api.get_(f"/api/tasks/{ids['hw']}")["spent_min"] == 0
 
 
+def test_a_small_thing_finished_by_its_block_comes_back_with_it(api):
+    t = api.post_("/api/tasks", {"title": "Позвонить врачу", "due_date": "2027-01-18", "rrule": "FREQ=WEEKLY;BYDAY=MO", "estimate_min": 15})
+    b = api.post_("/api/blocks", {"task_id": t["id"], "start_at": "2027-01-18T08:00:00+05:00", "end_at": "2027-01-18T08:15:00+05:00"})
+    api.at("2027-01-18T08:20:00+05:00")
+    out = api.post_(f"/api/blocks/{b['id']}/done", {})
+    assert out["minutes"] == 15 and api.get_(f"/api/tasks/{t['id']}")["status"] == "done"
+    back = api.post_(f"/api/blocks/{b['id']}/reopen", {"undo": out["undo"]})
+    task = api.get_(f"/api/tasks/{t['id']}")
+    assert (back["status"], task["status"], task["spent_min"]) == ("planned", "todo", 0)
+    assert [x["due_date"] for x in api.get_("/api/tasks")] == ["2027-01-18"], "and no second one for next week"
+
+
+def test_stop_and_finish(api):
+    _, _, ids = workspace(api)
+    api.post_("/api/focus/start", {"task_id": ids["hw"]})
+    out = api.post_("/api/focus/stop", {"complete_task": True})
+    assert out["entry"] is None and api.get_(f"/api/tasks/{ids['hw']}")["status"] == "done", "finished at once is finished too"
+    api.post_(f"/api/tasks/{ids['hw']}/reopen", out["undo"])
+    assert api.get_(f"/api/tasks/{ids['hw']}")["status"] == "doing"
+
+
 def test_focus_session(api):
     _, _, ids = workspace(api)
     f = api.post_("/api/focus/start", {"task_id": ids["hw"]})
     assert f["task"]["status"] == "doing"
     api.at("2027-01-18T08:47:00+05:00")
     assert api.get_("/api/focus")["entry"]["ended_at"] is None
-    e = api.post_("/api/focus/stop", {})
+    e = api.post_("/api/focus/stop", {})["entry"]
     assert e["minutes"] == 47 and api.get_(f"/api/tasks/{ids['hw']}")["spent_min"] == 47
     assert api.get_("/api/focus")["entry"] is None
     api.post_("/api/focus/start", {"task_id": ids["hw"]})
     api.at("2027-01-19T08:00:00+05:00")
-    assert api.post_("/api/focus/stop", {})["minutes"] <= 240, "a forgotten timer is capped"
+    assert api.post_("/api/focus/stop", {})["entry"]["minutes"] <= 240, "a forgotten timer is capped"
 
 
 def test_status_reports_drift_quietly(api):
@@ -258,6 +279,17 @@ def test_what_repeats_goes_on_after_a_break(api):
     api.post_("/api/return/resolve", {"decisions": [{"task_id": flowers["id"], "action": "done"}]})
     open_ = api.get_("/api/tasks")
     assert sorted((t["title"], t["due_date"]) for t in open_) == [("Лейка", None), ("Полить цветы", "2027-02-08")], "one next time, not three"
+
+
+def test_what_was_done_during_a_break_is_not_work_of_today(api):
+    essay = api.post_("/api/tasks", {"title": "Старое эссе", "due_date": "2027-01-20", "estimate_min": 120})
+    api.post_("/api/blocks", {"task_id": essay["id"], "start_at": "2027-02-03T09:00:00+05:00", "end_at": "2027-02-03T11:00:00+05:00"})
+    api.post_("/api/open")
+    api.at("2027-02-03T12:00:00+05:00")
+    api.post_("/api/open")
+    api.post_("/api/return/resolve", {"decisions": [{"task_id": essay["id"], "action": "done"}]})
+    task = api.get_(f"/api/tasks/{essay['id']}")
+    assert (task["status"], task["spent_min"]) == ("done", 0)
 
 
 def test_only_the_latest_plan_can_be_taken_back(api):

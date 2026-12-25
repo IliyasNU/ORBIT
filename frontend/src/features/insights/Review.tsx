@@ -7,7 +7,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { prefetchReview, saveReviewNote, useReview, useReviewNote } from '@/api/insights'
 import { useForecast, usePropose } from '@/api/planner'
 import { useHabits } from '@/api/rhythm'
-import { useCompleteTask, useToggleTask, useUpdateTask } from '@/api/tasks'
+import { useCompleteTask, useDropTask, useToggleTask, useUpdateTask } from '@/api/tasks'
 import type { Habit, Review as ReviewData, Task } from '@/api/types'
 import { Page, PageTitle } from '@/app/Page'
 import { type Context, useContextOf, usePrefs } from '@/app/session'
@@ -186,15 +186,16 @@ function Carried({ tasks, optional }: { tasks: Task[]; optional: boolean }) {
   const r = t.review
   const update = useUpdateTask()
   const complete = useCompleteTask()
+  const drop = useDropTask()
   const contextOf = useContextOf()
   const { show } = useOpenTask()
   const [settled, setSettled] = useState<Set<string>>(new Set())
   const settle = (id: string, on: boolean) => setSettled((s) => { const next = new Set(s); if (on) next.add(id); else next.delete(id); return next })
   const rows = tasks.filter((x) => !settled.has(x.id) && (x.status === 'todo' || x.status === 'doing'))
-  const change = (x: Task, patch: Partial<Pick<Task, 'status' | 'due_date'>>, said: string) => {
+  const move = (x: Task, due_date: string) => {
     settle(x.id, true)
-    update.mutate({ id: x.id, ...patch }, { onError: () => settle(x.id, false) })
-    toast.undo(said, () => { settle(x.id, false); update.mutate({ id: x.id, status: x.status, due_date: x.due_date }) }, x.title)
+    update.mutate({ id: x.id, due_date }, { onError: () => settle(x.id, false) })
+    toast.undo(r.moved(f.relativeDay(due_date)), () => { settle(x.id, false); update.mutate({ id: x.id, due_date: x.due_date }) }, x.title)
   }
   const had = useRef(false)
   if (tasks.length) had.current = true
@@ -211,8 +212,8 @@ function Carried({ tasks, optional }: { tasks: Task[]; optional: boolean }) {
               </button>
               <div className="-mr-2 flex gap-1 max-sm:pl-7">
                 <Button size="sm" onClick={() => complete.mutate(x.id)}>{r.markDone}</Button>
-                <DatePicker value={null} align="end" onChange={(d) => d && change(x, { due_date: d }, r.moved(f.relativeDay(d)))}><Button size="sm" variant="ghost">{r.move}</Button></DatePicker>
-                <Button size="sm" variant="ghost" onClick={() => change(x, { status: 'dropped' }, r.dropped)}>{r.letGo}</Button>
+                <DatePicker value={null} align="end" onChange={(d) => d && move(x, d)}><Button size="sm" variant="ghost">{r.move}</Button></DatePicker>
+                <Button size="sm" variant="ghost" onClick={() => drop.mutate({ id: x.id })}>{x.rrule ? t.common.skip : r.letGo}</Button>
               </div>
             </div>
           </motion.div>

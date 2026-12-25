@@ -146,8 +146,10 @@ def carry_over(db: Session, user: User, old: Task, new: Task) -> None:
             at = clock.at(local.date() + (new.due_date - old.due_date), local.time(), tz)
         else:
             at = None
-        if at and at > now:
-            db.add(Reminder(user_id=user.id, task_id=new.id, title=r.title, before_min=r.before_min, remind_at=at))
+        if at:
+            # The time of this one may have passed already, when the task before was ticked late. Kept as given, it is there for the next.
+            fired = now if at <= now else None
+            db.add(Reminder(user_id=user.id, task_id=new.id, title=r.title, before_min=r.before_min, remind_at=at, fired_at=fired))
     db.flush()
 
 

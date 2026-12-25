@@ -98,30 +98,49 @@ export const useBulkUpdate = () =>
 /** The row stays for a moment so that the completion can be seen, then leaves with the next refresh. */
 const LINGER = 900
 
+export const finishTask = (id: string, body: { status: 'done' | 'dropped'; repeat: boolean } = { status: 'done', repeat: true }) =>
+  data(http.POST('/api/tasks/{task_id}/complete', { params: { path: { task_id: id } }, body }))
+export type Finished = Awaited<ReturnType<typeof finishTask>>
+
+/** What finishing a task has changed besides comes with the answer and goes back as it is. */
+export const takeBack = (out: Pick<Finished, 'undo'> & { task: { id: string } }) => data(http.POST('/api/tasks/{task_id}/reopen', { params: { path: { task_id: out.task.id } }, body: out.undo }))
+
+export function finishedFacts(out: Finished): string | undefined {
+  const d = t().tasks
+  return [
+    out.released_min >= 10 && d.released(fmt().duration(out.released_min)),
+    out.unblocked.length > 0 && d.unblocked(out.unblocked.length),
+    out.next_task?.due_date && d.nextOccurrence(fmt().relativeDay(out.next_task.due_date).toLowerCase()),
+  ].filter(Boolean).join(' · ') || undefined
+}
+
 export const useCompleteTask = () =>
   useMutation({
-    mutationFn: (id: string) => data(http.POST('/api/tasks/{task_id}/complete', { params: { path: { task_id: id } } })),
+    mutationFn: (id: string) => finishTask(id),
     onMutate: (id) => patchTasks([id], (task) => ({ ...task, status: 'done', completed_at: new Date().toISOString() })),
     onError: (_e, _v, rollback) => rollback?.(),
     onSuccess: (out) => {
-      const d = t().tasks
-      const facts = [
-        out.released_min >= 10 && d.released(fmt().duration(out.released_min)),
-        out.unblocked.length > 0 && d.unblocked(out.unblocked.length),
-        out.next_task?.due_date && d.nextOccurrence(fmt().relativeDay(out.next_task.due_date).toLowerCase()),
-      ].filter(Boolean)
-      toast.undo(d.completed(out.task.title), () => {
-        void data(http.POST('/api/tasks/{task_id}/reopen', {
-          params: { path: { task_id: out.task.id } }, body: { restore: out.released, remove_task_id: out.next_task?.id ?? null, subtasks: out.closed },
-        })).then(refreshTasks, toast.error)
-      }, facts.join(' · ') || undefined)
+      toast.undo(t().tasks.completed(out.task.title), () => { void takeBack(out).then(refreshTasks, toast.error) }, finishedFacts(out))
+      void refresh('focus') // a timer ends with its task, and it has nothing to linger for
       setTimeout(refreshTasks, LINGER)
+    },
+  })
+
+/** Lets a task go. Of a repeating one only this time, unless `forGood`. */
+export const useDropTask = () =>
+  useMutation({
+    mutationFn: ({ id, forGood }: { id: string; forGood?: boolean }) => finishTask(id, { status: 'dropped', repeat: !forGood }),
+    onMutate: ({ id }) => patchTasks([id], (task) => ({ ...task, status: 'dropped' })),
+    onError: (_e, _v, rollback) => rollback?.(),
+    onSuccess: (out) => {
+      toast.undo(t().tasks.dropped(out.task.title), () => { void takeBack(out).then(refreshTasks, toast.error) }, finishedFacts(out))
+      return refreshTasks()
     },
   })
 
 export const useReopenTask = () =>
   useMutation({
-    mutationFn: (id: string) => data(http.POST('/api/tasks/{task_id}/reopen', { params: { path: { task_id: id } }, body: { restore: [] } })),
+    mutationFn: (id: string) => data(http.POST('/api/tasks/{task_id}/reopen', { params: { path: { task_id: id } }, body: { status: 'todo' } })),
     onMutate: (id) => patchTasks([id], (task) => ({ ...task, status: 'todo', completed_at: null })),
     onError: (_e, _v, rollback) => rollback?.(),
     onSettled: refreshTasks,
@@ -132,9 +151,9 @@ export const useDeleteTasks = () =>
     mutationFn: (ids: string[]) => data(http.POST('/api/tasks/bulk-delete', { body: { ids } })),
     onMutate: (ids) => patchTasks(ids, () => null),
     onError: (_e, _v, rollback) => rollback?.(),
-    onSuccess: ({ ids = [] }, asked) => {
+    onSuccess: (gone, asked) => {
       toast.undo(asked.length > 1 ? t().tasks.movedMany(asked.length) : t().tasks.movedToTrash, () => {
-        void data(http.POST('/api/tasks/restore', { body: { ids } })).then(refreshTasks, toast.error)
+        void data(http.POST('/api/tasks/restore', { body: gone })).then(refreshTasks, toast.error)
       })
       return refreshTasks()
     },

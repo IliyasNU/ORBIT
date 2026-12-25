@@ -32,6 +32,6 @@ export const keys = {
 
 /** Everything that shows tasks or depends on them. */
 export const TASK_VIEWS = [
-  'tasks', 'task', 'course', 'courses', 'project', 'projects', 'today', 'focus', 'blocks', 'plan-status', 'forecast', 'goals', 'insights', 'review', 'task-blocks', 'task-time',
+  'tasks', 'task', 'course', 'courses', 'project', 'projects', 'today', 'focus', 'blocks', 'events', 'plan-status', 'forecast', 'goals', 'insights', 'review', 'task-blocks', 'task-time',
 ]
 export const PLAN_VIEWS = ['blocks', 'today', 'focus', 'plan-status', 'tasks', 'task', 'task-blocks', 'events', 'draft']

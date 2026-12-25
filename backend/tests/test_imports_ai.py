@@ -104,3 +104,26 @@ def test_order_of_steps_survives_the_model():
     )  # fmt: skip
     steps = ai_reading._merge_outline(old, new, ai_reading._Quotes("Go")).stages[0].steps
     assert [(s.title, s.depends_on) for s in steps] == [("Установка", []), ("Синтаксис", []), ("Горутины", ["s0t1"])]
+
+
+def test_a_practice_in_every_stage_keeps_its_own_place():
+    """Three steps of the same name, each after the theory of its stage. Taken for one another they would block each other for ever."""
+    def stage(i: int) -> dict:
+        after = [f"p{i - 1}"] if i else []
+        steps = [{"key": f"t{i}", "title": f"Теория {i}", "depends_on": after}, {"key": f"p{i}", "title": "Практика", "depends_on": [f"t{i}"]}]
+        return {"key": f"s{i}", "title": f"Этап {i}", "steps": steps}
+
+    def step(title: str) -> SimpleNamespace:
+        return SimpleNamespace(title=title, notes="", done=False, due_date=None, estimate_min=None, links=[])
+
+    old = OutlineDraft.model_validate({"kind": "roadmap", "title": "Go", "stages": [stage(i) for i in range(3)]})
+
+    def read(*names: str) -> list[tuple[str, list[str]]]:
+        stages = [SimpleNamespace(title=name, due_date=None, steps=[step(f"Теория {i}"), step("Практика")]) for i, name in enumerate(names)]
+        draft = ai_reading._merge_outline(old, SimpleNamespace(title="", summary="", target_date=None, stages=stages), ai_reading._Quotes("Go"))
+        return [(s.key, s.depends_on) for stage in draft.stages for s in stage.steps]
+
+    chain = [("s0t0", []), ("s0t1", ["s0t0"]), ("s1t0", ["s0t1"]), ("s1t1", ["s1t0"]), ("s2t0", ["s1t1"]), ("s2t1", ["s2t0"])]
+    assert read("Этап 0", "Этап 1", "Этап 2") == chain
+    # Under other names nobody can tell the practices apart, so nothing waits for the wrong one.
+    assert all(not after or after[0].endswith("t0") for _, after in read("Начало", "Середина", "Конец"))

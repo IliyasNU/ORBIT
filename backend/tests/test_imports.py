@@ -286,6 +286,35 @@ def test_equations_of_word_notes_become_latex(api):
     assert "$" not in extract("x.docx", stream.getvalue()).text and "(q)/r2" in extract("x.docx", stream.getvalue()).text
 
 
+def word(*paragraphs: tuple[str, ...]) -> bytes:
+    document = Document()
+    for parts in paragraphs:
+        p = document.add_paragraph()
+        for part in parts:
+            p._p.append(parse_xml(part if part.startswith("<") else f'<w:r xmlns:w="{WORD}"><w:t xml:space="preserve">{part}</w:t></w:r>'))
+    stream = io.BytesIO()
+    document.save(stream)
+    return stream.getvalue()
+
+
+def test_another_kind_and_back_keeps_the_formulas(api):
+    data = word(("Лекция 3. Электростатика",), ("Поле точечного заряда убывает как ", equation(f"<m:sSup><m:e>{r('r')}</m:e><m:sup>{r('2')}</m:sup></m:sSup>"), "."))
+    [row] = api.ok("POST", "/api/imports/parse", files=[("files", ("Лекция.docx", data))], data={"kind": "roadmap"})
+    for kind in ("notes", "roadmap", "notes"):
+        row = api.patch_(f"/api/imports/{row['id']}", {"kind": kind})
+    assert "убывает как $r^{2}$." in row["draft"]["markdown"]
+
+
+def test_a_system_of_equations_and_formulas_next_to_digits(api):
+    plain = "<m:r><m:rPr><m:nor/></m:rPr><m:t>&amp;если x</m:t></m:r>"
+    system = f"<m:d><m:dPr><m:begChr m:val=\"{{\"/><m:endChr m:val=\"\"/></m:dPr><m:e><m:eqArr><m:e>{r('x+y&amp;=3')}</m:e><m:e>{r('x')}{plain}{r('&gt;0')}</m:e></m:eqArr></m:e></m:d>"
+    data = word(("Лекция 4. Системы уравнений",), ("Система: ", equation(system)), ("Площадь 2", equation(r("π")), "3 раза"))
+    [row] = api.ok("POST", "/api/imports/parse", files=[("files", ("Лекция.docx", data))], data={"kind": "notes"})
+    text = row["draft"]["markdown"]
+    assert r"$\left\{ \begin{aligned} x+y & =3 \\ x & \text{если x}>0 \end{aligned} \right.$" in text, text
+    assert "Площадь 2 $π$ 3 раза" in text, "with a digit beside it a dollar sign would be money"
+
+
 def test_notes_become_a_page(api):
     row = paste(api, "# Лекция 3\n\n## Пределы\n\n- первый замечательный предел\n- второй\n", kind="notes")
     done = apply(api, row)

@@ -181,6 +181,13 @@ def test_markdown_details(md, expected):
     assert blocks_to_markdown(markdown_to_blocks(once)) == once
 
 
+def test_money_is_not_mathematics():
+    [p] = markdown_to_blocks("Билет 50$, отель 100$ за *ночь*, а $a*b*c$ это $x$")
+    assert [(i["text"], i["styles"]) for i in p["content"]] == [
+        ("Билет 50$, отель 100$ за ", {}), ("ночь", {"italic": True}), (", а $a*b*c$ это $x$", {}),
+    ]  # fmt: skip
+
+
 def test_line_breaks_are_kept_but_wrapped_text_is_joined():
     note = "Имя: Иван\nГруппа: CS-21\nОчень длинная строка с пояснением, которая тянется почти до самого края экрана\nи ещё одна"
     assert blocks_to_text(markdown_to_blocks(note)) == note

@@ -116,11 +116,13 @@ export default function Plan() {
     if (item.block) moveBlock.mutate({ id: item.block.id, ...body })
     else if (item.draft && draft) editDraft.mutate({ id: draft.id, key: item.draft.key, ...body })
     else if (item.event?.recurring) setPending({ item, slot })
-    else if (item.event) {
-      const { id, occurrence, start_at, end_at } = item.event
-      const back = () => saveEvent.mutate({ id, start_at, end_at })
-      saveEvent.mutate({ id, occurrence, ...body }, { onSuccess: () => { toast.undo(t.plan.event.movedTo(f.relativeDay(slot.start), f.range(slot.start, slot.end)), back, undefined, 'moved') } })
-    }
+    else if (item.event) moveEvent(item.event, slot, 'all')
+  }
+  const moveEvent = ({ id, occurrence, recurring, start_at, end_at }: EventItem, slot: Slot, scope: Scope) => {
+    const back = () => saveEvent.mutate({ id, scope, occurrence, start_at, end_at })
+    // For several days at once the question before was the time to think it over.
+    const onSuccess = () => { if (!recurring || scope === 'this') toast.undo(t.plan.event.movedTo(f.relativeDay(slot.start), f.range(slot.start, slot.end)), back, undefined, 'moved') }
+    saveEvent.mutate({ id, scope, occurrence, start_at: isoMoment(slot.start), end_at: isoMoment(slot.end) }, { onSuccess })
   }
   const dropTask = (task: Task, slot: Slot) => createBlock.mutate({ task_id: task.id, title: '', start_at: isoMoment(slot.start), end_at: isoMoment(slot.end) })
 
@@ -185,7 +187,7 @@ export default function Plan() {
       {pending && (
         <ScopeDialog
           question={t.plan.event.scopeEdit} onClose={() => setPending(null)}
-          onPick={(scope: Scope) => { saveEvent.mutate({ id: pending.item.event!.id, scope, occurrence: pending.item.event!.occurrence, start_at: isoMoment(pending.slot.start), end_at: isoMoment(pending.slot.end) }); setPending(null) }}
+          onPick={(scope: Scope) => { moveEvent(pending.item.event!, pending.slot, scope); setPending(null) }}
         />
       )}
     </>

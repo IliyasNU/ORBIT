@@ -96,20 +96,28 @@ def _one(node: Any, depth: int) -> str:
             rows = [" & ".join(_all(e, depth).strip() for e in row.iterchildren(M + "e")) for row in node.iterchildren(M + "mr")]
             return rf"\begin{{matrix}} {r' \\ '.join(rows)} \end{{matrix}}"
         case "eqArr":
-            lines = [_all(e, depth).strip() for e in node.iterchildren(M + "e")]
+            # Here an ampersand is not a character but the place where the lines stand under each other.
+            lines = [
+                "".join(_run(c, aligned=True) if c.tag == M + "r" else _one(c, depth + 1) for c in e.iterchildren() if isinstance(c.tag, str)).strip()
+                for e in node.iterchildren(M + "e")
+            ]
             return rf"\begin{{aligned}} {r' \\ '.join(lines)} \end{{aligned}}"
         case _:
             return "" if name.endswith("Pr") else _all(node, depth)
 
 
-def _run(node: Any) -> str:
+def _run(node: Any, aligned: bool = False) -> str:
     text = "".join(t.text or "" for t in node.iterchildren(M + "t"))
+    plain = node.find(f"{M}rPr/{M}nor") is not None
+    return " & ".join(_letters(x, plain) for x in text.split("&")) if aligned else _letters(text, plain)
+
+
+def _letters(text: str, plain: bool) -> str:
     # Letters from the block of mathematical alphabets are ordinary letters in a style that LaTeX applies by itself.
     text = "".join(unicodedata.normalize("NFKC", c) if 0x1D400 <= ord(c) <= 0x1D7FF else c for c in text)
     if text.strip() in _FUNCTIONS or text.strip() in _LOCAL:
         return _name(text.strip()) + " "
     escaped = "".join(_ESCAPED.get(c, c) for c in text)
-    plain = node.find(f"{M}rPr/{M}nor") is not None
     return rf"\text{{{escaped}}}" if plain and re.search(r"[^\W\d_]{2}", text) else escaped
 
 

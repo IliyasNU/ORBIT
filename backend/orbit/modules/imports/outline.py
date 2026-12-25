@@ -347,7 +347,7 @@ def _draft(reader: _Reader, kind: Literal["roadmap", "project"], name: str) -> O
         warnings.append(DraftWarning(code="no_steps"))
     if unknown:
         warnings.append(DraftWarning(code="unknown_dependencies", params={"count": unknown}))
-    _break_cycles(drafts)
+    break_cycles(drafts)
     due = [s.due for s in stages if s.due]
     title = reader.title or re.sub(r"[_\-.]+", " ", re.sub(r"\.\w{2,5}$", "", name)).strip()
     summary = "\n".join(reader.summary)
@@ -377,7 +377,7 @@ def _find_steps(reference: str, step: _Step, everything: Sequence[_Step]) -> lis
     return [k for p in pieces for k in _find_steps(p, step, everything)] if len(pieces) > 1 else []
 
 
-def _break_cycles(stages: Sequence[StageDraft]) -> None:
+def break_cycles(stages: Sequence[StageDraft]) -> None:
     """A dependency that leads back to its own step would block both for ever."""
     steps = {s.key: s for stage in stages for s in stage.steps}
 

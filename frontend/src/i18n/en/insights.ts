@@ -60,7 +60,7 @@ export const insights: Pick<Dictionary, 'insights' | 'review'> = {
     summary: (tasks, time) => [tasks > 0 && `${n(tasks, 'task')} done`, time && `${time} of work`].filter(Boolean).join(' · '), soFar: 'The week is still going', quiet: 'A quiet week. Those are needed too.',
     done: 'Done', nothingDone: 'No tasks were finished this week.', other: 'Other', more: (x) => `${x} more`, habits: 'Habits',
     time: 'Where the time went', noTime: 'No tracked time.', total: 'total',
-    carried: 'Carried over', carriedText: 'These dates have passed. One tap decides.', nothingCarried: 'Nothing: every date that has passed is settled.', moved: (d) => `New date: ${d}`, dropped: 'Let go', move: 'Move', letGo: 'Let go', markDone: 'Done',
+    carried: 'Carried over', carriedText: 'These dates have passed. One tap decides.', nothingCarried: 'Nothing: every date that has passed is settled.', moved: (d) => `New date: ${d}`, move: 'Move', letGo: 'Let go', markDone: 'Done',
     ahead: 'Ahead', aheadFacts: (deadlines, events) => [deadlines > 0 ? `${deadlines} due` : 'nothing due', events > 0 && n(events, 'class or event', 'classes and events')].filter((x) => typeof x === 'string').map((x) => x.replace(/^(\d+) /, '$1\u00a0')).join(' · '),
     load: (demand, capacity) => `About ${demand} of work, ${capacity} free`, loadOnly: (demand) => `About ${demand} of work`, loadBusy: 'Tight. Something is better started now.', loadFull: 'Close to full, but it fits.', loadCalm: 'There is room to spare.', nothingAhead: 'Nothing is due next week yet.',
     note: 'A thought to keep', noteHint: 'What is worth remembering about this week?', openPage: 'Open page', richNote: 'This note has grown into a page and continues there.',

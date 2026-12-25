@@ -104,11 +104,22 @@ def reparse(db: Session, user: User, row: Import, kind: ImportKind) -> None:
     """Read the stored document again as another kind."""
     if not row.source_text.strip():
         raise OrbitError("nothing_to_parse", status=422)
-    doc = read_source(row.source_text)
-    _fill(db, user, row, doc, kind)
+    _fill(db, user, row, _document(db, row), kind)
     row.status = "draft"
     row.result = {}
     db.flush()
+
+
+def _document(db: Session, row: Import) -> Extracted:
+    """The document as it was read at first. Its text alone has lost the tables, and the formulas of a lecture."""
+    from orbit.modules.files.models import File
+    from orbit.modules.files.service import read_file
+
+    file = db.get(File, row.file_id) if row.file_id else None
+    try:
+        return extract(file.name, read_file(file)) if file else read_source(row.source_text)
+    except OrbitError:  # the file is gone, the text is still here
+        return read_source(row.source_text)
 
 
 def reject(db: Session, user: User, name: str, code: str, kind: ImportKind | None) -> Import:

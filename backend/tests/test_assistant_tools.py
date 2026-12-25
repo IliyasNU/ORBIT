@@ -235,6 +235,37 @@ def test_undo_of_completion_does_not_revive_the_past(desk):
     assert [f"{b.start_at:%d}" for b in desk.db.scalars(select(PlanBlock))] == ["19"]
 
 
+def test_undo_of_an_old_completion_leaves_what_came_after(desk, api):
+    plants = desk.do("create_tasks", tasks=[{"title": "Сменить бельё", "due_date": "2027-01-18", "repeat": "FREQ=WEEKLY;BYDAY=MO"}])
+    done = desk.do("update_tasks", changes=[{"task": "Сменить бельё", "status": "done"}])
+    following = desk.db.scalar(select(Task).where(Task.title == "Сменить бельё", Task.status == "todo"))
+    api.patch_(f"/api/tasks/{following.id}", {"notes": "Фиалкам меньше"})
+    api.post_(f"/api/tasks/{following.id}/complete")
+    desk.db.expire_all()
+    service.take_back(desk.db, desk.user, done.id)
+    desk.db.commit()
+    rows = desk.db.scalars(select(Task).where(Task.title == "Сменить бельё", Task.deleted_at.is_(None)).order_by(Task.due_date)).all()
+    assert [(str(t.due_date), t.status, t.notes) for t in rows] == [
+        ("2027-01-18", "todo", ""), ("2027-01-25", "done", "Фиалкам меньше"), ("2027-02-01", "todo", "Фиалкам меньше"),
+    ]  # fmt: skip
+    # A repeating task that the assistant has made goes to the trash like any other, with everything that was added to it.
+    api.patch_(f"/api/tasks/{rows[0].id}", {"notes": "Моё"})
+    desk.db.expire_all()
+    service.take_back(desk.db, desk.user, plants.id)
+    desk.db.commit()
+    first = desk.db.get(Task, rows[0].id)
+    assert first is not None and first.deleted_at is not None and first.notes == "Моё"
+
+
+def test_one_time_of_a_repeating_task_can_be_skipped(desk):
+    desk.do("create_tasks", tasks=[{"title": "Сменить бельё", "due_date": "2027-01-18", "repeat": "FREQ=WEEKLY;BYDAY=MO"}])
+    skipped = desk.do("update_tasks", changes=[{"task": "Сменить бельё", "status": "skipped"}])
+    assert skipped.result["next_due"] == "2027-01-25" and "Пропустить этот раз" in skipped.preview["lines"]
+    service.take_back(desk.db, desk.user, skipped.id)
+    desk.db.commit()
+    assert [str(t.due_date) for t in desk.db.scalars(select(Task).where(Task.title == "Сменить бельё"))] == ["2027-01-18"]
+
+
 def test_spent_time_stays_consistent_after_undo(desk):
     action = desk.do("update_tasks", changes=[{"task": "ДЗ 3", "spent_min": 40}])
     task = desk.task("ДЗ 3")

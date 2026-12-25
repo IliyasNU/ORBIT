@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Response
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 
 from orbit.core import clock
 from orbit.core.db import check_ref, live, owned
@@ -19,6 +19,7 @@ from orbit.modules.work.models import Project
 from . import feed, service, sources
 from .models import CalendarSource, Event, EventException
 from .schemas import EventIn, EventOut, EventPatch, Scope, SourceIn, SourceOut, SourcePatch
+from .service import as_utc
 
 router = APIRouter(prefix="/api", tags=["calendar"])
 _REFS = {"course_id": Course, "project_id": Project, "area_id": Area}
@@ -36,13 +37,9 @@ def _editable(event: Event) -> Event:
     return event
 
 
-def _utc(value: datetime) -> datetime:
-    return (value if value.tzinfo else value.replace(tzinfo=UTC)).astimezone(UTC)
-
-
 @router.get("/events")
 def list_events(start: datetime, end: datetime, user: Me, db: Db) -> list[EventOut]:
-    lo, hi = _utc(start), _utc(end)
+    lo, hi = as_utc(start), as_utc(end)
     if hi <= lo or hi - lo > timedelta(days=400):
         raise OrbitError("invalid_range", status=422)
     return service.calendar_events(db, user, lo, hi)
@@ -59,9 +56,6 @@ def create_event(body: EventIn, user: Me, db: Db) -> EventOut:
     return service._instance(event, event.start_at, event.end_at, event.start_at, None, False)
 
 
-_OF_ONE_DAY = {"title", "location", "notes"}  # besides the time, what one occurrence can have of its own
-
-
 @router.patch("/events/{event_id}")
 def update_event(
     event_id: uuid.UUID, body: EventPatch, user: Me, db: Db, scope: Scope = "all", occurrence: datetime | None = None
@@ -71,76 +65,15 @@ def update_event(
     _check(db, user, data)
     if "title" in data and not data["title"]:
         raise OrbitError("validation", status=422)
-    start, end = data.pop("start_at", None), data.pop("end_at", None)
-    at = _utc(occurrence) if occurrence else event.start_at
-
+    at = as_utc(occurrence) if occurrence and event.rrule else event.start_at
     if event.rrule and scope == "this":
-        x = db.scalar(
-            select(EventException).where(EventException.event_id == event.id, EventException.original_start == at)
-        )
-        if any(v != getattr(event, k) for k, v in data.items() if k not in _OF_ONE_DAY):
-            raise OrbitError("series_only", status=422)
-        if x is None:
-            x = EventException(user_id=user.id, event_id=event.id, original_start=at)
-            db.add(x)
-        usual = (at, at + (event.end_at - event.start_at))
-        old = (x.start_at or usual[0], x.end_at or usual[1])
-        begin = _utc(start) if start else old[0]
-        finish = _utc(end) if end else begin + (old[1] - old[0])
-        if finish <= begin:
-            raise OrbitError("invalid_range", status=422)
-        x.start_at, x.end_at = (begin, finish) if (begin, finish) != usual else (None, None)
-        for k in _OF_ONE_DAY & data.keys():
-            setattr(x, k, data[k] if data[k] != getattr(event, k) else None)
-        x.cancelled = False
-        db.commit()
-        return service._instance(event, begin, finish, at, x, False)
-
-    if event.rrule and scope == "following" and at > event.start_at:
-        event = service.split_series(db, user, event, at)
-
-    if start or end:
-        length = event.end_at - event.start_at
-        if event.rrule and start:
-            # The client edits one visible occurrence; shift the whole series by the same wall-clock amount.
-            tz = clock.zone(event.timezone)
-            old, new = at.astimezone(tz).replace(tzinfo=None), _utc(start).astimezone(tz).replace(tzinfo=None)
-            base = event.start_at.astimezone(tz).replace(tzinfo=None) + (new - old)
-            if end:
-                length = end - start
-            if "rrule" not in data:
-                event.rrule = _shift_days(event.rrule, (new.date() - old.date()).days)
-            event.start_at = base.replace(tzinfo=tz)
-            service.shift_exceptions(db, event, new - old)
-        elif start:
-            length = (end - start) if end else length
-            event.start_at = start
-        elif end:
-            length = end - at
-        if length <= timedelta(0):
-            raise OrbitError("invalid_range", status=422)
-        event.end_at = event.start_at + length
-    if "rrule" in data and data["rrule"] != event.rrule:
-        # With another rhythm the changed and cancelled dates have no occurrence to belong to.
-        db.execute(delete(EventException).where(EventException.event_id == event.id))
-    for k, v in data.items():
-        setattr(event, k, v)
-    service.save_rule(event)
+        out = service.edit_day(db, event, at, data)
+    else:
+        if event.rrule and scope == "following" and at > event.start_at:
+            event = service.split_series(db, user, event, at)
+        out = service.edit_series(db, event, at, data)
     db.commit()
-    return service._instance(event, event.start_at, event.end_at, event.start_at, None, False)
-
-
-def _shift_days(rule: str, days: int) -> str:
-    """Moving a weekly class from Monday to Tuesday also moves the BYDAY part of its rule."""
-    if not days or "BYDAY=" not in rule:
-        return rule
-    names = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
-    parts = []
-    for p in rule.split(";"):
-        if p.startswith("BYDAY="):
-            p = "BYDAY=" + ",".join(names[(names.index(d) + days) % 7] if d in names else d for d in p[6:].split(","))
-        parts.append(p)
-    return ";".join(parts)
+    return out
 
 
 @router.delete("/events/{event_id}", status_code=204)
@@ -148,7 +81,7 @@ def delete_event(
     event_id: uuid.UUID, user: Me, db: Db, scope: Scope = "all", occurrence: datetime | None = None
 ) -> None:
     event = _editable(owned(db, Event, event_id, user.id))
-    at = _utc(occurrence) if occurrence else event.start_at
+    at = as_utc(occurrence) if occurrence else event.start_at
     if event.rrule and scope == "this":
         x = db.scalar(
             select(EventException).where(EventException.event_id == event.id, EventException.original_start == at)
@@ -158,10 +91,7 @@ def delete_event(
             db.add(x)
         x.cancelled = True
     elif event.rrule and scope == "following" and at > event.start_at:
-        from orbit.core.rrules import with_until
-
-        event.rrule = with_until(event.rrule, at - timedelta(seconds=1))
-        service.save_rule(event)
+        service.cut_series(db, event, at)
     else:
         event.deleted_at = clock.now()
     db.commit()
@@ -171,27 +101,27 @@ def delete_event(
 def restore_event(event_id: uuid.UUID, user: Me, db: Db, occurrence: datetime | None = None) -> EventOut:
     """Undo a deletion: of the whole event, or of a single cancelled occurrence."""
     event = owned(db, Event, event_id, user.id, deleted=True)
+    at = as_utc(occurrence) if occurrence else event.start_at
     if occurrence and event.deleted_at is None:
-        db.execute(
-            delete(EventException).where(
-                EventException.event_id == event.id, EventException.original_start == _utc(occurrence)
-            )
+        x = db.scalar(
+            select(EventException).where(EventException.event_id == event.id, EventException.original_start == at)
         )
+        if x and x.own:
+            x.cancelled = False
+        elif x:
+            db.delete(x)
     event.deleted_at = None
     db.commit()
-    return service._instance(event, event.start_at, event.end_at, event.start_at, None, False)
+    return service.occurrence(db, event, at) or service._instance(event, event.start_at, event.end_at, event.start_at, None, False)
 
 
 @router.get("/events/{event_id}")
 def get_event(event_id: uuid.UUID, user: Me, db: Db, occurrence: datetime | None = None) -> EventOut:
     event = owned(db, Event, event_id, user.id)
-    if occurrence:
-        at = _utc(occurrence)
-        for e in service.expand(db, user, at - timedelta(days=1), at + timedelta(days=1)):
-            if e.id == event.id and e.occurrence == at:
-                return e
+    found = service.occurrence(db, event, as_utc(occurrence)) if occurrence else None
+    if occurrence and found is None:
         raise NotFound("events")
-    return service._instance(event, event.start_at, event.end_at, event.start_at, None, event.source_id is not None)
+    return found or service._instance(event, event.start_at, event.end_at, event.start_at, None, event.source_id is not None)
 
 
 # --- external calendars ----------------------------------------------------------------------------

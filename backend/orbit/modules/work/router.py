@@ -19,6 +19,8 @@ from .schemas import (
     BulkIds,
     BulkPatch,
     CompletionOut,
+    DeletedOut,
+    FinishIn,
     MilestoneIn,
     MilestoneOut,
     MilestonePatch,
@@ -28,6 +30,7 @@ from .schemas import (
     ProjectPatch,
     ReopenIn,
     ReorderIn,
+    RestoreIn,
     TaskCreate,
     TaskOut,
     TaskPatch,
@@ -87,18 +90,15 @@ def bulk_update_tasks(body: BulkPatch, user: Turn, db: Db) -> list[TaskOut]:
 
 
 @router.post("/tasks/bulk-delete")
-def bulk_delete_tasks(body: BulkIds, user: Me, db: Db) -> dict[str, list[uuid.UUID]]:
-    rows = db.scalars(live(Task, user.id).where(Task.id.in_(body.ids))).all()
-    ids = service.delete_tasks(db, user, rows)
+def bulk_delete_tasks(body: BulkIds, user: Me, db: Db) -> DeletedOut:
+    out = service.delete_tasks(db, user, db.scalars(live(Task, user.id).where(Task.id.in_(body.ids))).all())
     db.commit()
-    return {"ids": ids}
+    return out
 
 
 @router.post("/tasks/restore")
-def restore_tasks(body: BulkIds, user: Me, db: Db) -> list[TaskOut]:
-    rows = db.scalars(select(Task).where(Task.user_id == user.id, Task.id.in_(body.ids))).all()
-    for t in rows:
-        t.deleted_at = None
+def restore_tasks(body: RestoreIn, user: Me, db: Db) -> list[TaskOut]:
+    rows = service.restore_tasks(db, user, body.ids, body.blocks)
     db.commit()
     return service.tasks_out(db, user, rows)
 
@@ -117,22 +117,23 @@ def update_task(task_id: uuid.UUID, body: TaskPatch, user: Turn, db: Db) -> Task
 
 
 @router.delete("/tasks/{task_id}")
-def delete_task(task_id: uuid.UUID, user: Me, db: Db) -> dict[str, list[uuid.UUID]]:
-    ids = service.delete_tasks(db, user, [owned(db, Task, task_id, user.id)])
+def delete_task(task_id: uuid.UUID, user: Me, db: Db) -> DeletedOut:
+    out = service.delete_tasks(db, user, [owned(db, Task, task_id, user.id)])
     db.commit()
-    return {"ids": ids}
+    return out
 
 
 @router.post("/tasks/{task_id}/complete")
-def complete_task(task_id: uuid.UUID, user: Turn, db: Db) -> CompletionOut:
-    out = service.complete(db, user, owned(db, Task, task_id, user.id))
+def complete_task(task_id: uuid.UUID, user: Turn, db: Db, body: FinishIn = FinishIn()) -> CompletionOut:
+    """Finish a task, or let it go. The answer says what has changed besides, and `undo` takes it back through `reopen`."""
+    out = service.complete(db, user, owned(db, Task, task_id, user.id), body.status, body.repeat)
     db.commit()
     return out
 
 
 @router.post("/tasks/{task_id}/reopen")
 def reopen_task(task_id: uuid.UUID, body: ReopenIn, user: Turn, db: Db) -> TaskOut:
-    task = service.reopen(db, user, owned(db, Task, task_id, user.id), body.restore, body.remove_task_id, body.subtasks)
+    task = service.reopen(db, user, owned(db, Task, task_id, user.id), body)
     db.commit()
     return service.task_out(db, user, task)
 

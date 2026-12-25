@@ -11,7 +11,7 @@ export const tasks: Pick<Dictionary, 'tasks'> = {
     light: 'Fits any time', anyEnergy: 'Decide by type', planned: 'Planned', notPlanned: 'Not in the plan yet', planIt: 'Add to plan', next: (when) => `Next block: ${when}`,
     done: 'Done', completed: (title) => `Done: ${title}`, released: (d) => `${d} freed up`, unblocked: (x) => `${n(x, 'task')} now available`,
     nextOccurrence: (d) => `Next time ${d}`, movedToTrash: 'Task moved to trash', movedMany: (x) => `${n(x, 'task')} moved to trash`,
-    drop: 'No longer needed', reopen: 'Reopen', delete: 'Delete', duplicate: 'Duplicate', focus: 'Start focus', moveTo: 'Move to', copyLink: 'Copy link',
+    dropped: (title) => `Let go: ${title}`, skipOnce: 'Skip this time', drop: 'No longer needed', reopen: 'Reopen', delete: 'Delete', duplicate: 'Duplicate', focus: 'Start focus', moveTo: 'Move to', copyLink: 'Copy link',
     groups: { decide: 'Date has passed', today: 'Today', tomorrow: 'Tomorrow', week: 'This week', nextWeek: 'Next week', later: 'Later', none: 'No due date', steps: 'Undated project steps', done: 'Done' },
     groupBy: { label: 'Group by', due: 'Due date', context: 'Course and project', priority: 'Priority', none: 'No grouping' },
     filters: { all: 'All', study: 'Studies', projects: 'Projects', personal: 'Other', done: 'Done', waiting: 'Show waiting', waitingHint: 'Steps blocked by others' },

@@ -27,7 +27,7 @@ from orbit.modules.planner import service as planner
 from orbit.modules.planner.models import PlanBlock, Proposal, TimeEntry
 from orbit.modules.portability.service import KEPT
 from orbit.modules.work.models import Task
-from orbit.modules.work.service import delete_tasks, refresh_spent
+from orbit.modules.work.service import delete_tasks, refresh_spent, untouched
 
 from .models import Action, Conversation, Message
 
@@ -137,7 +137,8 @@ def revert(db: Session, user: User, steps: list[Step]) -> None:
             case "page_extended":
                 _remove_blocks(db, user, step)
     db.flush()
-    _remove_created(db, user, [s for s in steps if s["op"] == "created"], now, order, logged)
+    finished = any(s["op"] == "changed" and s["table"] == Task.__tablename__ and s["after"].get("status") in ("done", "dropped") for s in steps)
+    _remove_created(db, user, [s for s in steps if s["op"] == "created"], now, order, logged, finished)
     db.flush()
     logged |= {uuid.UUID(s["row"]["task_id"]) for s in steps if s["op"] == "deleted" and s["table"] == TimeEntry.__tablename__ and s["row"]["task_id"]}
     for task_id in logged:
@@ -199,22 +200,26 @@ def _restore(db: Session, user: User, step: Step) -> None:
 
 
 def _remove_created(
-    db: Session, user: User, steps: list[Step], now: datetime, order: dict[str, int], logged: set[uuid.UUID]
+    db: Session, user: User, steps: list[Step], now: datetime, order: dict[str, int], logged: set[uuid.UUID], finished: bool
 ) -> None:
-    """Things people see go to the trash, where later additions to them are safe; the rest is deleted."""
+    """Things people see go to the trash, where later additions to them are safe; the rest is deleted.
+
+    `finished`: the action has finished tasks. All tasks that appear then are next occurrences of repeating ones, and an occurrence that is
+    still as it appeared goes without a trace. One that somebody has worked with stays.
+    """
     rows = [(s["table"], _mine(db, user, _class(s["table"]), s["key"])) for s in steps]
     rows = sorted(((t, r) for t, r in rows if r is not None), key=lambda r: -order[r[0]])
     # Parts of something that goes to the trash stay with it, so that it can be restored complete.
     containers = {r.id for _, r in rows if isinstance(r, SoftDelete)}
     tasks = [r for _, r in rows if isinstance(r, Task)]
-    # The next occurrence of a repeating task exists only because of the completion that is being undone.
-    repeats = [t for t in tasks if t.rrule and not t.spent_min and t.deleted_at is None]
-    delete_tasks(db, user, [t for t in tasks if t not in repeats])
-    for t in repeats:
-        db.delete(t)
+    if finished:
+        for t in [t for t in tasks if t.parent_id is None and untouched(db, t)]:
+            db.delete(t)
+    else:
+        delete_tasks(db, user, tasks)
     for _, row in rows:
         if isinstance(row, Task):
-            if row not in repeats and row.deleted_at is not None:
+            if not finished:
                 row.deleted_at = now
         elif isinstance(row, SoftDelete):
             row.deleted_at = row.deleted_at or now  # type: ignore[attr-defined]

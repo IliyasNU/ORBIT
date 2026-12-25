@@ -1,7 +1,7 @@
 import { X } from '@phosphor-icons/react'
 import { data, http } from '@/api/client'
 import { useDecide, usePropose } from '@/api/planner'
-import { useUpdateTask } from '@/api/tasks'
+import { useDropTask, useUpdateTask } from '@/api/tasks'
 import type { Proposal } from '@/api/types'
 import { refresh } from '@/app/query'
 import { useContextOf } from '@/app/session'
@@ -62,6 +62,7 @@ function Unplaced({ proposal, onChanged }: { proposal: Proposal; onChanged: () =
   const f = useFormat()
   const p = t.plan.proposal
   const update = useUpdateTask()
+  const drop = useDropTask()
   const contextOf = useContextOf()
   const { show } = useOpenTask()
   const change = (body: Parameters<typeof update.mutate>[0]) => update.mutate(body, { onSuccess: onChanged })
@@ -84,7 +85,7 @@ function Unplaced({ proposal, onChanged }: { proposal: Proposal; onChanged: () =
                   <Popover trigger={<Button size="sm" variant="ghost" className="px-2">{p.reduce}</Button>}>
                     <DurationField value={null} label={p.reduce} placeholder={t.tasks.estimateHint} onChange={(m) => m && change({ id: taskId, estimate_min: m })} className="w-36" />
                   </Popover>
-                  <Button size="sm" variant="ghost" className="px-2" onClick={() => change({ id: taskId, status: 'dropped' })}>{p.letGo}</Button>
+                  <Button size="sm" variant="ghost" className="px-2" onClick={() => drop.mutate({ id: taskId }, { onSuccess: onChanged })}>{p.letGo}</Button>
                 </>
               ) : u.project_id && (
                 <Popover trigger={<Button size="sm" variant="ghost" className="px-2">{p.reduceWeekly}</Button>}>

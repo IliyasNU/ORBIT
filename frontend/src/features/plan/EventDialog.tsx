@@ -1,17 +1,17 @@
 import { addHours } from 'date-fns'
 import { useMemo, useState } from 'react'
 import { useSaveEvent } from '@/api/planner'
-import type { EventItem } from '@/api/types'
+import type { EventIn, EventItem } from '@/api/types'
 import { useContextOf, useCourses, useProjects, useTerms } from '@/app/session'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
-import { isoDay, isoMoment, isoTime, toDate, useFormat } from '@/lib/format'
+import { isoDay, isoTime, toDate, useFormat } from '@/lib/format'
 import { Button, Combo, type ComboItem, DatePicker, Dialog, Field, Input, Select, Switch, TextArea, TimeField } from '@/ui'
 import { byDay, repeatKey, rruleDays } from '../tasks/recurrence'
+import { concernsSeries, contextKey, endless, eventBody, type EventForm, spanOf } from './eventForm'
 import { Overlap } from './Overlap'
 import { ScopeDialog, type Scope } from './Scope'
 
-const moment = (day: string, time: string) => new Date(`${day}T${time}`)
 type Kind = 'event' | 'class' | 'meeting' | 'work' | 'workout' | 'personal'
 type Repeat = 'never' | 'daily' | 'weekly' | 'biweekly' | 'monthly'
 
@@ -36,8 +36,7 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
   const [where, setWhere] = useState(event?.location ?? '')
   const [notes, setNotes] = useState(event?.notes ?? '')
   const [busy, setBusy] = useState(event?.busy ?? true)
-  const context0 = event?.course_id ? `course:${event.course_id}` : event?.project_id ? `project:${event.project_id}` : course ? `course:${course}` : null
-  const [context, setContext] = useState<string | null>(context0)
+  const [context, setContext] = useState<string | null>((event && contextKey(event)) ?? (course ? `course:${course}` : null))
   const initialRepeat = useMemo<Repeat>(() => {
     const k = repeatKey(event?.rrule)
     if (k === 'none') return course && !event ? 'weekly' : 'never'
@@ -48,10 +47,10 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
   const [days, setDays] = useState<number[]>(() => { const d = rruleDays(event?.rrule); return d.length ? d : [start0.getDay() || 7] })
   const until0 = event?.rrule?.match(/UNTIL=(\d{4})(\d{2})(\d{2})/)
   const [until, setUntil] = useState<string | null>(until0 ? `${until0[1]}-${until0[2]}-${until0[3]}` : course ? (terms.find((x) => x.id === courses.find((c) => c.id === course)?.term_id)?.end_date ?? null) : null)
-  // The rule of an existing series may say more than this form can show, so it is only written anew when somebody changed it here.
-  const [newRule, setNewRule] = useState(!event)
-  const ofSeries = newRule || kind !== event?.kind || busy !== event?.busy || allDay !== event?.all_day || context !== context0
-  const [asking, setAsking] = useState(false)
+  // The rule of an existing series may say more than this form can show, so only the part that somebody changed here is written anew.
+  const [newRhythm, setNewRhythm] = useState(!event)
+  const [newEnd, setNewEnd] = useState(!event)
+  const [asking, setAsking] = useState<Partial<EventIn> | null>(null)
   const [invalid, setInvalid] = useState(false)
 
   const current = contextOf({ course_id: context?.startsWith('course') ? context.slice(7) : null, project_id: context?.startsWith('project') ? context.slice(8) : null })
@@ -68,39 +67,34 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
       if (!title.trim()) setTitle(course.title)
       if (kind === 'event') setKind('class')
       const term = terms.find((x) => x.id === course.term_id)
-      if (term && !until && newRule) setUntil(term.end_date)
+      if (term && !until && newRhythm) setUntil(term.end_date)
     }
   }
   const pickDay = (d: string) => {
     const [old, next] = [toDate(day).getDay() || 7, toDate(d).getDay() || 7]
-    if (days.length === 1 && days[0] === old) setDays([next])
+    // Of a class on two days a week only the one that is open moves.
+    if (days.includes(old) && (event || days.length === 1)) setDays([...new Set(days.map((x) => (x === old ? next : x)))].sort())
     setDay(d)
   }
   const rule = (): string | null => {
     if (repeat === 'never') return null
     const by = `;BYDAY=${[...days].sort().map(byDay).join(',')}`
-    const base = repeat === 'daily' ? 'FREQ=DAILY' : repeat === 'monthly' ? 'FREQ=MONTHLY' : `FREQ=WEEKLY${repeat === 'biweekly' ? ';INTERVAL=2' : ''}${by}`
+    const rhythm = repeat === 'daily' ? 'FREQ=DAILY' : repeat === 'monthly' ? 'FREQ=MONTHLY' : `FREQ=WEEKLY${repeat === 'biweekly' ? ';INTERVAL=2' : ''}${by}`
+    const base = newRhythm || !event?.rrule ? rhythm : endless(event.rrule)
     if (!until) return base
     const last = new Date(`${until}T23:59:59`)
     return `${base};UNTIL=${last.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')}`
   }
-  const submit = (scope: Scope = 'all') => {
-    const start = new Date(`${day}T${allDay ? '00:00' : from}`)
-    let end = new Date(`${day}T${allDay ? '00:00' : to}`)
-    if (allDay) end = new Date(start.getTime() + 86_400_000)
-    else if (end <= start) end = new Date(end.getTime() + 86_400_000)
-    const [type, id] = context?.split(':') ?? []
-    const series = { kind, busy, all_day: allDay, ...(newRule && { rrule: rule() }), course_id: type === 'course' ? id : null, project_id: type === 'project' ? id : null }
-    save.mutate(
-      { id: event?.id, scope, occurrence: event?.occurrence, title: title.trim(), start_at: isoMoment(start), end_at: isoMoment(end), location: where.trim(), notes, ...(scope === 'this' ? {} : series) } as never,
-      { onSuccess: onClose },
-    )
-  }
+  const form: EventForm = { title, day, from, to, allDay, kind, where, notes, busy, context, ...((newRhythm || newEnd) && { rule: rule() }) }
+  const submit = (body: Partial<EventIn>, scope: Scope = 'all') => save.mutate({ id: event?.id, scope, occurrence: event?.occurrence, ...body } as never, { onSuccess: onClose })
   const trySave = () => {
     if (!title.trim()) { setInvalid(true); return }
-    if (event?.recurring) setAsking(true)
-    else submit()
+    const body = eventBody(form, event)
+    if (!Object.keys(body).length) onClose()
+    else if (event?.recurring) setAsking(body)
+    else submit(body)
   }
+  const [start, end] = spanOf(form, event)
 
   return (
     <>
@@ -115,19 +109,19 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
             {!allDay && <><TimeField required value={from} label={e.starts} onChange={(v) => { if (!v) return; const shift = mins(v) - mins(from); setFrom(v); setTo(hhmm(mins(to) + shift)) }} className="w-18 text-center" /><span className="text-ink-3">–</span><TimeField required value={to} label={e.ends} onChange={(v) => v && setTo(v)} className="w-18 text-center" /></>}
             <label className="ml-auto flex items-center gap-2 text-sm text-ink-2"><Switch checked={allDay} onChange={setAllDay} label={t.plan.allDay} />{t.plan.allDay}</label>
           </div>
-          {!allDay && busy && <Overlap start={moment(day, from)} end={moment(day, to)} own={event?.id} className="-mt-2 text-sm" />}
+          {!allDay && busy && <Overlap start={start} end={end} own={event?.id} className="-mt-2 text-sm" />}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t.tasks.pickContext}>
               <Combo items={contexts} value={context ?? ''} onPick={pickContext} trigger={<Button className="w-full justify-start font-normal">{current ? <><span data-hue={current.hue} className="size-2.5 rounded-full bg-hue" /><span className="truncate">{current.title}</span></> : <span className="text-ink-4">{t.common.none}</span>}</Button>} />
             </Field>
             <Field label={e.kind}><Select label={e.kind} value={kind} onChange={setKind} options={(['event', 'class', 'meeting', 'work', 'workout', 'personal'] as Kind[]).map((k) => ({ value: k, label: t.kinds[k] }))} /></Field>
             <Field label={e.where}><Input value={where} aria-label={e.where} onChange={(x) => setWhere(x.target.value)} /></Field>
-            <Field label={e.repeat}><Select label={e.repeat} value={repeat} onChange={(r) => { setRepeat(r); setNewRule(true) }} options={(['never', 'daily', 'weekly', 'biweekly', 'monthly'] as Repeat[]).map((k) => ({ value: k, label: e[k] }))} /></Field>
+            <Field label={e.repeat}><Select label={e.repeat} value={repeat} onChange={(r) => { setRepeat(r); setNewRhythm(true) }} options={(['never', 'daily', 'weekly', 'biweekly', 'monthly'] as Repeat[]).map((k) => ({ value: k, label: e[k] }))} /></Field>
           </div>
           {repeat !== 'never' && (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              {repeat === 'weekly' || repeat === 'biweekly' ? <WeekdayPicker value={days} onChange={(d) => { if (d.length) { setDays(d); setNewRule(true) } }} label={e.weekdays} /> : <span />}
-              <div className="flex items-center gap-2 text-sm text-ink-2">{e.until}<DatePicker value={until} onChange={(d) => { setUntil(d); setNewRule(true) }} align="end"><Button size="sm">{until ? f.day(until) : '—'}</Button></DatePicker></div>
+              {repeat === 'weekly' || repeat === 'biweekly' ? <WeekdayPicker value={days} onChange={(d) => { if (d.length) { setDays(d); setNewRhythm(true) } }} label={e.weekdays} /> : <span />}
+              <div className="flex items-center gap-2 text-sm text-ink-2">{e.until}<DatePicker value={until} onChange={(d) => { setUntil(d); setNewEnd(true) }} align="end"><Button size="sm">{until ? f.day(until) : '—'}</Button></DatePicker></div>
             </div>
           )}
           <Field label={e.notes}><TextArea value={notes} rows={2} aria-label={e.notes} onChange={(x) => setNotes(x.target.value)} /></Field>
@@ -135,7 +129,7 @@ export function EventDialog({ event, slot, title: initialTitle, course, onClose 
           <button type="submit" hidden />
         </form>
       </Dialog>
-      {asking && <ScopeDialog question={e.scopeEdit} series={ofSeries} onClose={() => setAsking(false)} onPick={(scope) => { setAsking(false); submit(scope) }} />}
+      {asking && <ScopeDialog question={e.scopeEdit} series={concernsSeries(asking)} onClose={() => setAsking(null)} onPick={(scope) => { setAsking(null); submit(asking, scope) }} />}
     </>
   )
 }

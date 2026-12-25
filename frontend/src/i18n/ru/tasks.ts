@@ -10,7 +10,7 @@ export const tasks = {
     light: 'Можно в любое время', anyEnergy: 'Определять по типу', planned: 'В плане', notPlanned: 'Пока не в плане', planIt: 'Поставить в план', next: (when: string) => `Ближайший блок: ${when}`,
     done: 'Готово', completed: (title: string) => `Готово: ${title}`, released: (d: string) => `Освободилось ${d}`, unblocked: (x: number) => `Теперь ${x === 1 ? 'доступна' : 'доступны'} ${n(x, 'задача', 'задачи', 'задач')}`,
     nextOccurrence: (d: string) => `Следующий раз ${d}`, movedToTrash: 'Задача в корзине', movedMany: (x: number) => `В корзине: ${n(x, 'задача', 'задачи', 'задач')}`,
-    drop: 'Больше не нужно', reopen: 'Вернуть в работу', delete: 'Удалить', duplicate: 'Дублировать', focus: 'Начать фокус', moveTo: 'Перенести', copyLink: 'Скопировать ссылку',
+    dropped: (title: string) => `Отпущено: ${title}`, skipOnce: 'Пропустить этот раз', drop: 'Больше не нужно', reopen: 'Вернуть в работу', delete: 'Удалить', duplicate: 'Дублировать', focus: 'Начать фокус', moveTo: 'Перенести', copyLink: 'Скопировать ссылку',
     groups: { decide: 'Прошёл срок', today: 'Сегодня', tomorrow: 'Завтра', week: 'На этой неделе', nextWeek: 'На следующей', later: 'Позже', none: 'Без срока', steps: 'Шаги проектов без срока', done: 'Готово' },
     groupBy: { label: 'Группировка', due: 'По сроку', context: 'По курсам и проектам', priority: 'По приоритету', none: 'Без группировки' },
     filters: { all: 'Все', study: 'Учёба', projects: 'Проекты', personal: 'Остальное', done: 'Готовые', waiting: 'Показывать ожидающие', waitingHint: 'Шаги, которым мешают другие' },

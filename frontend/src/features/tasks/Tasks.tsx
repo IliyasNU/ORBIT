@@ -109,8 +109,9 @@ export default function Tasks() {
   const begun: Group[] = []
   let room = limit
   for (const g of groups) {
-    if (room <= 0) break
     const closed = g.key === 'steps' && folded
+    // A folded group is one line. It needs no room, only that everything above it is there.
+    if (closed ? room < 0 : room <= 0) break
     begun.push(closed || g.tasks.length <= room ? g : { ...g, tasks: g.tasks.slice(0, room) })
     if (!closed) room -= g.tasks.length
   }

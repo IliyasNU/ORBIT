@@ -1,11 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { queryClient, refresh } from '@/app/query'
 import { t } from '@/i18n'
-import { fmt } from '@/lib/format'
 import { toast } from '@/ui/Feedback'
 import { data, http, type Schemas } from './client'
 import { keys, TASK_VIEWS } from './keys'
-import { findTask, patchTasks } from './tasks'
+import { findTask, finishedFacts, finishTask, patchTasks, takeBack } from './tasks'
 import type { Milestone, Project, ProjectDetail, Task, TaskCreate, TaskPatch } from './types'
 
 export type Column = Schemas['Column']
@@ -204,13 +203,6 @@ export const useAddTask = (project: Pick<Project, 'id' | 'kind'>) =>
     onSettled: settleTasks,
   })
 
-const finish = (id: string) => data(http.POST('/api/tasks/{task_id}/complete', { params: { path: { task_id: id } } }))
-type Finished = Awaited<ReturnType<typeof finish>>
-
-function takeBack(done: Finished[]) {
-  return Promise.all(done.map((out) => data(http.POST('/api/tasks/{task_id}/reopen', { params: { path: { task_id: out.task.id } }, body: { restore: out.released, remove_task_id: out.next_task?.id ?? null, subtasks: out.closed } }))))
-}
-
 export type Move = { task: Task; after: string | null; before: string | null; position: number; column?: Column; milestone?: string | null }
 
 /** Moves a task to another place, column or milestone. Dropping it into a finishing column completes it like the checkbox does. */
@@ -218,7 +210,7 @@ export const useMoveTask = (projectId: string) =>
   useMutation({
     mutationKey: CHANGE,
     mutationFn: async ({ task, after, before, column, milestone }: Move) => {
-      const done = column?.status === 'done' && (task.status === 'todo' || task.status === 'doing') ? await finish(task.id) : null
+      const done = column?.status === 'done' && (task.status === 'todo' || task.status === 'doing') ? await finishTask(task.id) : null
       await data(http.POST('/api/tasks/reorder', { body: { id: task.id, after, before, column_id: column?.id ?? null, milestone_id: milestone ?? null, set_milestone: milestone !== undefined } }))
       return done
     },
@@ -232,14 +224,12 @@ export const useMoveTask = (projectId: string) =>
     onError: (_e, _v, rollback) => rollback?.(),
     onSuccess: (done, { task }) => {
       if (!done) return
-      const d = t().tasks
-      const facts = [done.released_min >= 10 && d.released(fmt().duration(done.released_min)), done.unblocked.length > 0 && d.unblocked(done.unblocked.length)].filter(Boolean)
       const undo = async () => {
-        await takeBack([done])
+        await takeBack(done)
         await data(http.PATCH('/api/tasks/{task_id}', { params: { path: { task_id: task.id } }, body: { column_id: task.column_id, position: task.position, milestone_id: task.milestone_id } as never }))
         await refresh(...TASK_VIEWS)
       }
-      toast.undo(d.completed(task.title), () => void undo().catch(toast.error), facts.join(' · ') || undefined)
+      toast.undo(t().tasks.completed(task.title), () => void undo().catch(toast.error), finishedFacts(done))
     },
     onSettled: settleTasks,
   })
@@ -251,7 +241,7 @@ export const useEditTasks = () =>
     mutationFn: async ({ ids, patch }: { ids: string[]; patch: TaskPatch }) => {
       if (patch.status !== 'done') { await data(http.PATCH('/api/tasks/bulk', { body: { ids, patch: patch as never } })); return null }
       // The optimistic change sets no completion time, so its absence tells which of them were still open.
-      const done = await Promise.all(ids.filter((id) => !findTask(id)?.completed_at).map(finish))
+      const done = await Promise.all(ids.filter((id) => !findTask(id)?.completed_at).map((id) => finishTask(id)))
       if (patch.column_id) await data(http.PATCH('/api/tasks/bulk', { body: { ids, patch: { column_id: patch.column_id } as never } }))
       return done
     },
@@ -269,7 +259,7 @@ export const useEditTasks = () =>
     onError: (_e, _v, ctx) => ctx?.rollback(),
     onSuccess: (done, { ids }, { before }) => {
       const undo = async () => {
-        if (done) await takeBack(done)
+        if (done) await Promise.all(done.map(takeBack))
         for (const [old, same] of before) await data(http.PATCH('/api/tasks/bulk', { body: { ids: same, patch: JSON.parse(old) as never } }))
         await refresh(...TASK_VIEWS)
       }

@@ -2425,7 +2425,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Complete Task */
+        /**
+         * Complete Task
+         * @description Finish a task, or let it go. The answer says what has changed besides, and `undo` takes it back through `reopen`.
+         */
         post: operations["work_complete_task"];
         delete?: never;
         options?: never;
@@ -2923,6 +2926,68 @@ export interface components {
              */
             minutes?: number | null;
         };
+        /** BlockDoneOut */
+        BlockDoneOut: {
+            /** Area Id */
+            area_id?: string | null;
+            /** Color */
+            color?: string | null;
+            /** Course Id */
+            course_id?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Habit Id */
+            habit_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @default task
+             */
+            kind: string;
+            /**
+             * Minutes
+             * @description Time that was counted
+             */
+            minutes: number;
+            /** Pinned */
+            pinned: boolean;
+            /** Project Id */
+            project_id?: string | null;
+            /** Reasons */
+            reasons: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "done" | "missed" | "skipped";
+            /**
+             * Task Done
+             * @default false
+             */
+            task_done: boolean;
+            /** Task Id */
+            task_id: string | null;
+            /** Title */
+            title: string;
+            /** @description What has happened to the task; goes back as it is to undo it */
+            undo?: components["schemas"]["ReopenIn"] | null;
+        };
         /** BlockIn */
         BlockIn: {
             /**
@@ -3010,6 +3075,10 @@ export interface components {
             start_at?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** BlockReopen */
+        BlockReopen: {
+            undo?: components["schemas"]["ReopenIn"] | null;
         };
         /** Body_files_upload_file */
         Body_files_upload_file: {
@@ -3275,19 +3344,12 @@ export interface components {
         };
         /** CompletionOut */
         CompletionOut: {
-            /**
-             * Closed
-             * @description Subtasks that were still open and went with it
-             */
-            closed?: string[];
             /** @description Next occurrence of a recurring task */
             next_task?: components["schemas"]["TaskOut"] | null;
             /**
-             * Released
-             * @description Future blocks that were freed
+             * Released Min
+             * @description Planned time that is free again
              */
-            released: components["schemas"]["ReleasedBlock"][];
-            /** Released Min */
             released_min: number;
             task: components["schemas"]["TaskOut"];
             /**
@@ -3295,6 +3357,7 @@ export interface components {
              * @description Tasks that became available
              */
             unblocked: string[];
+            undo: components["schemas"]["ReopenIn"];
         };
         /** ComponentDraft */
         ComponentDraft: {
@@ -3780,6 +3843,16 @@ export interface components {
             /** Free */
             free: number;
         };
+        /**
+         * DeletedOut
+         * @description What has gone to the trash. Sent back as it is, it returns completely, with its place in the plan.
+         */
+        DeletedOut: {
+            /** Blocks */
+            blocks: components["schemas"]["FreedBlock"][];
+            /** Ids */
+            ids: string[];
+        };
         /** DoneEvent */
         DoneEvent: {
             /**
@@ -4158,6 +4231,21 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** FinishIn */
+        FinishIn: {
+            /**
+             * Repeat
+             * @description Whether a repeating task goes on with its next occurrence
+             * @default true
+             */
+            repeat: boolean;
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "dropped";
+        };
         /** FocusOut */
         FocusOut: {
             block?: components["schemas"]["BlockOut"] | null;
@@ -4184,6 +4272,15 @@ export interface components {
              */
             minutes?: number | null;
         };
+        /** FocusStopped */
+        FocusStopped: {
+            /** @description Nothing when the timer had only just begun */
+            entry?: components["schemas"]["TimeEntryOut"] | null;
+            /** Task Id */
+            task_id?: string | null;
+            /** @description Set when the task was finished as well */
+            undo?: components["schemas"]["ReopenIn"] | null;
+        };
         /** ForecastOut */
         ForecastOut: {
             /**
@@ -4203,6 +4300,26 @@ export interface components {
             until: string;
             /** Weeks */
             weeks: components["schemas"]["WeekLoadOut"][];
+        };
+        /** FreedBlock */
+        FreedBlock: {
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Pinned */
+            pinned: boolean;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
         };
         /** GoalIn */
         GoalIn: {
@@ -6534,17 +6651,42 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** ReopenIn */
+        /**
+         * ReopenIn
+         * @description All that finishing a task has changed. It comes with the answer and goes back as it is, which undoes it completely.
+         */
         ReopenIn: {
-            /** Remove Task Id */
+            /**
+             * Blocks
+             * @description Planned time that was counted as work
+             */
+            blocks?: string[];
+            /**
+             * Remove Task Id
+             * @description Next occurrence that appeared; it stays if somebody has worked with it
+             */
             remove_task_id?: string | null;
-            /** Restore */
+            /**
+             * Restore
+             * @description Planned time that was freed
+             */
             restore?: components["schemas"]["ReleasedBlock"][];
             /**
+             * Status
+             * @default todo
+             * @enum {string}
+             */
+            status: "todo" | "doing";
+            /**
              * Subtasks
-             * @description Subtasks to open again as well
+             * @description Subtasks that were still open and went with it
              */
             subtasks?: string[];
+            /**
+             * Timer
+             * @description Running timer that was stopped
+             */
+            timer?: string | null;
         };
         /** ReorderIn */
         ReorderIn: {
@@ -6582,6 +6724,13 @@ export interface components {
              * @default
              */
             url: string;
+        };
+        /** RestoreIn */
+        RestoreIn: {
+            /** Blocks */
+            blocks?: components["schemas"]["FreedBlock"][];
+            /** Ids */
+            ids: string[];
         };
         /** Restored */
         Restored: {
@@ -8667,7 +8816,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BlockOut"];
+                    "application/json": components["schemas"]["BlockDoneOut"];
                 };
             };
             /** @description Validation Error */
@@ -8690,7 +8839,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BlockReopen"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -9635,7 +9788,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimeEntryOut"] | null;
+                    "application/json": components["schemas"]["FocusStopped"];
                 };
             };
             /** @description Validation Error */
@@ -12976,9 +13129,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string[];
-                    };
+                    "application/json": components["schemas"]["DeletedOut"];
                 };
             };
             /** @description Validation Error */
@@ -13034,7 +13185,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BulkIds"];
+                "application/json": components["schemas"]["RestoreIn"];
             };
         };
         responses: {
@@ -13106,9 +13257,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string[];
-                    };
+                    "application/json": components["schemas"]["DeletedOut"];
                 };
             };
             /** @description Validation Error */
@@ -13197,7 +13346,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FinishIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

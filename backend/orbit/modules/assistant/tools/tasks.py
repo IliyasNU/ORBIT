@@ -40,7 +40,8 @@ from .base import (
 Priority = Literal["none", "low", "medium", "high"]
 _PRIORITIES = ("none", "low", "medium", "high")
 _PRIORITY_NAMES = (("без приоритета", "no priority"), ("низкий", "low"), ("средний", "medium"), ("высокий", "high"))
-_STATUS_NAMES = {"todo": ("к работе", "to do"), "doing": ("в работе", "in progress"), "done": ("готово", "done"), "dropped": ("больше не нужно", "not needed any more")}
+_STATUS_NAMES = {"todo": ("к работе", "to do"), "doing": ("в работе", "in progress"), "done": ("готово", "done"), "dropped": ("больше не нужно", "not needed any more"),
+                 "skipped": ("пропустить этот раз", "skip this time")}  # fmt: skip
 
 _WINDOWS = {"any": ("любое", "any"), "morning": ("утро", "morning"), "day": ("день", "afternoon"), "evening": ("вечер", "evening")}
 
@@ -177,7 +178,9 @@ def _task_values(ctx: Ctx, t: NewTask) -> dict[str, Any]:
 
 class TaskChange(Repeating):
     task: str = Field(description="Id or title.")
-    status: Literal["todo", "doing", "done", "dropped"] | None = Field(None, description="done finishes it, dropped lets it go, todo reopens it.")
+    status: Literal["todo", "doing", "done", "dropped", "skipped"] | None = Field(
+        None, description="done finishes it, dropped lets it go for good, skipped lets go of this time only of a repeating task, todo reopens it."
+    )
     title: str | None = Field(None, min_length=1, max_length=500)
     due_date: Day | None = None
     due_time: Clock | None = None
@@ -227,7 +230,7 @@ class UpdateTasks:
                 lines.append(f"{task.title}: {', '.join(facts)}")
             else:
                 lines += [capital(f) for f in facts]
-            if c.status in ("done", "dropped"):
+            if c.status in ("done", "dropped", "skipped"):
                 freed += _planned_ahead(ctx, task)
         if freed:
             lines.append(ctx.pick(f"В плане освободится {ctx.text.duration(freed)}", f"Frees {ctx.text.duration(freed)} in the plan"))
@@ -249,8 +252,8 @@ class UpdateTasks:
             status = values.pop("status", None)
             if values:
                 work.update_task(ctx.db, ctx.user, task, values)
-            if status == "done":
-                out = work.complete(ctx.db, ctx.user, task)
+            if status in ("done", "skipped"):
+                out = work.complete(ctx.db, ctx.user, task, "done" if status == "done" else "dropped")
                 if out.next_task:
                     facts["next_due"] = str(out.next_task.due_date)
             elif status:

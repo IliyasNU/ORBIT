@@ -71,6 +71,116 @@ def test_moving_a_series_to_another_day(api):
     assert starts(span(api, "2027-01-18", "2027-02-01")) == ["2027-01-19T04:00", "2027-01-26T04:00"]
 
 
+def words(rows, *fields):
+    return [tuple(r[f] for f in fields) for r in rows]
+
+
+def test_a_change_for_all_made_on_a_day_with_its_own_words(api):
+    e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO", location="101", notes="Учебник")
+    url = f"/api/events/{e['id']}"
+    day = {"occurrence": "2027-01-25T05:00:00Z"}
+    api.patch_(url, {"notes": "Сегодня тест", "title": "Гость"}, params={**day, "scope": "this"})
+    api.patch_(url, {"notes": "Свой конспект"}, params={"occurrence": "2027-02-01T05:00:00Z", "scope": "this"})
+    api.patch_(url, {"location": "205"}, params={**day, "scope": "all"})
+    rows = span(api, "2027-01-18", "2027-02-09")
+    assert words(rows, "location", "title", "notes") == [
+        ("205", "Лекция", "Учебник"), ("205", "Гость", "Сегодня тест"), ("205", "Лекция", "Свой конспект"), ("205", "Лекция", "Учебник"),
+    ]  # fmt: skip
+    # What is given to all is given to this day too, while another day keeps the notes that are its own.
+    api.patch_(url, {"title": "Семинар", "notes": "Новое"}, params={**day, "scope": "all"})
+    rows = span(api, "2027-01-18", "2027-02-09")
+    assert words(rows, "title", "notes") == [("Семинар", "Новое"), ("Семинар", "Новое"), ("Семинар", "Свой конспект"), ("Семинар", "Новое")]
+    assert [r["changed"] for r in rows] == [False, False, True, False]
+
+
+def test_a_moved_day_moves_the_others_by_as_much(api):
+    e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO")
+    url, day = f"/api/events/{e['id']}", {"occurrence": "2027-01-25T05:00:00Z"}
+    api.patch_(url, {"start_at": "2027-01-27T14:00:00+05:00", "end_at": "2027-01-27T14:45:00+05:00"}, params={**day, "scope": "this"})
+    api.patch_(url, {"location": "205"}, params={**day, "scope": "all"})
+    assert starts(span(api, "2027-01-18", "2027-02-02")) == ["2027-01-18T05:00", "2027-01-27T09:00", "2027-02-01T05:00"], "a place moves nobody"
+    # An hour later and a quarter of an hour longer: so do all, and this day is where it was put.
+    out = api.patch_(url, {"start_at": "2027-01-27T15:00:00+05:00", "end_at": "2027-01-27T16:00:00+05:00"}, params={**day, "scope": "all"})
+    assert out["start_at"].startswith("2027-01-27T10:00") and out["occurrence"].startswith("2027-01-25T06:00")
+    rows = span(api, "2027-01-18", "2027-02-02")
+    assert starts(rows) == ["2027-01-18T06:00", "2027-01-27T10:00", "2027-02-01T06:00"]
+    assert [r["end_at"][11:16] for r in rows] == ["07:30", "11:00", "07:30"]
+
+
+def test_of_two_days_a_week_only_one_is_moved(api):
+    e = lecture(api)
+    url = f"/api/events/{e['id']}"
+    api.delete_(url, params={"scope": "this", "occurrence": "2027-01-25T05:00:00Z"})
+    api.delete_(url, params={"scope": "this", "occurrence": "2027-02-03T05:00:00Z"})
+    api.patch_(url, {"start_at": "2027-01-21T10:00:00+05:00"}, params={"scope": "all", "occurrence": "2027-01-20T05:00:00Z"})
+    assert starts(span(api, "2027-01-18", "2027-02-09")) == ["2027-01-18T05:00", "2027-01-21T05:00", "2027-01-28T05:00", "2027-02-01T05:00", "2027-02-08T05:00"]
+
+
+def test_a_date_of_the_month_can_be_changed(api):
+    e = api.post_("/api/events", {"title": "Отчёт", "start_at": "2027-01-25T18:00:00+05:00", "end_at": "2027-01-25T19:00:00+05:00", "rrule": "FREQ=MONTHLY;BYMONTHDAY=25"})
+    api.patch_(f"/api/events/{e['id']}", {"start_at": "2027-01-26T18:00:00+05:00"}, params={"scope": "all", "occurrence": e["occurrence"]})
+    assert starts(span(api, "2027-01-01", "2027-04-01")) == ["2027-01-26T13:00", "2027-02-26T13:00", "2027-03-26T13:00"]
+
+
+def test_another_end_of_the_series_keeps_its_changed_days(api):
+    e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO;UNTIL=20270430T185959Z")
+    url = f"/api/events/{e['id']}"
+    api.delete_(url, params={"scope": "this", "occurrence": "2027-01-25T05:00:00Z"})
+    api.patch_(url, {"start_at": "2027-02-02T12:00:00+05:00", "notes": "Перенос"}, params={"scope": "this", "occurrence": "2027-02-01T05:00:00Z"})
+    api.patch_(url, {"rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20270520T185959Z"}, params={"scope": "all", "occurrence": "2027-01-18T05:00:00Z"})
+    rows = span(api, "2027-01-18", "2027-02-09")
+    assert starts(rows) == ["2027-01-18T05:00", "2027-02-02T07:00", "2027-02-08T05:00"] and rows[1]["notes"] == "Перенос"
+    assert len(span(api, "2027-05-01", "2027-06-01")) == 3
+    # A second day a week does not bring the cancelled one back either; a day that is no longer there takes its changes with it.
+    api.patch_(url, {"rrule": "FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270520T185959Z"}, params={"scope": "all", "occurrence": "2027-01-18T05:00:00Z"})
+    assert starts(span(api, "2027-01-18", "2027-02-04")) == ["2027-01-18T05:00", "2027-01-20T05:00", "2027-01-27T05:00", "2027-02-02T07:00", "2027-02-03T05:00"]
+    api.patch_(url, {"rrule": "FREQ=WEEKLY;BYDAY=WE"}, params={"scope": "all", "occurrence": "2027-01-20T05:00:00Z"})
+    assert starts(span(api, "2027-01-18", "2027-02-04")) == ["2027-01-20T05:00", "2027-01-27T05:00", "2027-02-03T05:00"]
+
+
+def test_every_second_week_includes_the_day_it_was_said_on(api):
+    e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO")
+    api.patch_(f"/api/events/{e['id']}", {"rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"}, params={"scope": "all", "occurrence": "2027-01-25T05:00:00Z"})
+    assert starts(span(api, "2027-01-18", "2027-02-23")) == ["2027-01-25T05:00", "2027-02-08T05:00", "2027-02-22T05:00"]
+
+
+def test_a_series_that_stops_repeating_leaves_the_day_that_was_open(api):
+    e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO", location="101")
+    url, day = f"/api/events/{e['id']}", {"occurrence": "2027-02-01T05:00:00Z"}
+    api.patch_(url, {"location": "Онлайн"}, params={**day, "scope": "this"})
+    api.patch_(url, {"rrule": None}, params={**day, "scope": "all"})
+    [row] = span(api, "2027-01-01", "2027-05-01")
+    assert row["start_at"].startswith("2027-02-01T05:00") and row["location"] == "Онлайн" and not row["recurring"]
+
+
+def test_a_class_moved_out_of_its_series_is_still_there(api):
+    e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO;UNTIL=20270201T185959Z")
+    url = f"/api/events/{e['id']}"
+    api.patch_(url, {"start_at": "2027-02-11T10:00:00+05:00"}, params={"scope": "this", "occurrence": "2027-02-01T05:00:00Z"})
+    api.patch_(url, {"start_at": "2027-01-06T10:00:00+05:00"}, params={"scope": "this", "occurrence": "2027-01-18T05:00:00Z"})
+    assert starts(span(api, "2027-02-08", "2027-02-15")) == ["2027-02-11T05:00"]
+    assert starts(span(api, "2027-01-04", "2027-01-11")) == ["2027-01-06T05:00"]
+    assert api.get_(url, params={"occurrence": "2027-02-01T05:00:00Z"})["start_at"].startswith("2027-02-11T05:00")
+    # It belongs to the series, so it goes when the rest of the series does.
+    api.delete_(url, params={"scope": "following", "occurrence": "2027-01-25T05:00:00Z"})
+    assert starts(span(api, "2027-01-01", "2027-03-01")) == ["2027-01-06T05:00"]
+
+
+def test_undo_brings_a_changed_day_back_as_it_was(api):
+    e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO")
+    url, day = f"/api/events/{e['id']}", {"occurrence": "2027-01-25T05:00:00Z"}
+    api.patch_(url, {"start_at": "2027-01-28T15:00:00+05:00", "location": "Zoom", "notes": "Ссылка"}, params={**day, "scope": "this"})
+    before = span(api, "2027-01-18", "2027-02-02")
+    api.delete_(url, params={**day, "scope": "this"})
+    assert len(span(api, "2027-01-18", "2027-02-02")) == 2
+    back = api.post_(f"{url}/restore", params=day)
+    assert back["location"] == "Zoom" and back["start_at"].startswith("2027-01-28T10:00")
+    assert span(api, "2027-01-18", "2027-02-02") == before
+    # Put back by hand, it is a day like the others.
+    api.patch_(url, {"start_at": "2027-01-25T10:00:00+05:00", "location": "", "notes": ""}, params={**day, "scope": "this"})
+    assert not any(r["changed"] for r in span(api, "2027-01-18", "2027-02-02"))
+
+
 def test_delete_following(api):
     e = lecture(api)
     api.delete_(f"/api/events/{e['id']}?scope=following&occurrence=2027-01-27T05:00:00Z")

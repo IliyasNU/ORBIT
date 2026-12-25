@@ -7,7 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from orbit.modules.calendar.schemas import EventOut
-from orbit.modules.work.schemas import TaskOut
+from orbit.modules.work.schemas import ReopenIn, TaskOut
 
 BlockStatus = Literal["planned", "done", "missed", "skipped"]
 Intensity = Literal["light", "normal", "intense"]
@@ -63,6 +63,15 @@ class BlockPatch(BaseModel):
 class BlockDone(BaseModel):
     minutes: int | None = Field(None, ge=1, le=1440, description="Actual time, when it differs from the plan")
     complete_task: bool = False
+
+
+class BlockDoneOut(BlockOut):
+    minutes: int = Field(description="Time that was counted")
+    undo: ReopenIn | None = Field(None, description="What has happened to the task; goes back as it is to undo it")
+
+
+class BlockReopen(BaseModel):
+    undo: ReopenIn | None = None
 
 
 class ProposeIn(BaseModel):
@@ -213,6 +222,12 @@ class FocusStart(BaseModel):
 class FocusStop(BaseModel):
     minutes: int | None = Field(None, ge=0, le=1440, description="Correction of the measured time; 0 discards it")
     complete_task: bool = False
+
+
+class FocusStopped(BaseModel):
+    task_id: uuid.UUID | None = None
+    entry: TimeEntryOut | None = Field(None, description="Nothing when the timer had only just begun")
+    undo: ReopenIn | None = Field(None, description="Set when the task was finished as well")
 
 
 class FocusOut(BaseModel):

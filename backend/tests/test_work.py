@@ -29,8 +29,8 @@ def test_recurring_task_creates_exactly_one_next(api):
     t = task(api, "Полить цветы", due_date="2027-01-18", rrule="FREQ=WEEKLY;BYDAY=MO")
     out = api.post_(f"/api/tasks/{t['id']}/complete")
     assert out["next_task"]["due_date"] == "2027-01-25"
-    api.post_(f"/api/tasks/{t['id']}/reopen", {"remove_task_id": out["next_task"]["id"]})
-    assert len(api.get_("/api/tasks")) == 1
+    api.post_(f"/api/tasks/{t['id']}/reopen", out["undo"])
+    assert [x["due_date"] for x in api.get_("/api/tasks")] == ["2027-01-18"]
     api.post_(f"/api/tasks/{t['id']}/complete")
     assert len(api.get_("/api/tasks")) == 1
 
@@ -44,18 +44,93 @@ def test_the_next_occurrence_has_the_same_checklist_and_reminders(api):
     api.post_("/api/reminders", {"task_id": t["id"], "title": "Купить средство", "remind_at": "2027-01-19T12:00:00+05:00"})
     out = api.post_(f"/api/tasks/{t['id']}/complete")
     after = out["next_task"]["id"]
-    assert out["next_task"]["due_date"] == "2027-01-27" and len(out["closed"]) == 1
+    assert out["next_task"]["due_date"] == "2027-01-27" and len(out["undo"]["subtasks"]) == 1
     steps = api.get_("/api/tasks", params={"parent_id": after})
     assert [(s["title"], s["status"]) for s in steps] == [("Кухня", "todo"), ("Окна", "todo")]
     pending = [r for r in api.get_("/api/reminders") if r["task_id"] == after]
     assert sorted(r["remind_at"][:16] for r in pending) == ["2027-01-26T07:00", "2027-01-27T12:00"]
     # Undoing brings back exactly what was there, including the step that had still been open.
-    api.post_(f"/api/tasks/{t['id']}/reopen", {"remove_task_id": after, "subtasks": out["closed"]})
+    api.post_(f"/api/tasks/{t['id']}/reopen", out["undo"])
     assert [(s["title"], s["status"]) for s in api.get_("/api/tasks", params={"parent_id": t["id"], "status": "all"})] == [("Кухня", "done"), ("Окна", "todo")]
     for due in ("2027-01-27", "2027-02-03", None):
         follow = api.post_(f"/api/tasks/{t['id']}/complete")["next_task"]
         assert (follow and follow["due_date"]) == due, "three times and not one more"
         t = follow
+
+
+def test_a_task_ticked_late_does_not_lose_its_reminder(api):
+    t = task(api, "Таблетки", due_date="2027-01-18", due_time="09:00", rrule="FREQ=DAILY")
+    api.post_("/api/reminders", {"task_id": t["id"], "before_min": 0})
+    api.at("2027-01-19T09:10:00+05:00")
+    today = api.post_(f"/api/tasks/{t['id']}/complete")["next_task"]
+    assert today["due_date"] == "2027-01-19"
+    assert not [r for r in api.get_("/api/reminders") if r["task_id"] == today["id"]], "ten minutes too late for this one"
+    tomorrow = api.post_(f"/api/tasks/{today['id']}/complete")["next_task"]
+    assert [r["remind_at"][:16] for r in api.get_("/api/reminders") if r["task_id"] == tomorrow["id"]] == ["2027-01-20T04:00"]
+
+
+def test_letting_go_of_one_time_or_of_all(api):
+    t = task(api, "Полить цветы", due_date="2027-01-18", rrule="FREQ=WEEKLY;BYDAY=MO")
+    out = api.post_(f"/api/tasks/{t['id']}/complete", {"status": "dropped"})
+    assert (out["task"]["status"], out["next_task"]["due_date"]) == ("dropped", "2027-01-25")
+    api.post_(f"/api/tasks/{t['id']}/reopen", out["undo"])
+    assert [x["due_date"] for x in api.get_("/api/tasks")] == ["2027-01-18"]
+    out = api.post_(f"/api/tasks/{t['id']}/complete", {"status": "dropped", "repeat": False})
+    assert out["next_task"] is None and api.get_("/api/tasks") == []
+
+
+def test_undo_leaves_the_next_occurrence_that_somebody_works_with(api):
+    t = task(api, "Отчёт", due_date="2027-01-18", rrule="FREQ=WEEKLY;BYDAY=MO")
+    task(api, "Собрать данные", parent_id=t["id"])
+    out = api.post_(f"/api/tasks/{t['id']}/complete")
+    [step] = api.get_("/api/tasks", params={"parent_id": out["next_task"]["id"]})
+    api.patch_(f"/api/tasks/{step['id']}", {"notes": "Спросить у Дианы"})
+    api.post_(f"/api/tasks/{t['id']}/reopen", out["undo"])
+    assert sorted(x["due_date"] for x in api.get_("/api/tasks") if not x["parent_id"]) == ["2027-01-18", "2027-01-25"]
+    assert api.get_(f"/api/tasks/{step['id']}")["notes"] == "Спросить у Дианы"
+
+
+def test_a_timer_ends_with_its_task_and_goes_on_after_undo(api):
+    t = task(api, "Эссе", due_date="2027-01-20", status="doing")
+    block = api.post_("/api/blocks", {"task_id": t["id"], "start_at": "2027-01-18T08:00:00+05:00", "end_at": "2027-01-18T09:00:00+05:00"})
+    api.post_("/api/focus/start", {"task_id": t["id"]})
+    api.at("2027-01-18T08:47:00+05:00")
+    out = api.post_(f"/api/tasks/{t['id']}/complete")
+    assert api.get_("/api/focus")["entry"] is None
+    assert api.get_(f"/api/tasks/{t['id']}")["spent_min"] == 47, "counted once, by the timer, not by the plan as well"
+    api.post_(f"/api/tasks/{t['id']}/reopen", out["undo"])
+    api.at("2027-01-18T08:50:00+05:00")
+    again = api.get_(f"/api/tasks/{t['id']}")
+    assert (again["status"], again["spent_min"], api.get_("/api/focus")["block"]["id"]) == ("doing", 0, block["id"])
+    api.post_("/api/tasks/bulk-delete", {"ids": [t["id"]]})
+    assert api.get_("/api/focus")["entry"] is None, "a deleted task has no running timer either"
+
+
+def test_a_deleted_task_leaves_the_plan_and_returns_to_it(api):
+    t = task(api, "Эссе", due_date="2027-01-20")
+    span = {"start": "2027-01-18T00:00:00+05:00", "end": "2027-01-20T00:00:00+05:00"}
+    for start, end in (("18T08:00", "18T09:00"), ("19T10:00", "19T11:00")):
+        api.post_("/api/blocks", {"task_id": t["id"], "start_at": f"2027-01-{start}:00+05:00", "end_at": f"2027-01-{end}:00+05:00"})
+    api.at("2027-01-18T09:30:00+05:00")
+    gone = api.post_("/api/tasks/bulk-delete", {"ids": [t["id"]]})
+    assert api.get_("/api/blocks", params=span) == [], "nor is anybody asked how the first hour went"
+    api.post_("/api/tasks/restore", gone)
+    [b] = api.get_("/api/blocks", params=span)
+    assert (b["task_id"], b["start_at"][:16], b["pinned"]) == (t["id"], "2027-01-19T05:00", True)
+    api.post_("/api/tasks/restore", gone)
+    assert len(api.get_("/api/blocks", params=span)) == 1, "pressed twice it comes back once"
+
+
+def test_undo_takes_back_the_time_that_was_counted(api):
+    t = task(api, "Эссе", due_date="2027-01-20")
+    block = api.post_("/api/blocks", {"task_id": t["id"], "start_at": "2027-01-18T08:00:00+05:00", "end_at": "2027-01-18T09:00:00+05:00"})
+    api.at("2027-01-18T08:40:00+05:00")
+    out = api.post_(f"/api/tasks/{t['id']}/complete")
+    assert api.get_(f"/api/tasks/{t['id']}")["spent_min"] == 40 and out["undo"]["blocks"] == [block["id"]]
+    api.post_(f"/api/tasks/{t['id']}/reopen", out["undo"])
+    assert api.get_(f"/api/tasks/{t['id']}")["spent_min"] == 0
+    [b] = api.get_("/api/blocks", params={"start": "2027-01-18T00:00:00+05:00", "end": "2027-01-19T00:00:00+05:00"})
+    assert b["status"] == "planned"
 
 
 def test_long_overdue_recurring_task_skips_missed_dates(api):

@@ -6,7 +6,7 @@ import { Navigate, useNavigate } from 'react-router'
 import { data, http } from '@/api/client'
 import { keys } from '@/api/keys'
 import { usePropose, useTodayView } from '@/api/planner'
-import { useBulkUpdate, useToggleTask, useUpdateTask } from '@/api/tasks'
+import { useBulkUpdate, useDropTask, useToggleTask, useUpdateTask } from '@/api/tasks'
 import type { HabitToday, Task, Today as TodayData } from '@/api/types'
 import { Page, PageTitle, Section } from '@/app/Page'
 import { refresh } from '@/app/query'
@@ -199,6 +199,7 @@ function Decide({ tasks }: { tasks: Task[] }) {
   const f = useFormat()
   const today = useToday()
   const update = useUpdateTask()
+  const drop = useDropTask()
   const bulk = useBulkUpdate()
   const toggle = useToggleTask()
   const { show } = useOpenTask()
@@ -214,7 +215,7 @@ function Decide({ tasks }: { tasks: Task[] }) {
           <div className="relative flex gap-1 @max-[520px]:pl-3.5">
             <Button size="sm" onClick={() => toggle(x, true)}>{t.today.markDone}</Button>
             <DatePicker value={null} withTime={false} align="end" onChange={(d) => d && update.mutate({ id: x.id, due_date: d })}><Button size="sm" variant="ghost">{t.today.reschedule}</Button></DatePicker>
-            <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: x.id, status: 'dropped' })}>{t.today.letGo}</Button>
+            <Button size="sm" variant="ghost" onClick={() => drop.mutate({ id: x.id })}>{x.rrule ? t.common.skip : t.today.letGo}</Button>
           </div>
         </div>
       ))}

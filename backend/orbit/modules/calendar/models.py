@@ -67,3 +67,8 @@ class EventException(Entity, Base):
     title: Mapped[str | None] = mapped_column(String(300))
     location: Mapped[str | None] = mapped_column(String(300))
     notes: Mapped[str | None] = mapped_column(Text)
+
+    @property
+    def own(self) -> bool:
+        """Whether this day has anything of its own, apart from being cancelled."""
+        return any(v is not None for v in (self.start_at, self.title, self.location, self.notes))

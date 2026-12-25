@@ -8,11 +8,11 @@ import { drawFormula, hasKatex, loadKatex } from '@/lib/katex'
  * Formulas are ordinary text between dollar signs. The document keeps the text, so search, history, Markdown and other
  * programs understand it; the editor draws it wherever the cursor is not. The server reads the same pattern.
  */
-const MATH = /\$\$([^$]+)\$\$|\$(?=[^\s$])([^$\n]*)(?<=[^\s$])\$(?!\d)/g
+const MATH = /\$\$([^$]+)\$\$|(?<![0-9A-Za-z])\$(?=[^\s$])([^$\n]*)(?<=[^\s$])\$(?!\d)/g
 
 export type Formula = { from: number; to: number; tex: string; display: boolean }
 
-/** Formulas of one line of text. An amount of money such as "$5 and $10" is not one. */
+/** Formulas of one line of text. Amounts of money, "$5 and $10" or "50$, 100$", are not. */
 export function formulas(text: string): Formula[] {
   return [...text.matchAll(MATH)].flatMap((m) => {
     const tex = (m[1] ?? m[2] ?? '').trim()

@@ -126,19 +126,28 @@ class ReleasedBlock(BaseModel):
     pinned: bool
 
 
+class ReopenIn(BaseModel):
+    """All that finishing a task has changed. It comes with the answer and goes back as it is, which undoes it completely."""
+
+    status: Literal["todo", "doing"] = "todo"
+    restore: list[ReleasedBlock] = Field(default_factory=list, max_length=200, description="Planned time that was freed")
+    remove_task_id: uuid.UUID | None = Field(None, description="Next occurrence that appeared; it stays if somebody has worked with it")
+    subtasks: list[uuid.UUID] = Field(default_factory=list, max_length=500, description="Subtasks that were still open and went with it")
+    blocks: list[uuid.UUID] = Field(default_factory=list, max_length=200, description="Planned time that was counted as work")
+    timer: uuid.UUID | None = Field(None, description="Running timer that was stopped")
+
+
+class FinishIn(BaseModel):
+    status: Literal["done", "dropped"] = "done"
+    repeat: bool = Field(True, description="Whether a repeating task goes on with its next occurrence")
+
+
 class CompletionOut(BaseModel):
     task: TaskOut
     next_task: TaskOut | None = Field(None, description="Next occurrence of a recurring task")
-    released: list[ReleasedBlock] = Field(description="Future blocks that were freed")
-    released_min: int
+    released_min: int = Field(description="Planned time that is free again")
     unblocked: list[uuid.UUID] = Field(description="Tasks that became available")
-    closed: list[uuid.UUID] = Field(default_factory=list, description="Subtasks that were still open and went with it")
-
-
-class ReopenIn(BaseModel):
-    restore: list[ReleasedBlock] = Field(default_factory=list, max_length=200)
-    remove_task_id: uuid.UUID | None = None
-    subtasks: list[uuid.UUID] = Field(default_factory=list, max_length=500, description="Subtasks to open again as well")
+    undo: ReopenIn
 
 
 class BulkPatch(BaseModel):
@@ -148,6 +157,21 @@ class BulkPatch(BaseModel):
 
 class BulkIds(BaseModel):
     ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+
+
+class FreedBlock(ReleasedBlock):
+    task_id: uuid.UUID
+
+
+class DeletedOut(BaseModel):
+    """What has gone to the trash. Sent back as it is, it returns completely, with its place in the plan."""
+
+    ids: list[uuid.UUID]
+    blocks: list[FreedBlock]
+
+
+class RestoreIn(BulkIds):
+    blocks: list[FreedBlock] = Field(default_factory=list, max_length=2000)
 
 
 class ReorderIn(BaseModel):

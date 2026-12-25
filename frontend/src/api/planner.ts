@@ -5,6 +5,7 @@ import { fmt } from '@/lib/format'
 import { toast } from '@/ui/Feedback'
 import { data, http, type Schemas } from './client'
 import { keys, PLAN_VIEWS } from './keys'
+import { takeBack } from './tasks'
 import type { Block, EventIn, EventItem, Proposal, Today } from './types'
 
 const refreshPlan = () => refresh(...PLAN_VIEWS)
@@ -125,9 +126,9 @@ export const useFinishBlock = () =>
       data(http.POST('/api/blocks/{block_id}/done', { ...path('block_id', id), body: { minutes: minutes ?? null, complete_task } })),
     onMutate: ({ id }) => patchBlocks((b) => (b.id === id ? { ...b, status: 'done' } : b)),
     onError: (_e, _v, rollback) => rollback?.(),
-    onSuccess: (b, v) => {
-      const min = v.minutes ?? Math.round((+new Date(b.end_at) - +new Date(b.start_at)) / 60000)
-      toast.undo(t().today.logged(fmt().duration(min)), () => { void data(http.POST('/api/blocks/{block_id}/reopen', path('block_id', b.id))).then(refreshAll, toast.error) }, b.title)
+    onSuccess: (b) => {
+      const back = () => { void data(http.POST('/api/blocks/{block_id}/reopen', { ...path('block_id', b.id), body: { undo: b.undo } })).then(refreshAll, toast.error) }
+      toast.undo(b.minutes ? t().today.logged(fmt().duration(b.minutes)) : t().common.done, back, b.title)
       return refreshAll()
     },
   })
@@ -154,8 +155,10 @@ export const useFocusActions = () => {
   })
   const stop = useMutation({
     mutationFn: (body: { minutes?: number; complete_task?: boolean }) => data(http.POST('/api/focus/stop', { body: { minutes: body.minutes ?? null, complete_task: body.complete_task ?? false } })),
-    onSuccess: (entry) => {
-      if (entry?.minutes) toast.show(t().today.logged(fmt().duration(entry.minutes)))
+    onSuccess: ({ task_id, entry, undo }) => {
+      const said = entry ? t().today.logged(fmt().duration(entry.minutes)) : t().common.done
+      if (undo && task_id) toast.undo(said, () => { void takeBack({ undo, task: { id: task_id } }).then(refreshAll, toast.error) })
+      else if (entry) toast.show(said)
       return refreshAll()
     },
   })

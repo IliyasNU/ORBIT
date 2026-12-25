@@ -58,7 +58,14 @@ connection the app opens with them and says how old they are; changes fail at on
 a tab. Page texts are the exception: the editor keeps a local copy until the server has them. Signing out empties the cache.
 
 **One day of a series.** A changed occurrence (`EventException`) stores only what differs, so the rest keeps following when the
-series is moved or renamed. Time, title, place and notes can differ; the rhythm and the kind belong to the series.
+series is moved or renamed. Time, title, place and notes can differ; the rhythm and the kind belong to the series. The client
+sends only the fields that were changed, and a new time is measured against the one that was shown: otherwise the words of one
+day would become those of all. `core/rrules.moved` decides what a rhythm becomes: of Monday and Wednesday only the day that was
+moved changes, "the 25th" becomes "the 26th", "the third Monday" "the third Tuesday".
+
+**Undo is an answer that goes back.** Finishing a task also counts time, frees planned blocks, stops a timer, closes subtasks and
+brings the next occurrence. The answer lists all of it in `undo`, and `reopen` takes that object as it is; deleting and restoring
+work the same way. What somebody has worked with in the meantime stays.
 
 **One change at a time.** A second tab, a double click and the background worker would otherwise act on the same state. Endpoints
 that move the plan or a task take the person's lock first (`Turn` in `core/deps.py`, `one_at_a_time` in `core/db.py`).
@@ -91,8 +98,9 @@ changes only when a name does. Rows are memoised: pass them stable functions.
 ## Extending
 
 - A new backend module is a package in `orbit/modules` with `router.py`; it is mounted automatically. Add its models to
-  `modules/models.py` and create a migration: `uv run alembic revision --autogenerate -m "…"`. Never edit a released one;
-  `tests/test_migrations.py` compares the result with the models.
+  `modules/models.py` and create a migration: `uv run alembic revision --autogenerate -m "…"`. Never edit one that has been
+  pushed: a server records only its number and would never see the change. `tests/test_migrations.py` compares the result with the
+  models and upgrades a database of the first days with its data.
 - A new table must belong to a user, directly or through a parent: export, restore and account removal find it by that, and
   `tests/test_portability.py` fails until it is covered.
 - A new error code needs a text in both dictionaries (`errors` in `i18n/*/common.ts`); `tests/test_codes.py` checks it.

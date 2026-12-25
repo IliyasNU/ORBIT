@@ -157,7 +157,6 @@ def upgrade() -> None:
     op.create_index(op.f("ix_proposals_user_id"), "proposals", ["user_id"], unique=False)
     op.create_table(
         "push_subscriptions",
-        sa.Column("session_id", sa.Uuid(), nullable=False),
         sa.Column("endpoint", sa.Text(), nullable=False),
         sa.Column("p256dh", sa.String(length=200), nullable=False),
         sa.Column("auth", sa.String(length=100), nullable=False),
@@ -167,16 +166,12 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.ForeignKeyConstraint(
-            ["session_id"], ["login_sessions.id"], name=op.f("fk_push_subscriptions_session_id"), ondelete="CASCADE"
-        ),
-        sa.ForeignKeyConstraint(
             ["user_id"], ["users.id"], name=op.f("fk_push_subscriptions_user_id"), ondelete="CASCADE"
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_push_subscriptions")),
         sa.UniqueConstraint("endpoint", name=op.f("uq_push_subscriptions_endpoint")),
     )
     op.create_index(op.f("ix_push_subscriptions_user_id"), "push_subscriptions", ["user_id"], unique=False)
-    op.create_index(op.f("ix_push_subscriptions_session_id"), "push_subscriptions", ["session_id"], unique=False)
     op.create_table(
         "terms",
         sa.Column("name", sa.String(length=120), nullable=False),
@@ -307,7 +302,6 @@ def upgrade() -> None:
         sa.Column("page_id", sa.Uuid(), nullable=True),
         sa.Column("title", sa.String(length=200), nullable=False),
         sa.Column("code", sa.String(length=40), nullable=False),
-        sa.Column("short_name", sa.String(length=40), nullable=False),
         sa.Column("color", sa.String(length=20), nullable=False),
         sa.Column("instructor", sa.String(length=200), nullable=False),
         sa.Column("email", sa.String(length=320), nullable=False),
@@ -591,7 +585,6 @@ def upgrade() -> None:
         sa.Column("end_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("title", sa.String(length=300), nullable=True),
         sa.Column("location", sa.String(length=300), nullable=True),
-        sa.Column("notes", sa.Text(), nullable=True),
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
@@ -639,7 +632,6 @@ def upgrade() -> None:
         sa.Column("due_date", sa.Date(), nullable=True),
         sa.Column("due_time", sa.Time(), nullable=True),
         sa.Column("start_date", sa.Date(), nullable=True),
-        sa.Column("window", sa.String(length=10), nullable=False),
         sa.Column("duration_min", sa.Integer(), nullable=True),
         sa.Column("location", sa.String(length=200), nullable=False),
         sa.Column("estimate_min", sa.Integer(), nullable=True),
@@ -990,7 +982,6 @@ def downgrade() -> None:
     op.drop_table("goals")
     op.drop_index(op.f("ix_terms_user_id"), table_name="terms")
     op.drop_table("terms")
-    op.drop_index(op.f("ix_push_subscriptions_session_id"), table_name="push_subscriptions")
     op.drop_index(op.f("ix_push_subscriptions_user_id"), table_name="push_subscriptions")
     op.drop_table("push_subscriptions")
     op.drop_index(op.f("ix_proposals_user_id"), table_name="proposals")

@@ -18,13 +18,16 @@ from . import service, today
 from .models import PlanBlock, Proposal, TimeEntry
 from .schemas import (
     BlockDone,
+    BlockDoneOut,
     BlockIn,
     BlockOut,
     BlockPatch,
+    BlockReopen,
     DraftBlockPatch,
     FocusOut,
     FocusStart,
     FocusStop,
+    FocusStopped,
     ForecastOut,
     PlanStatus,
     ProposalOut,
@@ -171,10 +174,10 @@ def delete_block(block_id: uuid.UUID, user: Me, db: Db) -> None:
 
 
 @router.post("/blocks/{block_id}/done")
-def finish_block(block_id: uuid.UUID, body: BlockDone, user: Turn, db: Db) -> BlockOut:
-    row = service.complete_block(db, user, owned(db, PlanBlock, block_id, user.id), body.minutes, body.complete_task)
+def finish_block(block_id: uuid.UUID, body: BlockDone, user: Turn, db: Db) -> BlockDoneOut:
+    out = service.complete_block(db, user, owned(db, PlanBlock, block_id, user.id), body.minutes, body.complete_task)
     db.commit()
-    return service.blocks_out(db, user, [row])[0]
+    return out
 
 
 @router.post("/blocks/{block_id}/skip")
@@ -189,8 +192,8 @@ def skip_block(block_id: uuid.UUID, user: Turn, db: Db) -> BlockOut:
 
 
 @router.post("/blocks/{block_id}/reopen")
-def reopen_block(block_id: uuid.UUID, user: Turn, db: Db) -> BlockOut:
-    row = service.reopen_block(db, user, owned(db, PlanBlock, block_id, user.id))
+def reopen_block(block_id: uuid.UUID, user: Turn, db: Db, body: BlockReopen = BlockReopen()) -> BlockOut:
+    row = service.reopen_block(db, user, owned(db, PlanBlock, block_id, user.id), body.undo)
     db.commit()
     return service.blocks_out(db, user, [row])[0]
 
@@ -211,10 +214,10 @@ def start_focus(body: FocusStart, user: Turn, db: Db) -> FocusOut:
 
 
 @router.post("/focus/stop")
-def stop_focus(body: FocusStop, user: Turn, db: Db) -> TimeEntryOut | None:
-    entry = service.stop_focus(db, user, body.minutes, body.complete_task)
+def stop_focus(body: FocusStop, user: Turn, db: Db) -> FocusStopped:
+    out = service.stop_focus(db, user, body.minutes, body.complete_task)
     db.commit()
-    return TimeEntryOut.model_validate(entry) if entry else None
+    return out
 
 
 @router.get("/tasks/{task_id}/time")

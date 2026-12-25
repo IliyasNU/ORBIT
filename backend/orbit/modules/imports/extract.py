@@ -199,7 +199,9 @@ class _DocxReader:
         links: list[tuple[str, str]] = []
 
         def put(text: str) -> None:
-            chunks.append((text, text))
+            # Next to a digit a dollar sign means money, so a formula keeps its distance.
+            gap = " " if text[:1].isdigit() and chunks and chunks[-1][1] != chunks[-1][0] and chunks[-1][1].endswith("$") else ""
+            chunks.append((text, gap + text))
 
         def walk(node: Any) -> None:
             for child in node.iterchildren():
@@ -211,7 +213,9 @@ class _DocxReader:
                     walk(child)
                     plain, latex = "".join(x for x, _ in chunks[start:]), to_latex(child)
                     fence = "$$" if node.tag == _M + "oMathPara" else "$"
-                    chunks[start:] = [(plain, f"{fence}{latex}{fence}" if latex else plain)]
+                    before = next((x for _, x in reversed(chunks[:start]) if x), "")[-1:]
+                    gap = " " if fence == "$" and before.isascii() and before.isalnum() else ""
+                    chunks[start:] = [(plain, f"{gap}{fence}{latex}{fence}" if latex else plain)]
                 elif tag == _M + "f":
                     for name, before, after in (("num", "(", ")/"), ("den", "", "")):
                         put(before)

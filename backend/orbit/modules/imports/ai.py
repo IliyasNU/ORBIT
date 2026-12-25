@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import re
+from collections import Counter
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as Late
@@ -23,6 +24,7 @@ from orbit.modules.work.schemas import TaskKind
 from orbit.nlp.match import title_score
 from orbit.nlp.text import fold, squash
 
+from .outline import break_cycles
 from .schemas import NotesDraft, OutlineDraft, SyllabusDraft, TimetableDraft
 
 log = logging.getLogger("orbit.imports")
@@ -314,12 +316,28 @@ def _merge_outline(old: OutlineDraft, new: Any, quotes: _Quotes) -> OutlineDraft
 
 
 def _keep_order(old: OutlineDraft, draft: OutlineDraft) -> None:
-    """The model is not asked what comes after what, so the order the rules have found is carried over by name."""
-    names = {s.key: fold(s.title) for stage in old.stages for s in stage.steps}
-    after = {names[s.key]: [names[d] for d in s.depends_on if d in names] for stage in old.stages for s in stage.steps if s.depends_on}
-    keys = {fold(s.title): s.key for stage in draft.stages for s in stage.steps}
+    """The model is not asked what comes after what, so the order the rules have found is carried over by name.
+
+    Every stage can have its own "Practice". Such a step is recognised within its stage, or else not at all.
+    """
+    def by_name(d: OutlineDraft) -> dict[str, str]:
+        steps = [(fold(stage.title), fold(s.title), s.key) for stage in d.stages for s in stage.steps]
+        once = Counter(title for _, title, _ in steps)
+        exact = Counter((stage, title) for stage, title, _ in steps)
+        return {
+            **{f"{stage} / {title}": key for stage, title, key in steps if exact[stage, title] == 1},
+            **{title: key for _, title, key in steps if once[title] == 1},
+        }
+
+    new = by_name(draft)
+    same: dict[str, str] = {}  # old key → new key
+    for name, key in by_name(old).items():
+        if name in new:
+            same.setdefault(key, new[name])
+    after = {same[s.key]: [same[d] for d in s.depends_on if d in same] for stage in old.stages for s in stage.steps if s.key in same}
     for step in (s for stage in draft.stages for s in stage.steps):
-        step.depends_on = [keys[name] for name in after.get(fold(step.title), []) if name in keys and keys[name] != step.key]
+        step.depends_on = [key for key in dict.fromkeys(after.get(step.key, [])) if key != step.key]
+    break_cycles(draft.stages)
 
 
 _MERGE: dict[type, Callable[[Any, Any, _Quotes], AnyDraft | None]] = {

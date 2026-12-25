@@ -34,3 +34,9 @@ test('a formula at the beginning of a sentence, and unfinished ones', async () =
   expect(c.textContent).toContain('тоже')
   expect(html('$$').textContent).toBe('')
 })
+
+test('prices with the sign after the number stay text', () => {
+  const c = html('Билет 50$, отель 100$ за ночь; сила $F$.')
+  expect(c.textContent).toContain('Билет 50$, отель 100$ за ночь; сила ')
+  expect(c.textContent).not.toContain('$F$')
+})
