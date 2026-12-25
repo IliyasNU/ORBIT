@@ -69,6 +69,24 @@ def test_a_task_ticked_late_does_not_lose_its_reminder(api):
     assert [r["remind_at"][:16] for r in api.get_("/api/reminders") if r["task_id"] == tomorrow["id"]] == ["2027-01-20T04:00"]
 
 
+def test_rent_is_due_in_february_too(api):
+    t = task(api, "Оплатить аренду", due_date="2027-01-31", rrule="FREQ=MONTHLY")
+    due = []
+    for _ in range(4):
+        t = api.post_(f"/api/tasks/{t['id']}/complete")["next_task"]
+        due.append(t["due_date"])
+    assert due == ["2027-02-28", "2027-03-31", "2027-04-30", "2027-05-31"]
+
+
+def test_ticking_an_old_one_again_makes_no_second_copy(api):
+    first = task(api, "Полить цветы", due_date="2027-01-18", rrule="FREQ=WEEKLY;BYDAY=MO")
+    second = api.post_(f"/api/tasks/{first['id']}/complete")["next_task"]
+    third = api.post_(f"/api/tasks/{second['id']}/complete")["next_task"]
+    api.post_(f"/api/tasks/{first['id']}/reopen", {})
+    assert api.post_(f"/api/tasks/{first['id']}/complete")["next_task"] is None
+    assert [x["id"] for x in api.get_("/api/tasks")] == [third["id"]]
+
+
 def test_letting_go_of_one_time_or_of_all(api):
     t = task(api, "Полить цветы", due_date="2027-01-18", rrule="FREQ=WEEKLY;BYDAY=MO")
     out = api.post_(f"/api/tasks/{t['id']}/complete", {"status": "dropped"})
@@ -114,11 +132,10 @@ def test_a_deleted_task_leaves_the_plan_and_returns_to_it(api):
     api.at("2027-01-18T09:30:00+05:00")
     gone = api.post_("/api/tasks/bulk-delete", {"ids": [t["id"]]})
     assert api.get_("/api/blocks", params=span) == [], "nor is anybody asked how the first hour went"
-    api.post_("/api/tasks/restore", gone)
-    [b] = api.get_("/api/blocks", params=span)
-    assert (b["task_id"], b["start_at"][:16], b["pinned"]) == (t["id"], "2027-01-19T05:00", True)
-    api.post_("/api/tasks/restore", gone)
-    assert len(api.get_("/api/blocks", params=span)) == 1, "pressed twice it comes back once"
+    for _ in range(2):  # pressed twice it comes back once
+        api.post_("/api/tasks/restore", gone)
+        rows = api.get_("/api/blocks", params=span)
+        assert [(b["task_id"], b["start_at"][:16], b["pinned"]) for b in rows] == [(t["id"], "2027-01-18T03:00", True), (t["id"], "2027-01-19T05:00", True)]
 
 
 def test_undo_takes_back_the_time_that_was_counted(api):

@@ -56,7 +56,8 @@ class EventException(Entity, Base):
     """One changed or cancelled occurrence of a recurring event."""
 
     __tablename__ = "event_exceptions"
-    __table_args__ = (UniqueConstraint("event_id", "original_start"),)
+    # Checked at the end of a change: when a series moves by a week, each day takes the place of the next one.
+    __table_args__ = (UniqueConstraint("event_id", "original_start", deferrable=True, initially="DEFERRED"),)
 
     event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
     original_start: Mapped[datetime]

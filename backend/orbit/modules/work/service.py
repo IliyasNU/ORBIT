@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from orbit.core import clock
 from orbit.core.db import check_ref, live, owned
 from orbit.core.errors import OrbitError
-from orbit.core.rrules import next_after, one_less
+from orbit.core.rrules import dated, next_after, one_less
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.preferences import Preferences
 from orbit.modules.accounts.service import prefs as user_prefs
@@ -333,8 +333,7 @@ def finish_task(
             end = min(b.end_at, now)
             b.status = "done"
             out.counted.append(b)
-            if not _counted_between(db, task.id, b.start_at, end):
-                log_time(db, user, task_id=task.id, block_id=b.id, start=b.start_at, end=end, source="block")
+            count_block(db, user, b, end)
         else:
             out.released.append(b)
             db.delete(b)
@@ -349,10 +348,15 @@ def finish_task(
     return out
 
 
-def _counted_between(db: Session, task_id: uuid.UUID, start: datetime, end: datetime) -> bool:
-    """Whether work on a task in this time is written down already, by a timer or by hand."""
-    entry = select(TimeEntry.id).where(TimeEntry.task_id == task_id, TimeEntry.started_at < end, TimeEntry.ended_at > start)
-    return db.scalar(entry.limit(1)) is not None
+def count_block(db: Session, user: User, block: PlanBlock, end: datetime) -> TimeEntry | None:
+    """Count the time of a block as work, without the part that a timer or somebody by hand has written down already."""
+    start, known = block.start_at, timedelta(0)
+    if block.task_id:
+        entries = select(TimeEntry).where(TimeEntry.task_id == block.task_id, TimeEntry.started_at < end, TimeEntry.ended_at > start)
+        known = sum((min(x.ended_at, end) - max(x.started_at, start) for x in db.scalars(entries) if x.ended_at), known)
+    return log_time(
+        db, user, task_id=block.task_id, habit_id=block.habit_id, block_id=block.id, start=start, end=max(start, end - known), source="block"
+    )
 
 
 def _spawn_next(db: Session, user: User, task: Task) -> Task | None:
@@ -368,17 +372,13 @@ def _spawn_next(db: Session, user: User, task: Task) -> Task | None:
         datetime.combine(max(base, today - timedelta(days=1)), time(23, 59, 59)),
         timezone,
     )
-    rule = one_less(task.rrule or "")
+    rule = one_less(dated(task.rrule or "", base))
     if moment is None or rule is None:
         return None
-    # One open occurrence at a time: undoing and redoing completion must not multiply tasks.
-    twin = db.scalar(
-        live(Task, user.id).where(
-            Task.title == task.title, Task.rrule == rule, Task.status.in_(OPEN), Task.due_date == moment.date()
-        )
-    )
-    if twin:
-        return twin
+    # One occurrence for each date: undoing and redoing completion must not multiply tasks, also when the next one is done already.
+    twins = db.scalars(live(Task, user.id).where(Task.title == task.title, Task.rrule == rule, Task.due_date == moment.date())).all()
+    if twins:
+        return next((t for t in twins if t.status in OPEN), None)
     keep = {
         "title", "notes", "kind", "priority", "due_time", "duration_min", "location", "estimate_min", "auto_plan",
         "energy", "area_id", "course_id", "component_id", "project_id", "milestone_id", "goal_id", "position", "window",
@@ -484,9 +484,8 @@ def delete_tasks(db: Session, user: User, tasks: Iterable[Task]) -> DeletedOut:
         if (timer := running_timer(db, user)) and timer.task_id in ids:
             stop_timer(db, timer)
         # Also the block of this morning: nobody wants to be asked how the work on a deleted task went.
-        blocks = db.scalars(select(PlanBlock).where(PlanBlock.task_id.in_(ids), PlanBlock.status == "planned")).all()
-        for b in blocks:
-            if b.task_id and b.end_at > now:
+        for b in db.scalars(select(PlanBlock).where(PlanBlock.task_id.in_(ids), PlanBlock.status == "planned")).all():
+            if b.task_id:
                 freed.append(FreedBlock(task_id=b.task_id, start_at=b.start_at, end_at=b.end_at, pinned=b.pinned))
             db.delete(b)
     db.flush()
@@ -498,9 +497,8 @@ def restore_tasks(db: Session, user: User, ids: Iterable[uuid.UUID], blocks: Ite
     back = {t.id for t in rows if t.deleted_at is not None}
     for t in rows:
         t.deleted_at = None
-    now = clock.now()
     for b in blocks:
-        if b.task_id in back and b.end_at > max(b.start_at, now):
+        if b.task_id in back and b.end_at > b.start_at:
             db.add(PlanBlock(user_id=user.id, task_id=b.task_id, start_at=b.start_at, end_at=b.end_at, pinned=b.pinned))
     db.flush()
     return rows

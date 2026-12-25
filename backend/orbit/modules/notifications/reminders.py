@@ -153,16 +153,18 @@ def carry_over(db: Session, user: User, old: Task, new: Task) -> None:
     db.flush()
 
 
-def follow_event(db: Session, user: User, event: Event, before: Event | None = None) -> None:
-    """Relative reminders go with their event at once. `before` is the earlier half of a series that was divided: both are announced."""
+def announce_copy(db: Session, event: Event, copy: Event) -> None:
+    """A series that is divided is announced in both of its parts."""
+    asked = select(Reminder).where(Reminder.event_id == event.id, Reminder.before_min.is_not(None), Reminder.fired_at.is_(None))
+    for r in db.scalars(asked).all():
+        db.add(Reminder(user_id=event.user_id, event_id=copy.id, title=r.title, before_min=r.before_min, remind_at=r.remind_at))
+    db.flush()
+
+
+def follow_event(db: Session, user: User, event_id: uuid.UUID) -> None:
+    """Relative reminders go with their event at once, not only when the next round of notifications looks at them."""
     now = clock.now()
-    if before is not None and before.id != event.id:
-        for r in pending(db, user, event_id=before.id):
-            if r.before_min is not None:
-                db.add(Reminder(user_id=user.id, event_id=event.id, title=r.title, before_min=r.before_min, remind_at=r.remind_at))
-        db.flush()
-        follow_event(db, user, before)
-    for r in pending(db, user, event_id=event.id):
+    for r in pending(db, user, event_id=event_id):
         if r.before_min is not None:
             r.remind_at = moment(db, user, r, now) or r.remind_at
     db.flush()

@@ -82,9 +82,10 @@ def update_event(
         out = service.edit_day(db, event, at, data)
     else:
         if scope == "following" and service.has_earlier(event, at):
-            event = service.split_series(db, user, event, at)
+            event = service.split_series(db, event, at)
         out = service.edit_series(db, event, at, data)
-    reminders.follow_event(db, user, event, whole)
+    for id_ in {whole.id, event.id, out.id}:  # a series can have been divided on the way
+        reminders.follow_event(db, user, id_)
     db.commit()
     return out
 

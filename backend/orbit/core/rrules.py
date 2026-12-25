@@ -5,9 +5,9 @@ from __future__ import annotations
 import datetime as dt
 from calendar import monthrange
 from collections.abc import Callable
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from functools import lru_cache
-from itertools import islice
+from itertools import islice, takewhile
 from types import SimpleNamespace
 
 from dateutil import rrule as library
@@ -26,6 +26,16 @@ _FREQUENCIES = ("DAILY", "WEEKLY", "MONTHLY", "YEARLY")
 _PARTS = frozenset(("INTERVAL", "COUNT", "UNTIL", "WKST", "BYDAY", "BYMONTHDAY", "BYYEARDAY", "BYWEEKNO", "BYMONTH", "BYSETPOS"))
 _TIME = ("BYHOUR", "BYMINUTE", "BYSECOND")
 _DAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
+
+Parts = dict[str, str]
+
+
+def _parts(rule: str) -> Parts:
+    return dict(p.split("=", 1) for p in rule.split(";") if "=" in p)
+
+
+def _text(parts: Parts) -> str:
+    return ";".join(f"{k}={v}" for k, v in parts.items())
 
 
 def valid_rrule(value: str | None) -> str | None:
@@ -69,7 +79,41 @@ def _stored(rule: str) -> str | None:
 
 def _series(rule: str, start: datetime) -> library.rrule | None:
     known = _stored(rule)
-    return library.rrulestr(known, dtstart=start, ignoretz=True) if known else None  # type: ignore[return-value]
+    return library.rrulestr(_in_short_months(known, start.month, start.day), dtstart=start, ignoretz=True) if known else None  # type: ignore[return-value]
+
+
+_NO_DATE = {"BYDAY", "BYSETPOS", "BYWEEKNO", "BYYEARDAY"}  # rules that say in another way which day they mean
+
+
+@lru_cache(maxsize=4096)
+def _late_date(rule: str, month: int, day: int) -> dict[str, str]:
+    """The date of a rule when it is one that not every month has: the 29th, 30th or 31st, or a 29 February of each year."""
+    parts = _parts(rule)
+    date = parts.get("BYMONTHDAY", str(day))
+    if _NO_DATE & parts.keys() or date not in ("29", "30", "31"):
+        return {}
+    if parts["FREQ"] == "YEARLY":
+        return {"BYMONTH": "2", "BYMONTHDAY": "29"} if parts.get("BYMONTH", str(month)) == "2" else {}
+    return {"BYMONTHDAY": date} if parts["FREQ"] == "MONTHLY" else {}
+
+
+def _in_short_months(rule: str, month: int, day: int) -> str:
+    """The rent is due on the 31st, also in February: where a month has no such day, its last one is meant."""
+    if not (late := _late_date(rule, month, day)):
+        return rule
+    return _text({**_parts(rule), **late, "BYMONTHDAY": ",".join(str(d) for d in range(28, int(late["BYMONTHDAY"]) + 1)), "BYSETPOS": "-1"})
+
+
+def as_elsewhere(rule: str, start: datetime) -> str:
+    """A rule of another calendar program. Those leave out months without a 31st, and here it has to look the same."""
+    late = _late_date(rule, start.month, start.day)
+    return _text({**_parts(rule), **late, "BYSETPOS": "1"}) if late else rule
+
+
+def dated(rule: str, day: date) -> str:
+    """A repeating task takes its date from the one before. After a short month that would be another one, so the rule remembers it."""
+    late = {} if any(k.startswith("BY") for k in _parts(rule)) else _late_date(rule, day.month, day.day)
+    return _text({**_parts(rule), **late}) if late else rule
 
 
 def occurrences(rule: str, start: datetime, tz_name: str, lo: datetime, hi: datetime) -> list[datetime]:
@@ -101,7 +145,9 @@ def _closer(rule: str, start: datetime, lo: datetime) -> datetime:
 
 
 def occurs(rule: str, start: datetime, tz_name: str, at: datetime) -> bool:
-    return bool(occurrences(rule, start, tz_name, at, at + timedelta(seconds=1)))
+    # Looked up with a margin and compared as moments: an hour that a clock change leaves out is equal to no other time.
+    near = occurrences(rule, start, tz_name, at - timedelta(hours=2), at + timedelta(hours=2))
+    return at.timestamp() in {t.timestamp() for t in near}
 
 
 def next_after(rule: str, start: datetime, after: datetime, tz_name: str) -> datetime | None:
@@ -173,15 +219,6 @@ def _local_until(rule: str, tz_name: str) -> str:
 # All moments below are naive local ones: a series lives in wall-clock time.
 
 Place = Callable[[datetime], datetime]
-Parts = dict[str, str]
-
-
-def _parts(rule: str) -> Parts:
-    return dict(p.split("=", 1) for p in rule.split(";") if "=" in p)
-
-
-def _text(parts: Parts) -> str:
-    return ";".join(f"{k}={v}" for k, v in parts.items())
 
 
 def _endless(parts: Parts) -> Parts:
@@ -204,61 +241,124 @@ def moved(rule: str, start: datetime, old: datetime, new: datetime, tz_name: str
     """A series after its occurrence `old` was put at `new`: its rule, its start, and where every other occurrence has gone.
 
     The rhythm follows the way people mean it. Of a class on Mondays and Wednesdays only the day that was moved changes, "the 25th of
-    each month" becomes "the 26th", and "the third Monday" becomes "the third Tuesday".
+    each month" becomes "the 26th", and "the third Monday" becomes "the third Tuesday". No occurrence is lost on the way.
     """
+    by = new - old
+    if _stored(rule) is None:
+        return rule, start + by, _step(by)
     parts = _parts(rule)
-    if new.date() == old.date() or _stored(rule) is None:
-        text, first, place = rule, start + (new - old), _step(new - old)
+    free = _endless(parts)
+    if new.date() == old.date():
+        kept, first, place = free, start + by, _step(by)
     elif parts["FREQ"] in ("DAILY", "WEEKLY"):
-        text, first, place = _moved_week(parts, start, old, new)
+        kept, first, place = _one_weekday(free, start, old, new) or _whole_week(free, start, old, new)
     else:
-        text, first, place = _moved_month(parts, start, old, new, tz_name)
-    if "UNTIL" in parts and (last := rule_until(rule, start.replace(tzinfo=zone(tz_name)), tz_name)):
-        # Later in the day, or a day later, the last one could fall behind the end of the series. Moving is no reason to lose it.
-        end = place(last.replace(tzinfo=None))
-        if end not in (_series(_local_until(text, tz_name), first) or ()):
-            text = with_until(text, datetime.combine(end, time(23, 59, 59), tzinfo=zone(tz_name)))
-    return text, first, place
+        kept, first, place = _moved_month(free, start, old, new)
+    if free == parts:
+        return _text(kept), first, place
+
+    # Later in the day, or a day later, the last ones could fall behind the end of the series. Moving is no reason to lose them.
+    last = max((place(t) for t in _all(rule, start, tz_name)), default=first)
+    if "COUNT" in parts:
+        up_to_last = sum(1 for _ in takewhile(lambda t: t <= last, _series(_text(kept), first) or ()))
+        end = {"COUNT": str(max(int(parts["COUNT"]), up_to_last))}
+    else:
+        until = _parts(_local_until(rule, tz_name))["UNTIL"]
+        fits = f"{last:%Y%m%dT%H%M%S}" <= until.ljust(15, "0")
+        end = {"UNTIL": parts["UNTIL"] if fits else _stamp(datetime.combine(last, time(23, 59, 59), tzinfo=zone(tz_name)))}
+    return _text({**kept, **end}), first, place
 
 
 def _step(by: timedelta) -> Place:
     return lambda t: t + by
 
 
-def _moved_week(parts: Parts, start: datetime, old: datetime, new: datetime) -> tuple[str, datetime, Place]:
-    by, days = new - old, (new.date() - old.date()).days
-    names = [n[-2:] for n in parts["BYDAY"].split(",")] if "BYDAY" in parts else []  # a number says nothing within a week
-    a, b = _DAYS[old.weekday()], _DAYS[new.weekday()]
-    if len(names) > 1 and a in names and a != b:
-        def place(t: datetime) -> datetime:
-            return t + (by if t.weekday() == old.weekday() else by - timedelta(days=days))
+def _all(rule: str, start: datetime, tz_name: str) -> list[datetime]:
+    return list(islice(_series(_local_until(rule, tz_name), start) or (), _FAR))
 
-        other = {**parts, "BYDAY": ",".join(sorted({b if n == a else n for n in names}, key=_DAYS.index))}
-        first = min((place(t) for t in islice(_series(_text(_endless(parts)), start) or (), len(names))), default=start + by)
-        if _holds(other, first, new):
-            return _text(other), first, place
+
+def _weekdays(parts: Parts) -> list[str]:
+    """The weekdays a rule names, without numbers: within a week they say nothing."""
+    return [n[-2:] for n in parts["BYDAY"].split(",")] if "BYDAY" in parts and parts["FREQ"] in ("DAILY", "WEEKLY") else []
+
+
+def _one_weekday(parts: Parts, start: datetime, old: datetime, new: datetime) -> tuple[Parts, datetime, Place] | None:
+    """Another weekday in the place of one of several. None when the others could not stay where they are."""
+    names, a, b = _weekdays(parts), _DAYS[old.weekday()], _DAYS[new.weekday()]
+    if len(names) < 2 or a not in names or b in names or old.time() != new.time():
+        return None
+
+    def place(t: datetime) -> datetime:
+        return t + (new - old) if t.weekday() == old.weekday() else t
+
+    other = {**parts, "BYDAY": ",".join(sorted((b if n == a else n for n in names), key=_DAYS.index))}
+    places = {place(t) for t in (old, *islice(_series(_text(parts), start) or (), 4 * len(names)))}
+    first = min(places)
+    # With "every second week" the day may have come into a week that is left out, and then this rule would move the others too.
+    fits = places <= set(takewhile(lambda t: t <= max(places), _series(_text(other), first) or ()))
+    return (other, first, place) if fits else None
+
+
+def _whole_week(parts: Parts, start: datetime, old: datetime, new: datetime) -> tuple[Parts, datetime, Place]:
+    """All weekdays move by as much."""
+    days = (new.date() - old.date()).days
 
     def turn(name: str) -> str:
         return _DAYS[(_DAYS.index(name) + days) % 7]
 
-    if names:
+    if names := _weekdays(parts):
         parts = {**parts, "BYDAY": ",".join(turn(n) for n in names)}
     if parts.get("INTERVAL", "1") != "1":
         # "Every second week" also depends on the day a week begins with.
         parts = {**parts, "WKST": turn(parts.get("WKST", "MO"))}
-    return _text(parts), start + by, _step(by)
+    return parts, start + (new - old), _step(new - old)
 
 
-def _moved_month(parts: Parts, start: datetime, old: datetime, new: datetime, tz_name: str) -> tuple[str, datetime, Place]:
+def comes_apart(rule: str, start: datetime, old: datetime, new: datetime) -> bool:
+    """Whether one weekday has to leave its series to get from `old` to `new`, because the others keep their hour and their weeks."""
+    if _stored(rule) is None or old.weekday() == new.weekday():
+        return False
+    parts = _endless(_parts(rule))
+    names = _weekdays(parts)
+    return len(names) > 1 and _DAYS[old.weekday()] in names and _one_weekday(parts, start, old, new) is None
+
+
+def parted(rule: str, start: datetime, weekday: int, tz_name: str) -> tuple[tuple[str, datetime], tuple[str, datetime]] | None:
+    """A series on several weekdays as two of them: the one of `weekday`, and the others. None when there is nothing to divide."""
+    parts, days = _parts(rule), _all(rule, start, tz_name)
+    mine, others = [t for t in days if t.weekday() == weekday], [t for t in days if t.weekday() != weekday]
+    if not mine or not others:
+        return None
+
+    def part(names: list[str], left: list[datetime]) -> tuple[str, datetime]:
+        count = {"COUNT": str(len(left))} if "COUNT" in parts else {}
+        return _text({**parts, "BYDAY": ",".join(names), **count}), left[0]
+
+    names, a = _weekdays(parts), _DAYS[weekday]
+    return part([a], mine), part([n for n in names if n != a], others)
+
+
+def _moved_month(parts: Parts, start: datetime, old: datetime, new: datetime) -> tuple[Parts, datetime, Place]:
     """Months and years. A rule that says its date in a way that cannot follow becomes "each month on the date of `new`"."""
     plain = {k: v for k, v in parts.items() if not k.startswith("BY")}
     ahead = (old.year - start.year) * 12 + old.month - start.month
-    options = [(p, _first_in_month(p, new, ahead)) for p in (_with_date(parts, old, new), plain)]
-    text, first = next(((_text(p), t) for p, t in options if t and _holds(p, t, new)), (_text(plain), new))
-    # A month has its own length, so the others are not all moved by the same number of days: the third one stays the third.
-    before, after = (_series(_local_until(r, tz_name), t) or () for r, t in ((_text(parts), start), (text, first)))
-    table = dict(zip(islice(before, MAX_OCCURRENCES), islice(after, MAX_OCCURRENCES), strict=False))
-    return text, first, lambda t: table.get(t, t + (new - old))
+    # On "the 1st and the 15th", begun on the 15th, one of the first month is left out.
+    left_out = sum(1 for _ in takewhile(lambda t: t < start, _series(_text(parts), start.replace(day=1)) or ())) if plain != parts else 0
+    options = [(p, _first_in_month(p, new, ahead, left_out)) for p in (_with_date(parts, old, new), plain)]
+    kept, first = next(((p, t) for p, t in options if t and _holds(p, t, new)), (plain, new))
+
+    def by_month(series: Parts, begin: datetime) -> dict[int, list[datetime]]:
+        out: dict[int, list[datetime]] = {}
+        for t in islice(_series(_text(series), begin) or (), MAX_OCCURRENCES):
+            out.setdefault(t.year * 12 + t.month, []).append(t)
+        return out
+
+    # Months differ in length and some have no 31st, so the others are found by their month and not by a number of days.
+    before, after = by_month(parts, start), by_month(kept, first)
+    further = (new.year - old.year) * 12 + new.month - old.month
+    table = {t: x for month, days in before.items() for t, x in zip(days, after.get(month + further, ()), strict=False)}
+    table[old] = new
+    return kept, first, lambda t: table.get(t, t + (new - old))
 
 
 def _with_date(parts: Parts, old: datetime, new: datetime) -> Parts:
@@ -270,16 +370,22 @@ def _with_date(parts: Parts, old: datetime, new: datetime) -> Parts:
         return (n + 6) // 7
 
     a, b = _DAYS[old.weekday()], _DAYS[new.weekday()]
-    nth = week(new.day) if week(new.day) < 5 else -1  # not every month has a fifth Monday, but every month has a last one
+    # "The last Friday", put into the next month, is counted from the beginning there; "the 1st", put a day earlier, is the last day.
+    turn = (new.year * 12 + new.month) - (old.year * 12 + old.month)
+    from_start = (str(new.day), f"{week(new.day) if week(new.day) < 5 else -1}{b}")  # not every month has a fifth Monday
+    from_end = (f"-{left(new)}", f"-{week(left(new))}{b}")
     swap = {
-        "BYMONTHDAY": {str(old.day): str(new.day), f"-{left(old)}": f"-{left(new)}"},
-        "BYDAY": {a: b, f"{week(old.day)}{a}": f"{nth}{b}", f"-{week(left(old))}{a}": f"-{week(left(new))}{b}"},
+        "BYMONTHDAY": {str(old.day): (from_end if turn < 0 and left(new) == 1 else from_start)[0], f"-{left(old)}": (from_start if turn > 0 else from_end)[0]},
+        "BYDAY": {
+            a: b, f"{week(old.day)}{a}": (from_end if turn < 0 else from_start)[1],
+            f"-{week(left(old))}{a}": (from_start if turn > 0 else from_end)[1],
+        },
         "BYMONTH": {str(old.month): str(new.month)},
-    }
+    }  # fmt: skip
     return {k: ",".join(dict.fromkeys(swap[k].get(n.lstrip("+"), n) for n in v.split(","))) if k in swap else v for k, v in parts.items()}
 
 
-def _first_in_month(parts: Parts, new: datetime, ahead: int) -> datetime | None:
+def _first_in_month(parts: Parts, new: datetime, ahead: int, left_out: int) -> datetime | None:
     """The first occurrence of a rule that comes to `new` after `ahead` months."""
     named = {k: v for k, v in _endless(parts).items() if k != "INTERVAL"}
     if not any(k.startswith("BY") for k in named):
@@ -288,9 +394,7 @@ def _first_in_month(parts: Parts, new: datetime, ahead: int) -> datetime | None:
         if named["FREQ"] == "YEARLY":
             named["BYMONTH"] = str(new.month)
     year, month = divmod(new.year * 12 + new.month - 1 - ahead, 12)
-    begin = new.replace(year=year, month=month + 1, day=1)
-    series = _series(_text(named), begin)
-    return series.after(begin, inc=True) if series else None
+    return next(islice(_series(_text(named), new.replace(year=year, month=month + 1, day=1)) or (), left_out, None), None)
 
 
 def anchored(rule: str, start: datetime, at: datetime) -> datetime:

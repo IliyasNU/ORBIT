@@ -20,6 +20,7 @@ from sqlalchemy.orm.attributes import PASSIVE_NO_INITIALIZE, get_history
 from orbit.core import clock
 from orbit.core.db import Base, SoftDelete, owned
 from orbit.modules.accounts.models import User
+from orbit.modules.calendar.models import EventException
 from orbit.modules.notifications.models import Notification
 from orbit.modules.pages import service as pages
 from orbit.modules.pages.models import Page, PageVersion
@@ -126,6 +127,10 @@ def revert(db: Session, user: User, steps: list[Step]) -> None:
         _insert_again(db, user, step, now)
     for step in steps:
         match step["op"]:
+            case "changed" if step["table"] == TimeEntry.__tablename__:
+                # A timer that was stopped hours ago would run again and count all of the time since. What it has counted is true.
+                if (entry := _mine(db, user, TimeEntry, step["key"])) and entry.task_id:
+                    logged.add(entry.task_id)
             case "changed":
                 _restore(db, user, step)
             case "plan":
@@ -140,10 +145,24 @@ def revert(db: Session, user: User, steps: list[Step]) -> None:
     finished = any(s["op"] == "changed" and s["table"] == Task.__tablename__ and s["after"].get("status") in ("done", "dropped") for s in steps)
     _remove_created(db, user, [s for s in steps if s["op"] == "created"], now, order, logged, finished)
     db.flush()
+    _one_change_a_day(db, user, [s for s in steps if s.get("table") == EventException.__tablename__])
     logged |= {uuid.UUID(s["row"]["task_id"]) for s in steps if s["op"] == "deleted" and s["table"] == TimeEntry.__tablename__ and s["row"]["task_id"]}
     for task_id in logged:
         if _mine(db, user, Task, task_id):
             refresh_spent(db, task_id)
+    db.flush()
+
+
+def _one_change_a_day(db: Session, user: User, steps: list[Step]) -> None:
+    """Of a series each day can be changed once. Where the user has changed one again since the action, that change stays."""
+    rows = [db.get(EventException, uuid.UUID(str(s["row"]["id"] if s["op"] == "deleted" else s["key"][0]))) for s in steps]
+    events = {x.event_id for x in rows if x is not None and x.user_id == user.id}
+    seen: set[tuple[uuid.UUID, datetime]] = set()
+    # What has just been put back carries the time of this transaction, so everything else comes before it.
+    for x in db.scalars(select(EventException).where(EventException.event_id.in_(events)).order_by(EventException.updated_at)).all():
+        if (x.event_id, x.original_start) in seen:
+            db.delete(x)
+        seen.add((x.event_id, x.original_start))
     db.flush()
 
 

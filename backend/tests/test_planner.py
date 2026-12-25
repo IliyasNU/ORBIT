@@ -126,6 +126,24 @@ def test_a_small_thing_finished_by_its_block_comes_back_with_it(api):
     assert [x["due_date"] for x in api.get_("/api/tasks")] == ["2027-01-18"], "and no second one for next week"
 
 
+def test_a_timer_and_a_block_count_the_same_hour_once(api):
+    t = api.post_("/api/tasks", {"title": "Написать письмо", "due_date": "2027-01-18", "estimate_min": 30})
+    b = api.post_("/api/blocks", {"task_id": t["id"], "start_at": "2027-01-18T10:00:00+05:00", "end_at": "2027-01-18T11:00:00+05:00"})
+    api.post_("/api/focus/start", {"task_id": t["id"]})  # two hours before the block, so it is not attached to it
+    api.at("2027-01-18T10:30:00+05:00")
+    out = api.post_(f"/api/blocks/{b['id']}/done", {"complete_task": True})
+    assert out["minutes"] == 150 and api.get_(f"/api/tasks/{t['id']}")["spent_min"] == 150 and api.get_("/api/focus")["entry"] is None
+    api.post_(f"/api/blocks/{b['id']}/reopen", {"undo": out["undo"]})
+    assert api.get_(f"/api/tasks/{t['id']}")["spent_min"] == 0 and api.get_("/api/focus")["entry"]["started_at"].startswith("2027-01-18T03:00")
+    # Half of the hour was written down by hand: the block adds the other half.
+    api.post_("/api/focus/stop", {"minutes": 1})
+    api.at("2027-01-18T10:30:00+05:00")
+    other = api.post_("/api/tasks", {"title": "Отчёт", "due_date": "2027-01-20"})
+    c = api.post_("/api/blocks", {"task_id": other["id"], "start_at": "2027-01-18T09:30:00+05:00", "end_at": "2027-01-18T10:30:00+05:00"})
+    api.post_("/api/time", {"task_id": other["id"], "started_at": "2027-01-18T09:30:00+05:00", "minutes": 30})
+    assert api.post_(f"/api/blocks/{c['id']}/done", {})["minutes"] == 30 and api.get_(f"/api/tasks/{other['id']}")["spent_min"] == 60
+
+
 def test_stop_and_finish(api):
     _, _, ids = workspace(api)
     api.post_("/api/focus/start", {"task_id": ids["hw"]})

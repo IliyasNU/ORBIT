@@ -25,6 +25,9 @@ test('what lasts for days keeps its days', () => {
   const trip = event(moment(25, 0), moment(28, 0), { all_day: true })
   expect(eventBody(form({ allDay: true }), trip)).toEqual({})
   expect(spanOf({ day: '2027-01-26', from: '', to: '', allDay: true }, trip)).toEqual([moment(26, 0), moment(29, 0)])
+  // One day of the year has an hour more; it is still the same day.
+  const longer = event(moment(25, 0), new Date(2027, 0, 26, 0, 59), { all_day: true })
+  expect(eventBody(form({ allDay: true, title: 'Отдых' }), longer)).toEqual({ title: 'Отдых' })
   const night = event(moment(25, 22), moment(26, 6))
   expect(eventBody(form({ from: '22:00', to: '06:00' }), night)).toEqual({})
   const hike = event(moment(25, 20), moment(27, 10))

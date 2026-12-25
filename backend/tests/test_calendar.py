@@ -93,18 +93,71 @@ def test_a_change_for_all_made_on_a_day_with_its_own_words(api):
     assert [r["changed"] for r in rows] == [False, False, True, False]
 
 
-def test_a_moved_day_moves_the_others_by_as_much(api):
+def test_what_is_entered_for_one_day_becomes_that_of_all(api):
     e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO")
     url, day = f"/api/events/{e['id']}", {"occurrence": "2027-01-25T05:00:00Z"}
     api.patch_(url, {"start_at": "2027-01-27T14:00:00+05:00", "end_at": "2027-01-27T14:45:00+05:00"}, params={**day, "scope": "this"})
     api.patch_(url, {"location": "205"}, params={**day, "scope": "all"})
     assert starts(span(api, "2027-01-18", "2027-02-02")) == ["2027-01-18T05:00", "2027-01-27T09:00", "2027-02-01T05:00"], "a place moves nobody"
-    # An hour later and a quarter of an hour longer: so do all, and this day is where it was put.
-    out = api.patch_(url, {"start_at": "2027-01-27T15:00:00+05:00", "end_at": "2027-01-27T16:00:00+05:00"}, params={**day, "scope": "all"})
-    assert out["start_at"].startswith("2027-01-27T10:00") and out["occurrence"].startswith("2027-01-25T06:00")
+    # Put back to its usual time it is a day like the others, and nobody has to move for that.
+    api.patch_(url, {"start_at": "2027-01-25T10:00:00+05:00", "end_at": "2027-01-25T11:15:00+05:00"}, params={**day, "scope": "all"})
     rows = span(api, "2027-01-18", "2027-02-02")
-    assert starts(rows) == ["2027-01-18T06:00", "2027-01-27T10:00", "2027-02-01T06:00"]
-    assert [r["end_at"][11:16] for r in rows] == ["07:30", "11:00", "07:30"]
+    assert starts(rows) == ["2027-01-18T05:00", "2027-01-25T05:00", "2027-02-01T05:00"] and not any(r["changed"] for r in rows)
+    # "On Wednesday at three, all of them."
+    api.patch_(url, {"start_at": "2027-01-27T14:00:00+05:00"}, params={**day, "scope": "this"})
+    out = api.patch_(url, {"start_at": "2027-01-27T15:00:00+05:00", "end_at": "2027-01-27T16:00:00+05:00"}, params={**day, "scope": "all"})
+    assert out["start_at"] == out["occurrence"] == "2027-01-27T10:00:00Z" and not out["changed"]
+    rows = span(api, "2027-01-18", "2027-02-05")
+    assert [(r["start_at"][:16], r["end_at"][11:16]) for r in rows] == [("2027-01-20T10:00", "11:00"), ("2027-01-27T10:00", "11:00"), ("2027-02-03T10:00", "11:00")]
+
+
+def test_one_weekday_leaves_for_another_hour(api):
+    """Lectures on Monday and Wednesday at ten. Monday's goes to Wednesday afternoon, and nothing else happens."""
+    e = lecture(api, location="101", rrule="FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270215T185959Z")
+    url = f"/api/events/{e['id']}"
+    api.post_("/api/reminders", {"event_id": e["id"], "before_min": 15})
+    api.delete_(url, params={"scope": "this", "occurrence": "2027-01-27T05:00:00Z"})
+    api.patch_(url, {"notes": "Тест"}, params={"scope": "this", "occurrence": "2027-02-01T05:00:00Z"})
+    out = api.patch_(url, {"start_at": "2027-01-20T14:00:00+05:00", "location": "205"}, params={"scope": "all", "occurrence": "2027-01-18T05:00:00Z"})
+    rows = span(api, "2027-01-18", "2027-03-01")
+    assert starts(rows) == ["2027-01-20T05:00", "2027-01-20T09:00", "2027-01-27T09:00", "2027-02-03T05:00", "2027-02-03T09:00", "2027-02-10T05:00",
+                            "2027-02-10T09:00", "2027-02-17T09:00"]  # fmt: skip
+    assert {r["location"] for r in rows} == {"205"} and [r["start_at"][:10] for r in rows if r["notes"]] == ["2027-02-03"]
+    assert out["id"] != e["id"] and len(api.get_("/api/reminders")) == 2
+    # Without another hour it stays one series, on other days.
+    api.patch_(url, {"start_at": "2027-01-22T10:00:00+05:00"}, params={"scope": "all", "occurrence": "2027-01-20T05:00:00Z"})
+    assert {r["id"] for r in span(api, "2027-01-18", "2027-03-01")} == {e["id"], out["id"]}
+
+
+def test_a_whole_week_later_each_day_takes_the_place_of_the_next(api):
+    e = lecture(api, rrule="FREQ=WEEKLY;BYDAY=MO")
+    url = f"/api/events/{e['id']}"
+    for n, day in enumerate(("18", "25")):
+        api.patch_(url, {"notes": f"{n}"}, params={"scope": "this", "occurrence": f"2027-01-{day}T05:00:00Z"})
+    api.patch_(url, {"start_at": "2027-01-25T10:00:00+05:00"}, params={"scope": "all", "occurrence": "2027-01-18T05:00:00Z"})
+    assert [(r["start_at"][:10], r["notes"]) for r in span(api, "2027-01-18", "2027-02-09")] == [("2027-01-25", "0"), ("2027-02-01", "1"), ("2027-02-08", "")]
+
+
+def test_whole_days_stay_whole_when_the_clocks_change(api):
+    api.patch_("/api/me/preferences", {"timezone": "Europe/Berlin"})
+    e = api.post_("/api/events", {"title": "Воскресенье", "all_day": True, "start_at": "2027-03-14T00:00:00+01:00", "end_at": "2027-03-15T00:00:00+01:00", "rrule": "FREQ=WEEKLY;BYDAY=SU"})
+    ends = lambda: [(r["start_at"], r["end_at"]) for r in api.get_("/api/events", params={"start": "2027-03-28T00:00:00+01:00", "end": "2027-04-05T00:00:00+02:00"})]  # noqa: E731
+    usual = [("2027-03-27T23:00:00Z", "2027-03-28T22:00:00Z"), ("2027-04-03T22:00:00Z", "2027-04-04T22:00:00Z")]
+    assert ends() == usual, "the Sunday of the change has 23 hours, and Monday is not touched"
+    monday = api.get_("/api/events", params={"start": "2027-10-31T00:00:00+02:00", "end": "2027-11-02T00:00:00+01:00"})
+    assert [(r["start_at"], r["end_at"]) for r in monday] == [("2027-10-30T22:00:00Z", "2027-10-31T23:00:00Z")]
+    # Even when a client sends the 25 hours of that Sunday, a day stays a day.
+    api.patch_(f"/api/events/{e['id']}", {"title": "Отдых", "start_at": "2027-10-31T00:00:00+02:00", "end_at": "2027-11-01T00:00:00+01:00"},
+               params={"scope": "all", "occurrence": "2027-10-30T22:00:00Z"})  # fmt: skip
+    assert ends() == usual
+
+
+def test_the_hour_that_a_clock_change_leaves_out(api):
+    api.patch_("/api/me/preferences", {"timezone": "Europe/Berlin"})
+    e = api.post_("/api/events", {"title": "Ночная копия", "start_at": "2027-03-21T02:30:00+01:00", "end_at": "2027-03-21T03:00:00+01:00", "rrule": "FREQ=WEEKLY;BYDAY=SU"})
+    [row] = api.get_("/api/events", params={"start": "2027-03-28T00:00:00+01:00", "end": "2027-03-29T00:00:00+02:00"})
+    api.delete_(f"/api/events/{e['id']}", params={"scope": "this", "occurrence": row["occurrence"]})
+    assert api.get_("/api/events", params={"start": "2027-03-28T00:00:00+01:00", "end": "2027-03-29T00:00:00+02:00"}) == []
 
 
 def test_of_two_days_a_week_only_one_is_moved(api):

@@ -205,7 +205,7 @@ def resolve_return(db: Session, user: User, body: ReturnResolve) -> Proposal:
                 task.due_time = None
                 task.priority = max(task.priority, 1)
         else:
-            work.finish_task(db, user, task, "done" if d.action == "done" else "dropped", worked=False)
+            work.finish_task(db, user, task, "done" if d.action == "done" else "dropped", worked=False, repeat=True)
     for b in db.scalars(
         select(PlanBlock).where(PlanBlock.user_id == user.id, PlanBlock.status == "planned", PlanBlock.end_at <= now)
     ):

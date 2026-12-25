@@ -468,15 +468,13 @@ def complete_block(db: Session, user: User, block: PlanBlock, minutes: int | Non
     if block.status != "done":
         end = block.start_at + timedelta(minutes=minutes) if minutes else block.end_at
         timer = work.running_timer(db, user)
-        if timer and timer.block_id == block.id:
-            # A timer that was running for this block knows better than the plan how long it took.
+        if task and timer and timer.task_id == task.id:
+            # A timer that is running for this work knows better than the plan how long it took.
             counted = work.stop_timer(db, timer, minutes)
             if undo and counted:
                 undo.timer = counted.id
         elif task or block.habit_id:
-            counted = work.log_time(
-                db, user, task_id=block.task_id, habit_id=block.habit_id, block_id=block.id, start=block.start_at, end=end, source="block"
-            )
+            counted = work.count_block(db, user, block, end)
         block.status = "done"
         if task and task.status == "todo":
             work.update_task(db, user, task, {"status": "doing"})
@@ -487,7 +485,7 @@ def complete_block(db: Session, user: User, block: PlanBlock, minutes: int | Non
         small = work.is_errand(task) and task.spent_min >= work.expected_minutes(task, user_prefs(user))
         if task.status in work.OPEN and task.deleted_at is None and (complete_task or small):
             more = work.complete(db, user, task).undo
-            undo = more.model_copy(update={"status": undo.status, "timer": undo.timer}) if undo else more
+            undo = more.model_copy(update={"status": undo.status, "timer": undo.timer or more.timer}) if undo else more
     db.flush()
     return BlockDoneOut(**blocks_out(db, user, [block])[0].model_dump(), minutes=counted.minutes if counted else 0, undo=undo)
 

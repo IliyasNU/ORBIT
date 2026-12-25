@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays } from 'date-fns'
+import { addDays, differenceInCalendarDays, isSameDay } from 'date-fns'
 import type { EventIn, EventItem } from '@/api/types'
 import { isoMoment, isoTime } from '@/lib/format'
 
@@ -42,7 +42,9 @@ export function eventBody(form: EventForm, event?: EventItem): Partial<EventIn> 
   const words = { title: form.title.trim(), location: form.where.trim(), notes: form.notes, kind: form.kind, busy: form.busy, all_day: form.allDay }
   const out: Record<string, unknown> = Object.fromEntries(Object.entries(words).filter(([k, v]) => !event || v !== event[k as keyof typeof words]))
   const [start, end] = spanOf(form, event)
-  if (!event || +start !== +new Date(event.start_at) || +end !== +new Date(event.end_at)) Object.assign(out, { start_at: isoMoment(start), end_at: isoMoment(end) })
+  // Whole days are the same when their dates are: a day of a clock change has 23 or 25 hours.
+  const same = (a: Date, b: string) => (form.allDay && event?.all_day ? isSameDay(a, new Date(b)) : +a === +new Date(b))
+  if (!event || !same(start, event.start_at) || !same(end, event.end_at)) Object.assign(out, { start_at: isoMoment(start), end_at: isoMoment(end) })
   if (!event || form.context !== contextKey(event)) {
     const [type, id] = form.context?.split(':') ?? []
     Object.assign(out, { course_id: type === 'course' ? id : null, project_id: type === 'project' ? id : null })

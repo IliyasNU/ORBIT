@@ -11,7 +11,18 @@ from sqlalchemy.orm import Session
 from orbit.core import clock
 from orbit.core.db import live
 from orbit.core.errors import OrbitError
-from orbit.core.rrules import Place, anchored, moved, occurrences, occurs, rule_until, same_rhythm, split
+from orbit.core.rrules import (
+    Place,
+    anchored,
+    comes_apart,
+    moved,
+    occurrences,
+    occurs,
+    parted,
+    rule_until,
+    same_rhythm,
+    split,
+)
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import prefs as user_prefs
 from orbit.modules.study.models import Course, Term
@@ -86,7 +97,7 @@ def expand(db: Session, user: User, lo: datetime, hi: datetime) -> list[EventOut
         if not e.rrule:
             out.append(_instance(e, e.start_at, e.end_at, e.start_at, None, readonly))
             continue
-        length = e.end_at - e.start_at
+        length = e.end_at - e.start_at + timedelta(hours=1 if e.all_day else 0)  # a day of a clock change can have 25 hours
         mine = exceptions.get(e.id, {})
         seen: set[datetime] = set()
         for start in occurrences(e.rrule, e.start_at, e.timezone, lo - length, hi):
@@ -95,7 +106,7 @@ def expand(db: Session, user: User, lo: datetime, hi: datetime) -> list[EventOut
             seen.add(start)
             if x and x.cancelled:
                 continue
-            s, f = (x.start_at or start, x.end_at or start + length) if x else (start, start + length)
+            s, f = _span(e, start, x)
             if f <= lo or s >= hi:
                 continue
             if e.kind == "class" and e.course_id and not (x and x.start_at):
@@ -172,8 +183,16 @@ def _day(db: Session, event: Event, at: datetime) -> EventException | None:
     return db.scalar(select(EventException).where(EventException.event_id == event.id, EventException.original_start == at))
 
 
+def _end(event: Event, start: datetime, length: timedelta) -> datetime:
+    """Whole days end at midnight, also on the two days of the year that are an hour shorter or longer."""
+    if not event.all_day:
+        return start + length
+    days = timedelta(days=max(1, round(length / timedelta(days=1))))
+    return as_utc((_wall(start, event) + days).replace(tzinfo=clock.zone(event.timezone)))
+
+
 def _span(event: Event, at: datetime, x: EventException | None) -> tuple[datetime, datetime]:
-    usual = (at, at + (event.end_at - event.start_at))
+    usual = (at, _end(event, at, event.end_at - event.start_at))
     return (x.start_at or usual[0], x.end_at or usual[1]) if x else usual
 
 
@@ -219,22 +238,21 @@ def edit_day(db: Session, event: Event, at: datetime, data: dict[str, Any]) -> E
 def edit_series(db: Session, event: Event, at: datetime, data: dict[str, Any]) -> EventOut:
     """Change an event, or a whole series by one of its days.
 
-    `at` is the day somebody had open. The new time is measured against what they saw there, which may be a time of its own, and the
-    others move by as much. In the fields that are changed that day follows the series again; other days keep what is their own.
+    `at` is the day somebody had open, and what they entered for it becomes that of all: the time, the place, the words. In these fields
+    the day follows the series again if it had something of its own; other days keep what is theirs.
     """
     x = _day(db, event, at) if event.rrule else None
-    shown = _span(event, at, x)
-    begin, finish = _new_span(shown, data)
-    by = _wall(begin, event) - _wall(shown[0], event)
-    length = event.end_at - event.start_at + (finish - begin) - (shown[1] - shown[0])
-    if length <= timedelta(0):
-        raise OrbitError("invalid_range", status=422)
     old, rule = event.rrule, data.pop("rrule", event.rrule)
+    usual = _span(event, at, None)
+    timed = bool({"start_at", "end_at"} & data.keys())
+    begin, finish = _new_span(_span(event, at, x), data) if timed or not rule else usual
     if x:
-        if old and not rule:  # the day that is open is all that stays, so it stays as it is
+        if not rule:  # the day that is open is all that stays, so it stays as it is
             data = {k: getattr(x, k) for k in _OF_ONE_DAY if getattr(x, k) is not None} | data
         for k in data.keys() & set(_OF_ONE_DAY):
             setattr(x, k, None)
+        if timed:
+            x.start_at = x.end_at = None
     for k, v in data.items():
         setattr(event, k, v)
 
@@ -244,21 +262,38 @@ def edit_series(db: Session, event: Event, at: datetime, data: dict[str, Any]) -
         save_rule(event)
         return _instance(event, begin, finish, begin, None, False)
 
-    first, spot = _wall(event.start_at, event), _wall(at, event)
+    spot, goal = _wall(at, event), _wall(begin, event)
     if old and same_rhythm(old, rule):
-        rule, first, place = moved(rule, first, spot, spot + by, event.timezone)
+        if comes_apart(rule, _wall(event.start_at, event), spot, goal):
+            event, rule = _take_weekday_out(db, event, rule, spot.weekday())
+        rule, first, place = moved(rule, _wall(event.start_at, event), spot, goal, event.timezone)
     else:
-        first, place = anchored(rule, first + by, spot + by), lambda t: t + by
-    tz = clock.zone(event.timezone)
-    event.rrule, event.start_at = rule, first.replace(tzinfo=tz)
-    event.end_at = event.start_at + length
+        first, place = anchored(rule, _wall(event.start_at, event) + (goal - spot), goal), lambda t: t + (goal - spot)
+    event.rrule, event.start_at = rule, first.replace(tzinfo=clock.zone(event.timezone))
+    event.end_at = _end(event, event.start_at, finish - begin)
     save_rule(event)
-    if x and x.start_at:
-        x.start_at, x.end_at = begin, finish
     if old:
         _settle(db, event, place)
     db.flush()
-    return occurrence(db, event, as_utc(place(spot).replace(tzinfo=tz))) or _instance(event, event.start_at, event.end_at, event.start_at, None, False)
+    return occurrence(db, event, begin) or _instance(event, event.start_at, event.end_at, event.start_at, None, False)
+
+
+def _take_weekday_out(db: Session, event: Event, rule: str, weekday: int) -> tuple[Event, str]:
+    """Give one weekday of a series a series of its own. The class of Monday goes to another hour, and the one of Wednesday stays."""
+    halves = parted(rule, _wall(event.start_at, event), weekday, event.timezone)
+    if halves is None:
+        return event, rule
+    tz, length = clock.zone(event.timezone), event.end_at - event.start_at
+    (mine, start), (others, first) = halves
+    part = _copy(db, event, start.replace(tzinfo=tz))
+    part.rrule, event.rrule, event.start_at = mine, others, first.replace(tzinfo=tz)
+    event.end_at = _end(event, event.start_at, length)
+    save_rule(event)
+    for x in db.scalars(select(EventException).where(EventException.event_id == event.id)):
+        if _wall(x.original_start, event).weekday() == weekday:
+            x.event_id = part.id
+    db.flush()
+    return part, mine
 
 
 def has_earlier(event: Event, at: datetime) -> bool:
@@ -276,40 +311,35 @@ def cut_series(db: Session, event: Event, at: datetime) -> None:
 def _settle(db: Session, event: Event, place: Place) -> None:
     """After a change of the series: its changed and cancelled days belong to occurrences by their usual time, so they go where those have
     gone. A day without an occurrence, or with nothing left of its own, is forgotten."""
-    tz = clock.zone(event.timezone)
-    rows = db.scalars(select(EventException).where(EventException.event_id == event.id)).all()
-    length, stay = event.end_at - event.start_at, {}
-    for x in rows:
-        original = as_utc(place(_wall(x.original_start, event)).replace(tzinfo=tz))
-        if (x.start_at, x.end_at) == (original, original + length):
+    taken: set[datetime] = set()
+    for x in db.scalars(select(EventException).where(EventException.event_id == event.id)).all():
+        original = as_utc(place(_wall(x.original_start, event)).replace(tzinfo=clock.zone(event.timezone)))
+        if (x.start_at, x.end_at) == _span(event, original, None):
             x.start_at = x.end_at = None
-        if (x.own or x.cancelled) and occurs(event.rrule or "", event.start_at, event.timezone, original):
-            stay.setdefault(original, x)
-    # Moved by a week, one date takes the place of the next: all have to leave before any can arrive.
-    for x in rows:
-        db.delete(x)
+        if not (x.own or x.cancelled) or original in taken or not occurs(event.rrule or "", event.start_at, event.timezone, original):
+            db.delete(x)
+            continue
+        taken.add(original)
+        if x.original_start != original:
+            x.original_start = original
     db.flush()
-    for original, x in stay.items():
-        db.add(EventException(
-            user_id=x.user_id, event_id=event.id, original_start=original, cancelled=x.cancelled,
-            start_at=x.start_at, end_at=x.end_at, title=x.title, location=x.location, notes=x.notes,
-        ))  # fmt: skip
 
 
-def split_series(db: Session, user: User, event: Event, occurrence: datetime) -> Event:
-    """End the series before `occurrence` and return a copy that continues from it."""
-    copy = Event(
-        user_id=user.id,
-        **{
-            c.key: getattr(event, c.key)
-            for c in Event.__table__.columns
-            if c.key not in ("id", "user_id", "created_at", "updated_at", "external_uid", "start_at", "end_at")
-        },
-    )
-    copy.start_at = occurrence
-    copy.end_at = occurrence + (event.end_at - event.start_at)
+def _copy(db: Session, event: Event, start: datetime) -> Event:
+    own = ("id", "user_id", "created_at", "updated_at", "external_uid", "start_at", "end_at")
+    copy = Event(user_id=event.user_id, **{c.key: getattr(event, c.key) for c in Event.__table__.columns if c.key not in own})
+    copy.start_at, copy.end_at = start, _end(event, start, event.end_at - event.start_at)
     db.add(copy)
     db.flush()
+    from orbit.modules.notifications.reminders import announce_copy
+
+    announce_copy(db, event, copy)
+    return copy
+
+
+def split_series(db: Session, event: Event, occurrence: datetime) -> Event:
+    """End the series before `occurrence` and return a copy that continues from it."""
+    copy = _copy(db, event, occurrence)
     event.rrule, copy.rrule = split(event.rrule or "", event.start_at, event.timezone, occurrence)
     save_rule(event)
     save_rule(copy)

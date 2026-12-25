@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from orbit.core import clock, outbound
 from orbit.core.errors import OrbitError
-from orbit.core.rrules import valid_rrule
+from orbit.core.rrules import as_elsewhere, valid_rrule
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import prefs as user_prefs
 
@@ -142,6 +142,7 @@ def _replace_events(db: Session, user: User, source: CalendarSource, body: bytes
         if "rrule" in item:
             try:
                 rule = valid_rrule(item["rrule"].to_ical().decode())
+                rule = as_elsewhere(rule, start) if rule else None
             except (ValueError, AttributeError):
                 rule = None
         if rule is None and end < floor:

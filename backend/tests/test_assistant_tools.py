@@ -257,6 +257,55 @@ def test_undo_of_an_old_completion_leaves_what_came_after(desk, api):
     assert first is not None and first.deleted_at is not None and first.notes == "Моё"
 
 
+def test_undo_of_a_change_to_a_series_with_days_of_its_own(desk, api):
+    url = "/api/events"
+    e = api.post_(url, {"title": "Хор", "start_at": "2027-01-19T18:00:00+05:00", "end_at": "2027-01-19T19:00:00+05:00", "rrule": "FREQ=WEEKLY;BYDAY=TU"})
+    api.delete_(f"{url}/{e['id']}", params={"scope": "this", "occurrence": "2027-01-26T13:00:00Z"})
+    api.patch_(f"{url}/{e['id']}", {"notes": "Концерт"}, params={"scope": "this", "occurrence": "2027-02-02T13:00:00Z"})
+
+    def days() -> list[tuple[str, str, str]]:
+        rows = api.get_(url, params={"start": "2027-01-18T00:00:00+05:00", "end": "2027-03-01T00:00:00+05:00"})
+        return [(r["start_at"][:16], r["notes"], r["location"]) for r in rows if r["title"] == "Хор"]
+
+    before = days()
+    desk.db.expire_all()
+    for name, args in (
+        ("update_event", {"event": "Хор", "location": "205", "scope": "all"}),
+        ("update_event", {"event": "Хор", "date": "2027-01-26", "scope": "all", "on": "2027-01-19"}),
+        ("update_event", {"event": "Хор", "date": "2027-01-20", "start_time": "15:00", "scope": "all", "on": "2027-01-19"}),
+        ("delete_event", {"event": "Хор", "scope": "following", "on": "2027-02-02"}),
+    ):
+        action = desk.do(name, **args)
+        assert days() != before, args
+        service.take_back(desk.db, desk.user, action.id)
+        desk.db.commit()
+        assert days() == before, args
+        desk.db.expire_all()
+    # What the user has changed on a day in the meantime stays.
+    action = desk.do("update_event", event="Хор", on="2027-02-02", notes="Генеральная репетиция")
+    api.patch_(f"{url}/{e['id']}", {"notes": "Отменили концерт"}, params={"scope": "this", "occurrence": "2027-02-02T13:00:00Z"})
+    desk.db.expire_all()
+    service.take_back(desk.db, desk.user, action.id)
+    desk.db.commit()
+    assert dict((d, n) for d, n, _ in days())["2027-02-02T13:00"] == "Отменили концерт"
+
+
+def test_undo_hours_later_does_not_start_the_timer_again(desk, api):
+    task = api.post_("/api/tasks", {"title": "Собрать портфолио", "due_date": "2027-01-20"})
+    api.post_("/api/focus/start", {"task_id": task["id"]})
+    api.at("2027-01-18T08:30:00+05:00")
+    desk.db.expire_all()
+    token = clock.set_now(datetime.fromisoformat("2027-01-18T08:30:00+05:00"))
+    try:
+        action = desk.do("update_tasks", changes=[{"task": "Собрать портфолио", "status": "done"}])
+        service.take_back(desk.db, desk.user, action.id)
+        desk.db.commit()
+    finally:
+        clock.reset_now(token)
+    again = api.get_(f"/api/tasks/{task['id']}")
+    assert (again["status"], again["spent_min"], api.get_("/api/focus")["entry"]) == ("doing", 30, None)
+
+
 def test_one_time_of_a_repeating_task_can_be_skipped(desk):
     desk.do("create_tasks", tasks=[{"title": "Сменить бельё", "due_date": "2027-01-18", "repeat": "FREQ=WEEKLY;BYDAY=MO"}])
     skipped = desk.do("update_tasks", changes=[{"task": "Сменить бельё", "status": "skipped"}])

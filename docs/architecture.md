@@ -59,9 +59,11 @@ a tab. Page texts are the exception: the editor keeps a local copy until the ser
 
 **One day of a series.** A changed occurrence (`EventException`) stores only what differs, so the rest keeps following when the
 series is moved or renamed. Time, title, place and notes can differ; the rhythm and the kind belong to the series. The client
-sends only the fields that were changed, and a new time is measured against the one that was shown: otherwise the words of one
-day would become those of all. `core/rrules.moved` decides what a rhythm becomes: of Monday and Wednesday only the day that was
-moved changes, "the 25th" becomes "the 26th", "the third Monday" "the third Tuesday".
+sends only the fields that were changed: otherwise the words of one day would become those of all. "All" means what was entered
+for that day, so every occurrence gets this time. `core/rrules.moved` decides what a rhythm becomes: "the 25th" turns into "the
+26th", "the third Monday" into "the third Tuesday", and of Monday and Wednesday only the day that was moved changes. If it gets
+another hour as well, it leaves for a series of its own, and Wednesday stays as it was. "The 31st" is the last day where a month
+has none. `tests/test_calendar_random.py` tries random series and changes against what must hold afterwards.
 
 **Undo is an answer that goes back.** Finishing a task also counts time, frees planned blocks, stops a timer, closes subtasks and
 brings the next occurrence. The answer lists all of it in `undo`, and `reopen` takes that object as it is; deleting and restoring
