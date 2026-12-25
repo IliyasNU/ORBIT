@@ -1,5 +1,6 @@
 import { splitTitle } from './model'
-import { layout } from './layout'
+import { startOfWeek } from '@/lib/format'
+import { layout, weeksOf } from './layout'
 
 const first = new Date(2027, 1, 1)
 const item = (key: string, day: number, h1: number, h2: number) => ({ key, start: new Date(2027, 1, 1 + day, 0, h1 * 60), end: new Date(2027, 1, 1 + day, 0, h2 * 60) })
@@ -28,4 +29,12 @@ test('a class shows what it is about apart from its course', () => {
   expect(splitTitle('Физика II · практика', { title: 'Физика II', name: 'Физика II' })).toEqual(['Физика II', 'практика'])
   expect(splitTitle('Физика II', { title: 'Физика II', name: 'Физика' })).toEqual(['Физика'])
   expect(splitTitle('Консультация', { title: 'Физика II', name: 'Физика II' })).toEqual(['Консультация'])
+})
+
+test('a month has a row for each of its days', () => {
+  const weeks = (year: number, month: number, start: 1 | 7) => { const d = new Date(year, month - 1, 10); return weeksOf(d, startOfWeek(new Date(year, month - 1, 1), start)) }
+  expect(weeks(2027, 2, 1)).toBe(4) // Monday to Sunday exactly
+  expect(weeks(2027, 5, 1)).toBe(6) // 31 May is a Monday
+  expect(weeks(2027, 5, 7)).toBe(6)
+  expect(weeks(2027, 3, 1)).toBe(5)
 })

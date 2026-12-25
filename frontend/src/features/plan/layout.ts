@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, startOfDay } from 'date-fns'
+import { addDays, addMonths, differenceInCalendarDays, startOfDay, startOfMonth } from 'date-fns'
 
 export const SNAP = 15
 export const HOUR = 52
@@ -46,3 +46,6 @@ export function layout<T extends Timed>(items: T[], first: Date, days: number): 
 export const snap = (min: number, step = SNAP) => Math.round(min / step) * step
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 export const atMinute = (first: Date, day: number, min: number) => new Date(startOfDay(addDays(first, day)).getTime() + min * 60000)
+
+/** Rows of a month: from the week of its first day through the week of its last. */
+export const weeksOf = (month: Date, first: Date) => Math.ceil(differenceInCalendarDays(startOfMonth(addMonths(month, 1)), first) / 7)

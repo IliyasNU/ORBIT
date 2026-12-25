@@ -6,17 +6,18 @@ import { cx } from '@/lib/cx'
 import { isoDay, useFormat } from '@/lib/format'
 import { useToday } from '@/lib/now'
 import { useCompact } from '@/ui'
+import { weeksOf } from './layout'
 
 const FIT = 4
 
 /** Month: exams, one-off events and deadlines. Weekly classes are left out, they would only add noise. */
-export function MonthView({ first, month, events, tasks, onDay, onTask }: { first: Date; month: Date; events: EventItem[]; tasks: Task[]; onDay: (d: Date) => void; onTask: (id: string) => void }) {
+export function MonthView({ first, month, events, tasks, onDay, onTask }: { first: Date; month: Date; events: EventItem[]; tasks: Task[]; onDay: (d: Date, event?: string) => void; onTask: (id: string) => void }) {
   const t = useT()
   const f = useFormat()
   const today = useToday()
   const compact = useCompact()
   const contextOf = useContextOf()
-  const weeks = Math.ceil((new Date(month.getFullYear(), month.getMonth() + 1, 0).getTime() - +first) / (7 * 86_400_000)) || 5
+  const weeks = weeksOf(month, first)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="grid shrink-0 grid-cols-7 border-b border-line">
@@ -28,20 +29,20 @@ export function MonthView({ first, month, events, tasks, onDay, onTask }: { firs
           const key = isoDay(d)
           const rows = [
             ...events.filter((e) => !(e.recurring && e.kind === 'class') && isoDay(new Date(e.start_at)) <= key && isoDay(new Date(+new Date(e.end_at) - 1)) >= key)
-              .map((e) => ({ id: e.id + e.occurrence, title: e.title, hue: contextOf(e)?.hue ?? e.color ?? 'slate', time: e.all_day ? '' : f.time(e.start_at), task: e.task_id, solid: true })),
-            ...tasks.filter((x) => x.due_date === key && !events.some((e) => e.task_id === x.id)).map((x) => ({ id: x.id, title: x.title, hue: contextOf(x)?.hue ?? 'slate', time: x.due_time?.slice(0, 5) ?? '', task: x.id as string | null | undefined, solid: false })),
+              .map((e) => ({ id: e.id + e.occurrence, title: e.title, hue: contextOf(e)?.hue ?? e.color ?? 'slate', time: e.all_day ? '' : f.time(e.start_at), task: e.task_id, event: e.id as string | undefined, solid: true })),
+            ...tasks.filter((x) => x.due_date === key && !events.some((e) => e.task_id === x.id)).map((x) => ({ id: x.id, title: x.title, hue: contextOf(x)?.hue ?? 'slate', time: x.due_time?.slice(0, 5) ?? '', task: x.id as string | null | undefined, event: undefined, solid: false })),
           ]
           const inside = isSameMonth(d, month)
           return (
             <div key={key} onClick={() => onDay(d)} className={cx('min-h-0 min-w-0 overflow-hidden border-line p-1 transition-colors hover:bg-hover', i % 7 > 0 && 'border-l', i >= 7 && 'border-t')}>
-              <div className={cx('mb-0.5 px-1 text-sm tabular-nums', !inside ? 'text-ink-4' : isSameDay(d, today) ? 'font-semibold text-sun-ink' : 'text-ink-2')}>{d.getDate()}</div>
+              <button type="button" aria-label={rows.length ? `${f.full(d)}: ${rows.map((r) => r.title).join(', ')}` : f.full(d)} className={cx('mb-0.5 block rounded-sm px-1 text-left text-sm tabular-nums', !inside ? 'text-ink-4' : isSameDay(d, today) ? 'font-semibold text-sun-ink' : 'text-ink-2')}>{d.getDate()}</button>
               {compact ? (
                 <div className="flex flex-wrap gap-0.75 px-1">{rows.slice(0, 6).map((r) => <span key={r.id} data-hue={r.hue} className="size-1.5 rounded-full bg-hue" />)}</div>
               ) : (
                 <>
                   {rows.slice(0, rows.length > FIT ? FIT - 1 : FIT).map((r) => (
                     <button
-                      key={r.id} type="button" data-hue={r.hue} title={r.title} onClick={(e) => { if (r.task) { e.stopPropagation(); onTask(r.task) } }}
+                      key={r.id} type="button" data-hue={r.hue} title={r.title} onClick={(e) => { e.stopPropagation(); if (r.task) onTask(r.task); else onDay(d, r.event) }}
                       className={cx('mb-0.5 flex h-5 w-full min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-left text-xs', r.solid ? 'bg-hue-soft text-hue-ink' : 'text-ink-2 hover:text-ink')}
                     >
                       {!r.solid && <span className="size-1.5 shrink-0 rounded-full bg-hue" />}

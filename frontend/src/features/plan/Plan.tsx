@@ -42,12 +42,13 @@ export default function Plan() {
   const raw = params.get('view') as View | null
   const view: View = compact && (!raw || raw === 'week') ? 'day' : (raw ?? 'week')
   const date = useMemo(() => (params.get('date') ? toDate(params.get('date')!) : today), [params, today])
-  const go = useCallback((patch: { view?: View; date?: Date }) => {
+  const go = useCallback((patch: { view?: View; date?: Date; event?: string }) => {
     setParams((p) => {
       const next = new URLSearchParams(p)
       if (patch.view) next.set('view', patch.view)
       if (patch.date) next.set('date', isoDay(patch.date))
-      next.delete('event')
+      if (patch.event) next.set('event', patch.event)
+      else next.delete('event')
       return next
     }, { replace: true })
   }, [setParams])
@@ -162,7 +163,7 @@ export default function Plan() {
         {compact && view === 'day' && <DayStrip date={date} onPick={(d) => go({ date: d })} />}
         <div ref={box} className="flex min-h-0 flex-1">
           {view === 'term' ? <TermView onWeek={(d) => go({ view: compact ? 'day' : 'week', date: d })} /> : view === 'month' ? (
-            <MonthView first={first} month={date} events={events} tasks={tasks} onDay={(d) => go({ view: 'day', date: d })} onTask={show} />
+            <MonthView first={first} month={date} events={events} tasks={tasks} onDay={(d, event) => go({ view: 'day', date: d, event })} onTask={show} />
           ) : (
             <TimeGrid
               ref={grid} first={first} days={days} items={items} loads={dayLoads} scrollTo={Math.max(0, wake - 30)} selected={picked?.item.key} ghost={dialog?.slot ?? null}
