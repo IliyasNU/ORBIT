@@ -21,7 +21,7 @@ export const today: Pick<Dictionary, 'today' | 'back'> = {
     title: 'Welcome back', text: (d) => `It has been ${n(d, 'day')}. Nothing needs to be rebuilt by hand: here is what needs a decision, with suggestions ready.`,
     decide: 'Due dates that passed while you were away', nothing: 'No due dates have passed. Only the plan needs a refresh.', ahead: 'The next two weeks', actions: { done: 'Done', keep: 'Still needed', drop: 'Let go' },
     why: {
-      event_passed: 'The event has already taken place', recurring: 'Repeats, moves to the next date', old_reading: 'Reading for a topic that has passed', coursework_closed: 'Submission is most likely closed', coursework_recent: 'May still be accepted',
+      event_passed: 'The event has already taken place', recurring: 'Repeats, moves to the next date', old_reading: 'Reading for a topic that has passed', reading_recent: 'The topic is still fresh', coursework_closed: 'Submission is most likely closed', coursework_recent: 'May still be accepted',
       still_relevant: 'Stays in the plan without a new date', long_ago: 'Untouched for a long time',
     },
     gentle: 'Easy start', gentleText: 'The first three days will be lighter than usual', build: 'Refresh the plan', missed: (x) => `${n(x, 'block')} from the old plan simply become history`, later: 'Later',

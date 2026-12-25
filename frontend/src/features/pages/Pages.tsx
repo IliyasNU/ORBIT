@@ -124,9 +124,9 @@ function Templates() {
       )}
     </div>
   )
-  const grid = 'grid gap-x-8 md:grid-cols-2'
+  const grid = 'grid gap-x-8 @[560px]:grid-cols-2'
   return (
-    <>
+    <div className="@container">
       {own.length > 0 && <Section title={t.pages.ownTemplates} className="mt-6"><div className={grid}>{own.map(line)}</div></Section>}
       <Section title={t.pages.builtInTemplates} className={own.length ? undefined : 'mt-6'}><div className={grid}>{data?.filter((x) => x.source === 'builtin').map(line)}</div></Section>
       {!own.length && <p className="mt-6 text-sm text-ink-3">{t.pages.templatesHint}</p>}
@@ -138,7 +138,7 @@ function Templates() {
           <Preview template={picked} />
         </Dialog>
       )}
-    </>
+    </div>
   )
 }
 

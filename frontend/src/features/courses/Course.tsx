@@ -72,7 +72,8 @@ function Loaded({ detail }: { detail: CourseDetail }) {
             <p className="text-ink-2">{[c.code, term?.name, week && t.courses.weekOf(...week), c.credits && t.courses.creditsCount(c.credits)].filter(Boolean).join(' · ')}</p>
           </div>
         </div>
-        <div className="mt-6 grid gap-x-14 lg:grid-cols-[minmax(0,1fr)_300px]">
+        {/* A task opened beside the page takes room away, so the width of the page decides about the second column. */}
+        <div className="@container mt-6"><div className="grid gap-x-14 @[680px]:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">
             {passed.length > 0 && <Section title={t.tasks.groups.decide} className="mt-0! mb-6" count={passed.length}><TaskList tasks={passed} hideContext /></Section>}
             <Section title={t.courses.upcoming} className="mt-0!" count={ahead.length || undefined}>
@@ -86,13 +87,13 @@ function Loaded({ detail }: { detail: CourseDetail }) {
             </Section>
             <Outline course={c} termStart={term?.start_date} onSave={(outline) => update.mutate({ outline })} />
           </div>
-          <aside className="flex min-w-0 flex-col gap-8 max-lg:mt-8">
+          <aside className="flex min-w-0 flex-col gap-8 @max-[680px]:mt-8">
             <Grade course={c} tasks={tasks} />
             <Classes detail={detail} />
             <Materials course={c} rows={detail.materials} />
             <About course={c} onSave={(p) => update.mutate(p)} />
           </aside>
-        </div>
+        </div></div>
       </div>
     </Page>
   )

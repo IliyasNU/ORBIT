@@ -86,7 +86,8 @@ function Body({ view }: { view: TodayData }) {
         />
       </div>
       <Hints view={view} />
-      <div className="mt-6 grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_292px]">
+      {/* The width of the page decides, not that of the window: the assistant may stand next to it. */}
+      <div className="@container mt-6"><div className="grid gap-x-12 @[660px]:grid-cols-[minmax(0,1fr)_292px]">
         <div className="@container min-w-0">
           <Section title={t.today.schedule} className="mt-0!" action={allDay.length > 0 && <span className="truncate text-sm text-ink-2">{allDay.map((e) => e.title).join(', ')}</span>}>
             {rows.length ? <Agenda rows={rows} /> : (
@@ -96,7 +97,7 @@ function Body({ view }: { view: TodayData }) {
           <Tomorrow after={rows} />
           {view.decide.length > 0 && <Decide tasks={view.decide} />}
         </div>
-        <div className="min-w-0 max-lg:mt-8">
+        <div className="min-w-0 @max-[660px]:mt-8">
           <Section title={t.today.toDo} className="mt-0!" count={dueToday.length || undefined}>
             <TaskList tasks={dueToday} hideDue stacked />
             <InlineCapture defaults={{ due: view.day }} placeholder={t.today.addToday} />
@@ -107,7 +108,7 @@ function Body({ view }: { view: TodayData }) {
           )}
           {view.done.length > 0 && <DoneToday tasks={view.done} />}
         </div>
-      </div>
+      </div></div>
     </>
   )
 }

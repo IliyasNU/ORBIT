@@ -173,7 +173,7 @@ def _suggest(t: Task, today: date, timezone: str) -> tuple[str, str, date | None
     if t.rrule:
         return "keep", "recurring", _next_from_rule(t, today, timezone)
     if t.kind == "reading":  # nobody collects it, but the class has moved on
-        return ("drop", "old_reading", None) if late > 5 else ("keep", "still_relevant", today + timedelta(days=2))
+        return ("drop", "old_reading", None) if late > 5 else ("keep", "reading_recent", today + timedelta(days=2))
     if t.course_id:
         # Whether it was handed in is for the student to say; ORBIT never claims work that nobody has confirmed.
         return ("drop", "coursework_closed", None) if late > 7 else ("keep", "coursework_recent", today + timedelta(days=3))
