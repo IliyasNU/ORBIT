@@ -34,7 +34,7 @@ export function MonthGrid({
   const focusDay = value && isSameMonth(toDate(value), month) ? value : isSameMonth(today, month) ? isoDay(today) : isoDay(startOfMonth(month))
 
   return (
-    <div className="w-59 select-none touch:w-75">
+    <div className="w-full min-w-59 select-none touch:min-w-75">
       <div className="mb-1 flex items-center justify-between pl-1.5">
         <span className="text-sm font-medium">{f.month(month)}</span>
         <div className="flex">
@@ -80,14 +80,29 @@ export function DatePicker({
   value: string | null; time?: string | null; onChange: (day: string | null, time: string | null) => void; children: ReactNode
   withTime?: boolean; open?: boolean; onOpenChange?: (o: boolean) => void; clearable?: boolean; align?: 'start' | 'end'
 }) {
+  const t = useT()
   const [inner, setInner] = useState(false)
   const isOpen = open ?? inner
   const setOpen = onOpenChange ?? setInner
+  // What was chosen is handed over when the picker closes. With every single step a task would move to its new day at once,
+  // and the picker would leave together with its row before a time could be given.
+  const chosen = useRef<{ day: string | null; time: string | null } | null>(null)
+  const [shown, setShown] = useState(chosen.current)
+  const settle = useRef(() => {})
+  settle.current = () => {
+    const x = chosen.current
+    if (!x) return
+    chosen.current = null
+    setShown(null)
+    onChange(x.day, x.time)
+  }
+  useEffect(() => { if (!isOpen) settle.current() }, [isOpen, shown])
+  useEffect(() => () => settle.current(), [])
   return (
-    <Popover trigger={children} open={isOpen} onOpenChange={setOpen} align={align} className="p-2.5">
+    <Popover trigger={children} open={isOpen} onOpenChange={setOpen} align={align} className="p-2.5" sheet={t.dates.date}>
       <DatePanel
-        value={value} time={time ?? null} withTime={withTime} clearable={clearable}
-        onChange={(d, tm, done) => { onChange(d, tm); if (done) setOpen(false) }}
+        value={shown ? shown.day : value} time={shown ? shown.time : (time ?? null)} withTime={withTime} clearable={clearable}
+        onChange={(day, tm, done) => { chosen.current = { day, time: tm }; setShown(chosen.current); if (done) setOpen(false) }}
       />
     </Popover>
   )
@@ -121,11 +136,11 @@ export function DatePanel({
           if (e.key === 'Enter' && (guess || guessTime)) { e.preventDefault(); onChange(guess ?? value ?? isoDay(today), guessTime ?? time, true) }
         }}
       />
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-1 touch:-mx-2 touch:justify-between touch:gap-x-0">
         {quick.map(([label, d]) => (
           <button
             key={label} type="button" onClick={() => onChange(isoDay(d), time, true)} title={f.full(d)}
-            className="rounded-md px-1.5 py-1 text-sm text-ink-2 hover:bg-hover hover:text-ink touch:px-2.5 touch:py-2"
+            className="rounded-md px-1.5 py-1 text-sm text-ink-2 hover:bg-hover hover:text-ink touch:px-2 touch:py-2"
           >
             {label}
           </button>
@@ -135,7 +150,7 @@ export function DatePanel({
       {(withTime || (clearable && value)) && (
         <div className="flex items-center justify-between gap-2 border-t border-line pt-2">
           {withTime ? (
-            <TimeField value={time} onChange={(v) => onChange(value ?? isoDay(today), v, false)} label={t.dates.time} placeholder={t.dates.noTime} className="w-26" />
+            <TimeField value={time} onChange={(v) => onChange(value ?? isoDay(today), v, false)} onEnter={(v) => onChange(value ?? (v && isoDay(today)), v, true)} label={t.dates.time} placeholder={t.dates.noTime} className="w-26 touch:w-34" />
           ) : <span />}
           {clearable && value && <Button size="sm" variant="ghost" onClick={() => onChange(null, null, true)}>{t.dates.clear}</Button>}
         </div>
@@ -144,25 +159,25 @@ export function DatePanel({
   )
 }
 
-/** Accepts 9, 930, 9:30, 9.30, 6pm. */
+/** Accepts 9, 930, 9:30, 9.30, 6pm. `onEnter` is for places where the Enter key also ends the whole choice. */
 export function TimeField({
-  value, onChange, label, placeholder, className, required,
-}: { value: string | null; onChange: (v: string | null) => void; label: string; placeholder?: string; className?: string; required?: boolean }) {
+  value, onChange, onEnter, label, placeholder, className, required,
+}: { value: string | null; onChange: (v: string | null) => void; onEnter?: (v: string | null) => void; label: string; placeholder?: string; className?: string; required?: boolean }) {
   const shown = value ? value.slice(0, 5) : ''
   const [draft, setDraft] = useState(shown)
   useEffect(() => setDraft(shown), [shown])
-  const commit = () => {
-    const parsed = parseTime(draft, true)
-    if (parsed) { setDraft(parsed); if (parsed !== shown) onChange(parsed) }
-    else if (!draft.trim() && !required) { if (shown) onChange(null) }
-    else setDraft(shown)
+  const commit = (done = (v: string | null) => { if ((v ?? '') !== shown) onChange(v) }) => {
+    // Words that are no time leave the old one in place; an empty field takes it away.
+    const next = parseTime(draft, true) ?? ((draft.trim() || required) && shown ? shown : null)
+    setDraft(next ?? '')
+    done(next)
   }
   return (
     <Input
       value={draft} inputMode="numeric" aria-label={label} placeholder={placeholder ?? '00:00'} className={cx('tabular-nums', className)}
-      onFocus={(e) => e.target.select()} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+      onFocus={(e) => e.target.select()} onChange={(e) => setDraft(e.target.value)} onBlur={() => commit()}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') { e.preventDefault(); commit() }
+        if (e.key === 'Enter') { e.preventDefault(); commit(onEnter) }
         const step = { ArrowUp: 15, ArrowDown: -15 }[e.key]
         if (step && shown) {
           e.preventDefault()
