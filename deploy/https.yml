@@ -1,0 +1,17 @@
+# A web server with its own certificate in front of ORBIT. deploy/setup.sh switches it on with COMPOSE_FILE in .env.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [orbit]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      ORBIT_DOMAIN: ${ORBIT_DOMAIN:?run deploy/setup.sh first}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

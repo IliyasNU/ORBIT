@@ -1,0 +1,7 @@
+# The container runs start.sh as it is checked out, and with Windows line endings it would not start.
+* text=auto eol=lf
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.webp binary
+*.woff2 binary

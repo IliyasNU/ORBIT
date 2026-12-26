@@ -30,7 +30,8 @@ Read this first when continuing the work. Update it at every checkpoint.
 - `e2e` (`npm test`): twelve journeys against the container image
 - CI runs all three (`.github/workflows/ci.yml`)
 - By hand before 1.0: independent reviews of security (19 findings), of the first use (22) and twice of the latest changes (14 and
-  12), all fixed; the image upgraded on a server with data;
+  12), all fixed; the image upgraded on a server with data; `deploy/` tried from a home computer to a server behind HTTPS, with a
+  backup, the loss of everything and a restore (a certificate of the internal authority; a public one needs a real domain);
   every screen in Russian and English, light and dark, desktop and phone; an account with three years of data (5,000 tasks, 600
   pages): every request under 250 ms, ticking one of 500 tasks without a noticeable pause on a CPU slowed down four times
 

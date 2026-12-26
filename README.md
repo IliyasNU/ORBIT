@@ -36,14 +36,13 @@ Open http://localhost:8000 and create the first account; after that, sign-up is 
 around first, take the sample semester that the second step offers (also in Settings → Data); one button removes it again.
 Settings such as port, public address and an optional AI provider go into `.env`, see `.env.example`.
 
-For access from other devices put a reverse proxy with HTTPS in front and set `ORBIT_PUBLIC_URL=https://…`. HTTPS is also
-what browsers require for notifications and for installing ORBIT as an app. Tell ORBIT which proxy to trust, otherwise all
-visitors look like one to the sign-in limits: `FORWARDED_ALLOW_IPS=172.16.0.0/12` for a proxy on the same machine as the
-container (that is how Docker presents it), or the address of the proxy.
+**On a server.** `./deploy/setup.sh orbit.example.com` starts it with HTTPS, which browsers also require for notifications and for
+installing ORBIT as an app. Behind a proxy of your own set `ORBIT_PUBLIC_URL=https://…` and tell ORBIT which proxy to trust,
+otherwise all visitors look like one to the sign-in limits: `FORWARDED_ALLOW_IPS=172.16.0.0/12` for a proxy on the same machine as
+the container (that is how Docker presents it), or the address of the proxy.
 
-**Backups.** Settings → Data → Download everything gives a complete archive that can be restored on any ORBIT server. For the
-whole instance: `docker compose exec db pg_dump -U orbit orbit > orbit.sql` and a copy of the `data` volume (uploaded files and
-the key that encrypts stored API keys).
+**Backups and moving.** `./deploy/backup.sh` saves the whole instance, `./deploy/restore.sh` puts it back, also on another computer;
+[deploy/README.md](deploy/README.md) has the details. Settings → Data → Download everything gives each person an archive of their own.
 
 **Updates.** `git pull && docker compose up -d --build`. The database is migrated at start.
 

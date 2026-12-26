@@ -12,3 +12,5 @@ docs
 *.md
 !samples/*.md
 .env
+backups
+deploy
