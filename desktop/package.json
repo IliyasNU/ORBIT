@@ -1,0 +1,35 @@
+{
+  "name": "orbit-desktop",
+  "productName": "ORBIT",
+  "version": "1.0.0",
+  "description": "ORBIT as a program for one computer",
+  "author": "ORBIT",
+  "private": true,
+  "repository": { "type": "git", "url": "https://github.com/IliyasNU/ORBIT.git" },
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "prepare-parts": "node prepare.mjs",
+    "start": "electron .",
+    "dist": "electron-builder --publish never",
+    "test": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.63.0"
+  },
+  "build": {
+    "appId": "app.orbit.desktop",
+    "productName": "ORBIT",
+    "asar": true,
+    "files": ["main.mjs", "splash.html", "icons/icon.png"],
+    "extraResources": [{ "from": "build", "to": ".", "filter": ["**/*"] }],
+    "directories": { "output": "dist", "buildResources": "icons" },
+    "artifactName": "ORBIT-${version}-${os}-${arch}.${ext}",
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": false, "createDesktopShortcut": true },
+    "mac": { "target": "dmg", "identity": "-", "hardenedRuntime": false, "gatekeeperAssess": false, "category": "public.app-category.productivity" },
+    "linux": { "target": "AppImage", "category": "Office" }
+  }
+}

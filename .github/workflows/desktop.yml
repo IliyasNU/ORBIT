@@ -1,0 +1,57 @@
+# The program for a computer: built, started and used on real Windows and macOS machines, then kept as a download.
+name: Desktop
+on:
+  workflow_dispatch:
+    inputs:
+      systems: { description: "windows, mac, intel-mac (several with spaces)", default: "windows mac" }
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows, os: windows-latest, args: --win, program: win-unpacked/ORBIT.exe }
+          - { system: mac, os: macos-latest, args: --mac, program: mac-arm64/ORBIT.app/Contents/MacOS/ORBIT }
+          - { system: intel-mac, os: macos-15-intel, args: --mac, program: mac/ORBIT.app/Contents/MacOS/ORBIT }
+    runs-on: ${{ contains(format(' {0} ', inputs.systems), format(' {0} ', matrix.system)) && matrix.os || 'ubuntu-latest' }}
+    env:
+      WANTED: ${{ contains(format(' {0} ', inputs.systems), format(' {0} ', matrix.system)) }}
+    steps:
+      - if: env.WANTED == 'true'
+        uses: actions/checkout@v5
+      - if: env.WANTED == 'true'
+        uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - if: env.WANTED == 'true'
+        uses: astral-sh/setup-uv@v7
+      - if: env.WANTED == 'true'
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+      - if: env.WANTED == 'true'
+        working-directory: desktop
+        run: node prepare.mjs
+      - if: env.WANTED == 'true'
+        working-directory: desktop
+        run: npx electron-builder ${{ matrix.args }} --publish never
+      - if: env.WANTED == 'true'
+        name: Use the program
+        working-directory: desktop
+        shell: bash
+        run: node smoke.mjs "$PWD/dist/${{ matrix.program }}"
+      - if: env.WANTED == 'true' && !cancelled()
+        uses: actions/upload-artifact@v4
+        with: { name: "pictures-${{ matrix.system }}", path: desktop/shots, if-no-files-found: ignore }
+      - if: env.WANTED == 'true' && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ORBIT-${{ matrix.system }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+          compression-level: 0
+          if-no-files-found: error

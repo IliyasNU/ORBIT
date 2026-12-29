@@ -46,6 +46,13 @@ the container (that is how Docker presents it), or the address of the proxy.
 
 **Updates.** `git pull && docker compose up -d --build`. The database is migrated at start.
 
+## As a program
+
+`desktop/` turns ORBIT into a program for one computer, with its own database inside: no Docker, no account, no password. The
+workflow "Desktop" (Actions → Desktop → Run workflow) builds and tries it on Windows and macOS and keeps the installers as
+downloads of its run; they are not signed, so the system asks once whether to open them. Everything is stored in
+`%LOCALAPPDATA%\ORBIT` or `~/Library/Application Support/ORBIT` and stays there when the program is updated or removed.
+
 ## Develop
 
 Python 3.12+ with [uv](https://docs.astral.sh/uv/), Node 22+, PostgreSQL 15+.

@@ -13,6 +13,7 @@ import { openApp, savePrefs, useAreas, useMe, usePrefs } from '@/app/session'
 import { keys } from '@/api/keys'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
+import { isDesktop } from '@/lib/desktop'
 import { network } from '@/lib/network'
 import { useFormat } from '@/lib/format'
 import { disablePush, enablePush, pushState } from '@/lib/push'
@@ -80,15 +81,15 @@ function Profile() {
     <>
       <Rows>
         <Field inline label={p.name}><QuietInput value={me.name} label={p.name} placeholder="—" onSave={rename} className="w-60 text-right" /></Field>
-        <Field inline label={p.email}><span className="px-2 text-ink-2">{me.email}</span></Field>
+        {!isDesktop && <Field inline label={p.email}><span className="px-2 text-ink-2">{me.email}</span></Field>}
         <Field inline label={p.language}><Segmented size="sm" label={p.language} value={prefs.locale} onChange={(locale) => save({ locale })} options={[{ value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }]} /></Field>
         <Field inline label={p.theme}><Segmented size="sm" label={p.theme} value={prefs.theme} onChange={(theme) => save({ theme })} options={(['system', 'light', 'dark'] as const).map((v) => ({ value: v, label: t.nav[v] }))} /></Field>
         <Field inline label={p.timezone}><Combo align="end" items={zones} value={prefs.timezone} onPick={(timezone) => save({ timezone })} trigger={<Button variant="ghost" className="font-normal text-ink!">{prefs.timezone.replace(/_/g, ' ')}</Button>} /></Field>
         <Field inline label={p.weekStart}><Segmented size="sm" label={p.weekStart} value={String(prefs.week_start)} onChange={(v) => save({ week_start: Number(v) as 1 | 7 })} options={[{ value: '1', label: p.monday }, { value: '7', label: p.sunday }]} /></Field>
-        <Field inline label={p.password}><Button size="sm" onClick={() => setChanging(true)}>{p.changePassword}</Button></Field>
+        {!isDesktop && <Field inline label={p.password}><Button size="sm" onClick={() => setChanging(true)}>{p.changePassword}</Button></Field>}
       </Rows>
-      <Title>{p.sessions}</Title>
-      {sessions.map((s) => (
+      {!isDesktop && <Title>{p.sessions}</Title>}
+      {!isDesktop && sessions.map((s) => (
         <div key={s.id} className="flex min-h-10 items-center gap-3 border-b border-line last:border-0">
           <span className="min-w-0 flex-1 truncate">{device(s.user_agent)}<span className="ml-2 text-sm text-ink-3">{s.current ? p.thisDevice : p.lastUsed(f.relativeDay(s.last_used_at).toLowerCase())}</span></span>
           {!s.current && <Button size="sm" variant="ghost" onClick={() => end(s.id)}>{p.endSession}</Button>}
@@ -141,7 +142,7 @@ function Notify() {
     <>
       <Rows>
         <Field inline label={n.enabled} hint={n.enabledHint}><Switch checked={p.enabled} onChange={(enabled) => set({ enabled })} label={n.enabled} /></Field>
-        <Field inline label={n.push} hint={push === 'blocked' ? n.pushBlocked : push === 'unsupported' ? n.pushUnsupported : n.pushHint}><span className="flex items-center gap-3">{push === 'on' && <Button size="sm" variant="ghost" onClick={test}>{n.test}</Button>}<Switch checked={push === 'on'} disabled={push === 'blocked' || push === 'unsupported' || !p.enabled} onChange={(v) => void toggle(v)} label={n.push} /></span></Field>
+        {isDesktop ? <p className="py-3 text-sm text-ink-3">{n.desktop}</p> : <Field inline label={n.push} hint={push === 'blocked' ? n.pushBlocked : push === 'unsupported' ? n.pushUnsupported : n.pushHint}><span className="flex items-center gap-3">{push === 'on' && <Button size="sm" variant="ghost" onClick={test}>{n.test}</Button>}<Switch checked={push === 'on'} disabled={push === 'blocked' || push === 'unsupported' || !p.enabled} onChange={(v) => void toggle(v)} label={n.push} /></span></Field>}
       </Rows>
       <div className={cx('mt-6 transition-opacity', !p.enabled && 'pointer-events-none opacity-40')}>
         <Rows>

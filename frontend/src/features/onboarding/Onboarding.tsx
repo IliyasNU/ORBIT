@@ -6,9 +6,10 @@ import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { data, http } from '@/api/client'
 import { refreshWorkspace } from '@/api/imports'
+import { keys } from '@/api/keys'
 import { usePropose } from '@/api/planner'
 import type { Area } from '@/api/types'
-import { refresh } from '@/app/query'
+import { queryClient, refresh } from '@/app/query'
 import { savePrefs, useAreas, useMe, usePrefs } from '@/app/session'
 import { Dropzone } from '@/features/import/Dropzone'
 import { Review } from '@/features/import/Review'
@@ -16,7 +17,8 @@ import { createdText, useImportFlow } from '@/features/import/useImport'
 import { Rhythm } from '@/features/settings/Rhythm'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
-import { Button, type Hue, Logo, OrbitRing, Segmented, toast } from '@/ui'
+import { isDesktop } from '@/lib/desktop'
+import { Button, Field, type Hue, Input, Logo, OrbitRing, Segmented, toast } from '@/ui'
 
 type Key = 'university' | 'school' | 'bootcamp' | 'projects' | 'career' | 'health' | 'personal' | 'creative'
 const LIFE: [Key, Icon, string, Hue][] = [
@@ -37,6 +39,7 @@ export default function Onboarding() {
   const [life, setLife] = useState<Set<Key>>(new Set(['university', 'projects', 'health', 'personal']))
   const [finishing, setFinishing] = useState(false)
 
+  const rename = (name: string) => { if (name !== me?.name) void data(http.PATCH('/api/me', { body: { name } })).then((u) => queryClient.setQueryData(keys.me, u), toast.error) }
   const finish = async (to: string) => { await savePrefs({ onboarded: true }); nav(to, { replace: true }) }
   const sample = useMutation({ mutationFn: () => data(http.POST('/api/imports/sample')), onSuccess: async () => { await refreshWorkspace(); await finish('/') } })
 
@@ -73,6 +76,7 @@ export default function Onboarding() {
                 <Segmented label={t.settings.profile.language} value={prefs.locale} onChange={(locale) => void savePrefs({ locale })} options={[{ value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }]} />
                 <Segmented label={t.settings.profile.theme} value={prefs.theme} onChange={(theme) => void savePrefs({ theme })} options={(['system', 'light', 'dark'] as const).map((v) => ({ value: v, label: t.nav[v] }))} />
               </div>
+              {isDesktop && <Field label={t.auth.name} className="mt-7 max-w-70"><Input autoFocus maxLength={120} defaultValue={me?.name} aria-label={t.auth.name} autoComplete="given-name" onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onBlur={(e) => rename(e.target.value.trim())} /></Field>}
               <h2 className="mt-9 text-section">{o.life}</h2>
               <p className="mt-0.5 text-ink-3">{o.lifeHint}</p>
               <div className="mt-3 grid grid-cols-2 gap-x-6 max-sm:grid-cols-1">

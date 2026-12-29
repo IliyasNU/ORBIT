@@ -28,6 +28,7 @@ Read this first when continuing the work. Update it at every checkpoint.
   every address (`test_isolation.py`); migrations against models and on data of the first days; translations of every code
 - `frontend` (`npm run check`): types, lint, pure logic
 - `e2e` (`npm test`): twelve journeys against the container image
+- `desktop/smoke.mjs` uses the packaged program: first start, a PDF, closing, a crash, nothing left running (workflow "Desktop")
 - CI runs all three (`.github/workflows/ci.yml`)
 - By hand before 1.0: independent reviews of security (19 findings), of the first use (22) and twice of the latest changes (14 and
   12), all fixed; the image upgraded on a server with data; `deploy/` tried from a home computer to a server behind HTTPS, with a

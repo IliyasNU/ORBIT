@@ -170,6 +170,8 @@ def _write(digest: str, data: bytes) -> None:
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise
+    if os.name == "nt":
+        return  # Windows has no such thing for a folder, and refuses to open one
     directory = os.open(target.parent, os.O_RDONLY)
     try:
         os.fsync(directory)

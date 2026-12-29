@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>ORBIT</title>
+<style>
+  html { height: 100%; background: #fff; color: #16181d; color-scheme: light dark }
+  body { height: 100%; margin: 0; display: grid; place-content: center; justify-items: center; gap: 20px; font: 14px system-ui; -webkit-app-region: drag }
+  g { transform-origin: 32px 32px; animation: turn 2.4s linear infinite }
+  @keyframes turn { to { transform: rotate(360deg) } }
+  @media (prefers-color-scheme: dark) { html { background: #111216; color: #ecedf0 } }
+</style>
+<svg width="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" fill="none" stroke="currentColor" stroke-width="4" opacity=".85"/><g><circle cx="46" cy="18" r="7" fill="#FFB938"/></g></svg>
+<div>ORBIT</div>

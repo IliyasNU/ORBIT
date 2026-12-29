@@ -98,6 +98,13 @@ An account of several years holds thousands of tasks. Lists therefore begin with
 (`lib/growing.tsx`), and rows take the names and colours of courses from one provider (`WithNames` in `app/session.tsx`) that
 changes only when a name does. Rows are memoised: pass them stable functions.
 
+## The program for a computer
+
+`desktop/main.mjs` (Electron) starts PostgreSQL and the server from its own resources, on ports of this machine only, creates the
+one account with a password nobody has to know, and shows the interface. `prepare.mjs` collects the parts, `serve.py` ends the
+server when the program is gone, `smoke.mjs` uses the finished program. The interface hides accounts and passwords there
+(`lib/desktop.ts`). Messages of the bell are shown by the program itself, because there is no push service.
+
 ## Extending
 
 - A new backend module is a package in `orbit/modules` with `router.py`; it is mounted automatically. Add its models to
