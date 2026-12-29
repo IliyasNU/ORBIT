@@ -43,6 +43,16 @@ jobs:
         working-directory: desktop
         shell: bash
         run: node smoke.mjs "$PWD/dist/${{ matrix.program }}"
+      - if: env.WANTED == 'true' && matrix.system != 'windows'
+        name: Take it out of the image, check its signature, and use it
+        working-directory: desktop
+        shell: bash
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/image" dist/ORBIT-*.dmg
+          cp -R "$RUNNER_TEMP/image/ORBIT.app" "$RUNNER_TEMP/ORBIT.app"
+          hdiutil detach "$RUNNER_TEMP/image"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/ORBIT.app" && echo "  ok  the signature is whole"
+          node smoke.mjs "$RUNNER_TEMP/ORBIT.app/Contents/MacOS/ORBIT"
       - if: env.WANTED == 'true' && matrix.system == 'windows'
         name: Install it, and use it from a folder with a name in Kazakh
         working-directory: desktop
