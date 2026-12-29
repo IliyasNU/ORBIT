@@ -214,15 +214,32 @@ async function fail(error) {
   app.exit(1)
 }
 
-if (!app.requestSingleInstanceLock()) app.quit()
+/** Only one ORBIT at a time. After a crash the system can go on for a while believing that the old one is open; then nobody is asked twice. */
+async function alone() {
+  const file = join(home, 'program.pid')
+  const alive = () => { try { process.kill(Number(readFileSync(file, 'utf8')), 0); return true } catch { return false } }
+  let free = app.requestSingleInstanceLock()
+  if (!free && alive()) return false
+  for (let i = 0; !free && i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 500))
+    free = app.requestSingleInstanceLock()
+  }
+  if (!free) log('the lock of an earlier ORBIT is still there, going on without it')
+  writeFileSync(file, String(process.pid))
+  return true
+}
+
+mkdirSync(logs, { recursive: true })
+process.on('uncaughtException', (error) => { log(`uncaught: ${error.stack ?? error}`); void fail(error) })
+if (!await alone()) app.quit()
 else {
   app.on('second-instance', () => { if (window) { if (window.isMinimized()) window.restore(); window.focus() } })
   app.on('window-all-closed', () => app.quit())
   app.on('before-quit', (e) => { if (server || databaseRuns) { e.preventDefault(); if (!leaving) void stop().then(() => app.exit(0)) } })
   void app.whenReady().then(async () => {
-    mkdirSync(logs, { recursive: true })
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
     session.defaultSession.setPermissionRequestHandler((_w, what, answer) => answer(what === 'clipboard-sanitized-write' || what === 'fullscreen'))
+    session.defaultSession.setSpellCheckerLanguages([]) // no dictionaries from the internet
     session.defaultSession.setSpellCheckerEnabled(false)
     open()
     try {

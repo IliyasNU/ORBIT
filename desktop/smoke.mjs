@@ -66,7 +66,8 @@ try {
   ;({ app, page, took } = await start())
   ok('the second start opens at once, without signing in', !/welcome|login/.test(page.url()), `${took} ms ${page.url()}`)
   ok('everything is still there', (await api(page, 'GET', '/api/tasks?status=all')).body.length === tasks && tasks > 100, `${tasks} tasks`)
-  app.process().kill('SIGKILL') // the program dies, its database goes on
+  const pid = Number(readFileSync(join(home, 'program.pid'), 'utf8'))
+  process.kill(pid, 'SIGKILL') // the program dies, its database goes on
   await new Promise((r) => setTimeout(r, 3000))
 
   ;({ app, page, took } = await start())
