@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayOf, isoOf, monthsAround, pack, weekday } from './timeline'
+import { dayOf, isoOf, monthsAround, pack, weekday } from './timeScale'
 
 describe('days', () => {
   it('go back and forth without shifting', () => {

@@ -15,7 +15,7 @@ import { widthOf } from './measure'
 import { group, isOpen, type State, stateOf } from './model'
 import type { ViewProps } from './Project'
 import { stepOf, StepMenu } from './StepMenu'
-import { dayOf, isoOf, monthsAround, pack, weekday } from './timeline'
+import { dayOf, isoOf, monthsAround, pack, weekday } from './timeScale'
 
 /** Pixels per day. */
 const SCALE = { weeks: 30, months: 10 }
