@@ -43,6 +43,21 @@ jobs:
         working-directory: desktop
         shell: bash
         run: node smoke.mjs "$PWD/dist/${{ matrix.program }}"
+      - if: env.WANTED == 'true' && matrix.system == 'windows'
+        name: Install it, and use it from a folder with a name in Kazakh
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          Start-Process -Wait (Get-Item dist\ORBIT-*-win-x64.exe).FullName -ArgumentList '/S'
+          $installed = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter ORBIT.exe -Depth 2 | Select-Object -First 1
+          if (-not $installed) { throw 'not installed' }
+          Write-Output "installed: $($installed.FullName)"
+          node smoke.mjs $installed.FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $there = "$env:RUNNER_TEMP\Қолданба"
+          Copy-Item -Recurse $installed.Directory.FullName $there
+          node smoke.mjs "$there\ORBIT.exe"
+          exit $LASTEXITCODE
       - if: env.WANTED == 'true' && !cancelled()
         uses: actions/upload-artifact@v4
         with: { name: "pictures-${{ matrix.system }}", path: desktop/shots, if-no-files-found: ignore }

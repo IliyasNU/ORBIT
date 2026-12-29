@@ -9,7 +9,7 @@ import { _electron } from 'playwright-core'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const executablePath = process.argv[2]
-const home = process.env.ORBIT_HOME ?? join(mkdtempSync(join(tmpdir(), 'orbit ')), 'Алия')
+const home = process.env.ORBIT_HOME ?? join(mkdtempSync(join(tmpdir(), 'orbit ')), 'Әлия')
 const shots = process.env.ORBIT_SHOTS ?? join(here, 'shots')
 mkdirSync(shots, { recursive: true })
 let failed = 0

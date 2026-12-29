@@ -1,7 +1,7 @@
 // ORBIT as a program: starts its own database and server, signs in by itself and shows the interface in a window.
 import { spawn, spawnSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
-import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -21,9 +21,27 @@ app.commandLine.appendSwitch('disable-component-update') // the program contacts
 app.commandLine.appendSwitch('disable-blink-features', 'PushMessaging') // there is no push service here; see `remind`
 app.userAgentFallback = app.userAgentFallback.replace(/ (orbit-desktop|ORBIT|Electron)\/\S+/g, '') + ' ORBIT-Desktop'
 
-const cluster = join(home, 'database')
+/**
+ * PostgreSQL on Windows reads paths in the old alphabet of the system. "C:\\Users\\Әлия" is unreadable for it on most computers, so it gets a
+ * link with a plain name to the same folder. Such links need no special rights.
+ */
+function plain(folder) {
+  if (!win || /^[\x20-\x7e]*$/.test(folder)) return folder
+  const place = join(process.env.PROGRAMDATA ?? 'C:\\ProgramData', 'ORBIT')
+  mkdirSync(place, { recursive: true })
+  const name = createHash('sha256').update(folder).digest('hex').slice(0, 12)
+  const same = (link) => { try { return readlinkSync(link).replace(/[\\/]+$/, '').toLowerCase() === folder.toLowerCase() } catch { return false } }
+  for (const link of [join(place, name), join(place, name + randomBytes(4).toString('hex'))]) {
+    if (!same(link)) try { symlinkSync(folder, link, 'junction') } catch { continue }
+    if (same(link)) return link
+  }
+  return folder
+}
+const homeOfDatabase = plain(home)
+const cluster = join(homeOfDatabase, 'database')
 const logs = join(home, 'logs')
-const bin = (name) => join(parts, 'pgsql/bin', win ? `${name}.exe` : name)
+const postgres = plain(join(parts, 'pgsql'))
+const bin = (name) => join(postgres, 'bin', win ? `${name}.exe` : name)
 const log = (text) => appendFileSync(join(logs, 'program.log'), `${new Date().toISOString()} ${text}\n`)
 
 let window, server, base, databaseRuns = false, leaving = false
@@ -52,7 +70,7 @@ function tool(name, args) {
   return new Promise((resolve, reject) => {
     // A file and not a pipe: the database inherits it and would keep a pipe open for as long as it runs.
     const out = createWriteStream(join(logs, 'database-tools.log'), { flags: 'a' })
-    out.once('open', () => spawn(bin(name), args, { cwd: home, stdio: ['ignore', out, out], windowsHide: true })
+    out.once('open', () => spawn(bin(name), args, { cwd: homeOfDatabase, stdio: ['ignore', out, out], windowsHide: true })
       .once('error', reject).once('exit', (code) => { out.end(); code === 0 ? resolve() : reject(new Error(`${name}: ${code}`)) }))
   })
 }
@@ -61,7 +79,7 @@ async function startDatabase(password) {
   if (!existsSync(join(cluster, 'PG_VERSION'))) {
     const fresh = `${cluster}.new` // an interrupted first start leaves nothing half made under the real name
     rmSync(fresh, { recursive: true, force: true })
-    const file = join(home, 'pw.tmp')
+    const file = join(homeOfDatabase, 'pw.tmp')
     writeFileSync(file, password, { mode: 0o600 })
     try {
       await tool('initdb', ['-D', fresh, '-U', 'orbit', '-A', 'scram-sha-256', `--pwfile=${file}`, '-E', 'UTF8', '--locale=C', '--locale-provider=builtin', '--builtin-locale=C.UTF-8'])
@@ -72,7 +90,7 @@ async function startDatabase(password) {
   // After a crash of the program the database may still be running, on a port nobody remembers.
   if (spawnSync(bin('pg_ctl'), ['status', '-D', cluster], { windowsHide: true }).status === 0) await tool('pg_ctl', ['stop', '-D', cluster, '-m', 'fast', '-w'])
   const port = await freePort(47831)
-  await tool('pg_ctl', ['start', '-D', cluster, '-l', join(logs, 'database.log'), '-o', `-p ${port}`, '-w', '-t', '120'])
+  await tool('pg_ctl', ['start', '-D', cluster, '-l', join(homeOfDatabase, 'logs', 'database.log'), '-o', `-p ${port}`, '-w', '-t', '120'])
   databaseRuns = true
   return port
 }
