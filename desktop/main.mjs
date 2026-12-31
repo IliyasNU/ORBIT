@@ -1,4 +1,5 @@
 // ORBIT as a program: starts its own database and server, signs in by itself and shows the interface in a window.
+// Connected to an ORBIT server it starts neither and shows that server: one workspace for the program and every browser.
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -6,10 +7,11 @@ import { createServer } from 'node:net'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, dialog, Menu, nativeTheme, Notification, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, Notification, session, shell } from 'electron'
+import { origin, Place, Refusal } from './remote.mjs'
 
-const here = dirname(fileURLToPath(import.meta.url))
-const parts = app.isPackaged ? process.resourcesPath : join(here, 'build')
+const folder = dirname(fileURLToPath(import.meta.url))
+const parts = app.isPackaged ? process.resourcesPath : join(folder, 'build')
 const win = process.platform === 'win32'
 const russian = () => app.getLocale().startsWith('ru')
 
@@ -45,6 +47,20 @@ const bin = (name) => join(postgres, 'bin', win ? `${name}.exe` : name)
 const log = (text) => appendFileSync(join(logs, 'program.log'), `${new Date().toISOString()} ${text}\n`)
 
 let window, server, base, databaseRuns = false, leaving = false
+
+/** With a server the interface shows accounts and passwords, on its own it does not (frontend/src/lib/desktop.ts). */
+const agent = (connected) => app.userAgentFallback + (connected ? '-Connected' : '')
+const here = () => new Place(session.defaultSession, base, agent(false))
+
+/** `server`: the address this program is connected to. `brought`: the server that has received the data of this computer. */
+const placeFile = join(home, 'server.json')
+function place() {
+  try { return { server: null, brought: null, ...JSON.parse(readFileSync(placeFile, 'utf8')) } } catch { return { server: null, brought: null } }
+}
+function remember(change) {
+  writeFileSync(`${placeFile}.new`, JSON.stringify({ ...place(), ...change }))
+  renameSync(`${placeFile}.new`, placeFile)
+}
 
 // --- what belongs to this installation
 
@@ -101,7 +117,7 @@ async function startServer(databasePort, password) {
   const port = await freePort(47830)
   base = `http://127.0.0.1:${port}`
   const out = createWriteStream(join(logs, 'server.log'))
-  server = spawn(join(parts, 'python', win ? 'python.exe' : 'bin/python3'), ['-s', 'serve.py', String(port)], {
+  const mine = server = spawn(join(parts, 'python', win ? 'python.exe' : 'bin/python3'), ['-s', 'serve.py', String(port)], {
     cwd: join(parts, 'backend'), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
     env: {
       ...process.env, PYTHONUTF8: '1', PYTHONDONTWRITEBYTECODE: '1', PYTHONHOME: undefined, PYTHONPATH: undefined, NO_PROXY: [process.env.NO_PROXY, '127.0.0.1'].filter(Boolean).join(','),
@@ -111,12 +127,20 @@ async function startServer(databasePort, password) {
   })
   server.stdout.pipe(out)
   server.stderr.pipe(out)
-  server.once('exit', (code) => { log(`server ended with ${code}`); server = null; if (!leaving) fail(new Error(`server: ${code}`)) })
+  mine.once('exit', (code) => { log(`server ended with ${code}`); server = null; if (!leaving && !mine.dismissed) fail(new Error(`server: ${code}`)) })
   for (let i = 0; i < 600 && server; i++) {
     try { if ((await fetch(`${base}/api/health`)).ok) return } catch { /* not yet */ }
     await new Promise((r) => setTimeout(r, 200))
   }
   throw new Error('the server does not answer')
+}
+
+/** Everything the program needs to work without a server. Returns the page to begin with. */
+async function startLocal() {
+  await ending
+  const keys = secrets()
+  await startServer(await startDatabase(keys.database), keys.database)
+  return signIn(keys.account)
 }
 
 /** One person, one computer: the account is made and opened without asking. Returns the page to begin with. */
@@ -139,8 +163,8 @@ function open() {
   let size = { width: 1360, height: 880 }
   try { size = { ...size, ...JSON.parse(readFileSync(file, 'utf8')) } } catch { /* the first time */ }
   window = new BrowserWindow({
-    ...size, minWidth: 380, minHeight: 560, title: 'ORBIT', icon: join(here, 'icons/icon.png'), autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#111216' : '#ffffff', webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false },
+    ...size, minWidth: 380, minHeight: 560, title: 'ORBIT', icon: join(folder, 'icons/icon.png'), autoHideMenuBar: true,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#111216' : '#ffffff', webPreferences: { preload: join(folder, 'bridge.cjs'), contextIsolation: true, sandbox: true, spellcheck: false },
   })
   if (size.maximized) window.maximize()
   window.on('close', () => { try { writeFileSync(file, JSON.stringify({ ...window.getNormalBounds(), maximized: window.isMaximized() })) } catch { /* not important */ } })
@@ -151,7 +175,7 @@ function open() {
   // Clearing the account ends on the sign-in page. Nobody knows a password here, so the program signs in again.
   let returning = false
   const back = async (_e, url) => {
-    if (returning || leaving || !base || new URL(url).pathname !== '/login') return
+    if (returning || leaving || !base || place().server || new URL(url).pathname !== '/login') return
     returning = true
     try {
       const page = await signIn(secrets().account)
@@ -161,7 +185,7 @@ function open() {
   }
   window.webContents.on('did-navigate', back)
   window.webContents.on('did-navigate-in-page', back)
-  void window.loadFile(join(here, 'splash.html'))
+  void window.loadFile(join(folder, 'splash.html'))
 }
 
 /** New messages of the bell also appear on the desktop while ORBIT is running. */
@@ -185,18 +209,27 @@ function remind() {
 
 // --- beginning and end
 
+let ending
+/** Ends the own server and database. They may start again later in the same window. */
+function stopLocal() {
+  return ending ??= (async () => {
+    if (server) {
+      const running = server
+      running.dismissed = true
+      const gone = new Promise((r) => running.once('exit', r))
+      running.stdin.end()
+      const late = setTimeout(() => running.kill('SIGKILL'), 8000)
+      await gone
+      clearTimeout(late)
+    }
+    if (databaseRuns) await tool('pg_ctl', ['stop', '-D', cluster, '-m', 'fast', '-w']).catch((e) => log(String(e)))
+    databaseRuns = false
+  })().finally(() => { ending = null })
+}
+
 async function stop() {
   leaving = true
-  if (server) {
-    const gone = new Promise((r) => server.once('exit', r))
-    server.stdin.end()
-    const running = server
-    const late = setTimeout(() => running.kill('SIGKILL'), 8000)
-    await gone
-    clearTimeout(late)
-  }
-  if (databaseRuns) await tool('pg_ctl', ['stop', '-D', cluster, '-m', 'fast', '-w']).catch((e) => log(String(e)))
-  databaseRuns = false
+  await stopLocal()
 }
 
 async function fail(error) {
@@ -212,6 +245,106 @@ async function fail(error) {
   }
   await stop()
   app.exit(1)
+}
+
+// --- one workspace on every device
+
+/** Shows the workspace at `address` from now on, as a guest of a server or on its own. */
+async function show(address, page) {
+  base = address
+  const as = agent(!!place().server)
+  session.defaultSession.setUserAgent(as)
+  window.webContents.setUserAgent(as)
+  await window.loadURL(base + page)
+}
+
+let made = '' // an account made by an attempt that failed later; the next attempt signs in to it
+
+async function connect({ address, create, email, password, bring }) {
+  if (place().server) throw new Refusal('conflict')
+  const there = new Place(session.defaultSession, origin(address), agent(true))
+  await there.look()
+  const { name, preferences } = await here().me()
+  // Packed before signing in: cookies do not tell two servers on this computer apart.
+  const archive = bring ? await here().pack() : null
+  try {
+    if (create && made !== `${there.base} ${email}`) { await there.register(email, password, name, preferences.locale); made = `${there.base} ${email}` } else await there.signIn(email, password)
+    // Nobody has used an account without the first setup, so it takes over the settings of this computer as well.
+    if (archive) await there.unpack(archive, (await there.me()).preferences.onboarded ? 'merge' : 'replace')
+  } catch (error) {
+    await signIn(secrets().account).catch((e) => log(`signing in again: ${e}`))
+    throw error
+  }
+  remember({ server: there.base, ...(bring && { brought: there.base }) })
+  log('connected to a server')
+  await show(there.base, '/')
+  await stopLocal()
+}
+
+async function disconnect(bring) {
+  const old = base
+  const there = new Place(session.defaultSession, old, agent(true))
+  const archive = bring ? await there.pack() : null
+  try {
+    const page = await startLocal()
+    if (archive) {
+      const copies = join(home, 'copies')
+      mkdirSync(copies, { recursive: true })
+      writeFileSync(join(copies, `before-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.zip`), Buffer.from(await (await here().pack()).arrayBuffer()))
+      await here().unpack(archive, 'replace')
+    }
+    remember({ server: null })
+    log('disconnected from the server')
+    await show(base, archive ? '/' : page)
+  } catch (error) {
+    base = old
+    await stopLocal()
+    throw error
+  }
+  // Nothing of the account stays behind. On this computer itself the cookie has just been replaced by the own one.
+  if (new URL(old).hostname !== new URL(base).hostname) await there.signOut()
+  await session.defaultSession.clearStorageData({ origin: old, storages: ['serviceworkers', 'cachestorage', 'localstorage', 'indexdb'] })
+}
+
+/** What the interface may ask for (bridge.cjs): only the page this window shows, and one thing at a time. */
+let busy = false
+function offer(name, act, alone = false) {
+  ipcMain.handle(`orbit:${name}`, async (event, ...args) => {
+    const from = event.senderFrame
+    if (!base || !from || from.parent || new URL(from.url).origin !== base || (alone && busy)) return { error: 'forbidden' }
+    busy ||= alone
+    try { return (await act(...args)) ?? {} } catch (error) {
+      if (!(error instanceof Refusal)) log(`${name}: ${error.stack ?? error}`)
+      return { error: error instanceof Refusal ? error.message : 'unknown' }
+    } finally { if (alone) busy = false }
+  })
+}
+offer('state', () => place())
+offer('look', (address) => new Place(session.defaultSession, origin(address), agent(true)).look())
+offer('connect', connect, true)
+offer('disconnect', disconnect, true)
+
+/** Begins with the server. Without a connection its service worker shows what was known last; only when even that is missing, somebody has to decide. */
+async function begin() {
+  const { server: address } = place()
+  if (!address) {
+    const page = await startLocal()
+    if (!leaving && !window.isDestroyed()) await show(base, page)
+    return
+  }
+  for (;;) {
+    try { return await show(address, '/') } catch (error) {
+      if (leaving || window.isDestroyed()) return
+      log(`the server cannot be shown: ${error.message}`)
+      if (process.env.ORBIT_QUIET) throw error
+      const { response } = await dialog.showMessageBox(window, {
+        type: 'warning', title: 'ORBIT', message: russian() ? 'Нет связи с сервером ORBIT' : 'The ORBIT server cannot be reached', detail: address,
+        buttons: russian() ? ['Повторить', 'Закрыть', 'Отключить от сервера'] : ['Try again', 'Close', 'Disconnect from the server'], defaultId: 0, cancelId: 1,
+      })
+      if (response === 1) return app.quit()
+      if (response === 2) { base = address; return disconnect(false) }
+    }
+  }
 }
 
 /** Only one ORBIT at a time. After a crash the system can go on for a while believing that the old one is open; then nobody is asked twice. */
@@ -244,12 +377,8 @@ else {
     open()
     try {
       const began = Date.now()
-      const keys = secrets()
-      const port = await startDatabase(keys.database)
-      await startServer(port, keys.database)
-      const page = await signIn(keys.account)
+      await begin()
       if (leaving || !window || window.isDestroyed()) return
-      await window.loadURL(base + page)
       remind()
       log(`ready after ${Date.now() - began} ms`)
     } catch (error) { await fail(error) }
