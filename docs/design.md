@@ -82,6 +82,9 @@ Use these before writing anything new: `Button`, `IconButton`, `Input`, `TextAre
 `toast`; `app/SidePanel` is the slot on the right that becomes a sheet on phones. Icons: Phosphor, `regular`
 weight at 16–18 px, `bold` for small signs, `fill` for the active navigation item. Other weights are not built.
 
+A task has its menu under the right mouse button everywhere. Rows of lists bring it along; where a task is only mentioned, `data-task={id}`
+is enough (`tasks/TaskArea`), and in a schedule `data-item={key}` adds what can be done with the block or the event (`plan/ItemMenu`).
+
 ## Checklist for a finished screen
 
 Russian and English, light and dark, 1440 / 1024 / 834 / 744 / 390 px wide, loading, empty, long titles, keyboard, touch, undo,

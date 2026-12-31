@@ -1,5 +1,5 @@
 import {
-  ArrowClockwise, Bell, CalendarDots, CaretLeft, CaretRight, Copy, Devices, DownloadSimple, HardDrives, type Icon, Plus, Sparkle, Stack, Trash, UploadSimple, User as UserIcon, Waves, X,
+  ArrowClockwise, Bell, CalendarDots, CaretLeft, CaretRight, Copy, Devices, DownloadSimple, HardDrives, type Icon, Plus, SignOut, Sparkle, Stack, Trash, UploadSimple, User as UserIcon, Waves, X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -9,7 +9,7 @@ import { refreshWorkspace } from '@/api/imports'
 import type { Preferences, User } from '@/api/types'
 import { Page, PageTitle } from '@/app/Page'
 import { queryClient, refresh } from '@/app/query'
-import { openApp, savePrefs, useAreas, useMe, usePrefs } from '@/app/session'
+import { openApp, savePrefs, signOut, useAreas, useMe, usePrefs } from '@/app/session'
 import { keys } from '@/api/keys'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
@@ -23,6 +23,7 @@ import {
 import { QuietInput } from '../tasks/TaskPanel'
 import { Rhythm } from './Rhythm'
 import { Sync } from './Sync'
+import { TwoFactorOff, TwoFactorOn } from './TwoFactor'
 
 type SectionKey = 'profile' | 'sync' | 'planning' | 'notifications' | 'workspace' | 'calendars' | 'assistant' | 'data'
 const SECTIONS: [SectionKey, Icon][] = ([['profile', UserIcon], ['planning', Waves], ['notifications', Bell], ['workspace', Stack], ['calendars', CalendarDots], ['assistant', Sparkle], ['sync', Devices], ['data', HardDrives]] satisfies [SectionKey, Icon][]).filter(([k]) => k !== 'sync' || !isLocal || !!program)
@@ -44,6 +45,11 @@ export default function Settings() {
           <I size={17} weight={current === k ? 'fill' : 'regular'} className={cx(current !== k && 'text-ink-3')} /><span className="flex-1">{t.settings.sections[k]}</span>{compact && <CaretRight size={13} className="text-ink-4" />}
         </NavLink>
       ))}
+      {!isLocal && (
+        <button type="button" onClick={() => void signOut()} className="mt-2 flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-ink-2 hover:bg-hover hover:text-ink touch:h-12">
+          <SignOut size={17} className="text-ink-3" />{t.nav.signOut}
+        </button>
+      )}
     </nav>
   )
   return (
@@ -74,6 +80,8 @@ function Profile() {
   const me = useMe()
   const prefs = usePrefs()
   const [changing, setChanging] = useState(false)
+  const [step, setStep] = useState<'on' | 'off' | null>(null)
+  const s2 = t.settings.twoFactor
   const { data: sessions = [] } = useQuery({ queryKey: ['sessions'], queryFn: () => data(http.GET('/api/me/sessions')) })
   const zones = Intl.supportedValuesOf('timeZone').map((z) => ({ id: z, label: z.replace(/_/g, ' ') }))
   const rename = (name: string) => void data(http.PATCH('/api/me', { body: { name } })).then((u) => queryClient.setQueryData(keys.me, u), toast.error)
@@ -88,15 +96,22 @@ function Profile() {
         <Field inline label={p.timezone}><Combo align="end" items={zones} value={prefs.timezone} onPick={(timezone) => save({ timezone })} trigger={<Button variant="ghost" className="font-normal text-ink!">{prefs.timezone.replace(/_/g, ' ')}</Button>} /></Field>
         <Field inline label={p.weekStart}><Segmented size="sm" label={p.weekStart} value={String(prefs.week_start)} onChange={(v) => save({ week_start: Number(v) as 1 | 7 })} options={[{ value: '1', label: p.monday }, { value: '7', label: p.sunday }]} /></Field>
         {!isLocal && <Field inline label={p.password}><Button size="sm" onClick={() => setChanging(true)}>{p.changePassword}</Button></Field>}
+        {!isLocal && (
+          <Field inline label={s2.title} hint={me.two_factor ? s2.left(me.recovery_codes_left) : s2.hint}>
+            <Button size="sm" onClick={() => setStep(me.two_factor ? 'off' : 'on')}>{me.two_factor ? s2.turnOff : s2.turnOn}</Button>
+          </Field>
+        )}
       </Rows>
       {!isLocal && <Title>{p.sessions}</Title>}
       {!isLocal && sessions.map((s) => (
         <div key={s.id} className="flex min-h-10 items-center gap-3 border-b border-line last:border-0">
           <span className="min-w-0 flex-1 truncate">{device(s.user_agent)}<span className="ml-2 text-sm text-ink-3">{s.current ? p.thisDevice : p.lastUsed(f.relativeDay(s.last_used_at).toLowerCase())}</span></span>
-          {!s.current && <Button size="sm" variant="ghost" onClick={() => end(s.id)}>{p.endSession}</Button>}
+          <Button size="sm" variant="ghost" onClick={() => (s.current ? void signOut() : end(s.id))}>{s.current ? t.nav.signOut : p.endSession}</Button>
         </div>
       ))}
       {changing && <PasswordDialog onClose={() => setChanging(false)} />}
+      {step === 'on' && <TwoFactorOn email={me.email} onClose={() => setStep(null)} />}
+      {step === 'off' && <TwoFactorOff onClose={() => setStep(null)} />}
     </>
   )
 }

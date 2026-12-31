@@ -6,7 +6,7 @@ Read this first when continuing the work. Update it at every checkpoint.
 
 | Area | Backend (`backend/orbit/modules`) | Interface (`frontend/src/features`) |
 |---|---|---|
-| Accounts, sessions, preferences | `accounts` | `auth`, `onboarding`, `settings` |
+| Accounts, sessions, optional second step of signing in, preferences | `accounts` | `auth`, `onboarding`, `settings` |
 | Today, plan, focus, return after a break | `planner`, engine in `planning/engine.py` | `today`, `plan` |
 | Tasks, capture | `work`, `capture`, `nlp/` | `tasks` |
 | Courses, grades, terms, materials | `study` | `courses` |
@@ -29,7 +29,7 @@ Read this first when continuing the work. Update it at every checkpoint.
   events (`test_calendar_random.py`) and of undo (`test_undo_random.py`; `ORBIT_SEEDS=300` tries more); isolation of accounts for
   every address (`test_isolation.py`); migrations against models and on data of the first days; translations of every code
 - `frontend` (`npm run check`): types, lint, pure logic
-- `e2e` (`npm test`): nineteen journeys against the container image, seven of them with several devices, tablets and without a network
+- `e2e` (`npm test`): twenty-one journeys against the container image, seven of them with several devices, tablets and without a network
 - `desktop/smoke.mjs` uses the packaged program: first start, a PDF, closing, a crash, nothing left running, connecting
   to a server and back (workflow "Desktop")
 - CI runs all three (`.github/workflows/ci.yml`)

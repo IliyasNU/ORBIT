@@ -36,7 +36,7 @@ export function Waiting({ tasks, onDrag, onClose }: { tasks: Task[]; onDrag: (ta
           const c = contextOf(x)
           return (
             <div
-              key={x.id} data-hue={c?.hue ?? 'slate'} role="button" tabIndex={0} onPointerDown={(e) => onDrag(x, c?.hue ?? 'slate', e)} onClick={() => show(x.id)} onKeyDown={(e) => e.key === 'Enter' && show(x.id)}
+              key={x.id} data-task={x.id} data-hue={c?.hue ?? 'slate'} role="button" tabIndex={0} onPointerDown={(e) => onDrag(x, c?.hue ?? 'slate', e)} onClick={() => show(x.id)} onKeyDown={(e) => e.key === 'Enter' && show(x.id)}
               className="flex cursor-grab items-start gap-2.5 rounded-lg px-2 py-1.5 hover:bg-hover active:cursor-grabbing"
             >
               <span className="mt-1.5 size-2 shrink-0 rounded-full bg-hue" />

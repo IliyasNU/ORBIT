@@ -73,7 +73,7 @@ def _clean():
         c.execute(text("delete from users"))
         for table in reversed(Base.metadata.sorted_tables):
             c.execute(table.delete())
-    for limiter in (accounts_router._by_ip, accounts_router._by_email):
+    for limiter in (accounts_router._by_ip, accounts_router._by_email, accounts_router._by_code):
         limiter._hits.clear()
 
 

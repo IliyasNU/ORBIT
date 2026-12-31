@@ -1,5 +1,5 @@
 import {
-  ArrowRight, CalendarBlank, CalendarDots, ChartLineUp, CheckCircle, FileText, GearSix, GraduationCap, Heart, type Icon, Kanban, LinkSimple, MapTrifold, Moon, Plus, Sparkle, SunHorizon, Target, Translate, UploadSimple,
+  ArrowRight, CalendarBlank, CalendarDots, ChartLineUp, CheckCircle, FileText, GearSix, GraduationCap, Heart, type Icon, Kanban, LinkSimple, MapTrifold, Moon, Plus, SignOut, Sparkle, SunHorizon, Target, Translate, UploadSimple,
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Command } from 'cmdk'
@@ -10,8 +10,9 @@ import { data, http, type Schemas } from '@/api/client'
 import { usePropose } from '@/api/planner'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
+import { isLocal } from '@/lib/desktop'
 import { Glyph, Kbd, match, useCompact } from '@/ui'
-import { savePrefs, useCourses, usePrefs, useProjects } from './session'
+import { savePrefs, signOut, useCourses, usePrefs, useProjects } from './session'
 import { ui, useUi } from './ui-state'
 
 type Hit = Schemas['SearchHit']
@@ -82,6 +83,7 @@ function Palette() {
     ...(prefs.assistant?.enabled !== false ? [[t.nav.assistant, Sparkle, () => ui().set({ assistant: true }), 'mod+j'] as [string, Icon, () => void, string]] : []),
     [`${t.nav.theme}: ${(prefs.theme === 'dark' ? t.nav.light : t.nav.dark).toLowerCase()}`, Moon, () => void savePrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })],
     [prefs.locale === 'ru' ? 'Switch to English' : 'Переключить на русский', Translate, () => void savePrefs({ locale: prefs.locale === 'ru' ? 'en' : 'ru' })],
+    ...(isLocal ? [] : [[t.nav.signOut, SignOut, () => void signOut()] as [string, Icon, () => void]]),
   ]
   const shownActions = actions.filter(([l]) => score(l))
   const shownPages = pages.filter(([, , l]) => score(l))

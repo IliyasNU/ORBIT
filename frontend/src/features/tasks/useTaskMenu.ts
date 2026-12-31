@@ -11,7 +11,7 @@ import { useToday } from '@/lib/now'
 import { type MenuEntry, toast } from '@/ui'
 import { quickDates } from './due'
 
-export function useTaskMenu(task: Task, { onDeleted }: { onDeleted?: () => void } = {}): MenuEntry[] {
+export function useTaskMenu(task: Task, { onDeleted, focus: focusable = true }: { onDeleted?: () => void; focus?: boolean } = {}): MenuEntry[] {
   const t = useT()
   const today = useToday()
   const update = useUpdateTask()
@@ -34,7 +34,7 @@ export function useTaskMenu(task: Task, { onDeleted }: { onDeleted?: () => void 
     return [
       open && { icon: CheckCircle, label: t.common.done, onSelect: () => toggle(task, true) },
       !open && { icon: ArrowCounterClockwise, label: t.tasks.reopen, onSelect: () => toggle(task, false) },
-      open && { icon: Play, label: t.tasks.focus, onSelect: () => focus.start.mutate({ task_id: task.id }) },
+      open && focusable && { icon: Play, label: t.tasks.focus, onSelect: () => focus.start.mutate({ task_id: task.id }) },
       { type: 'separator' },
       {
         type: 'sub', icon: CalendarBlank, label: t.tasks.moveTo,
@@ -50,7 +50,8 @@ export function useTaskMenu(task: Task, { onDeleted }: { onDeleted?: () => void 
       },
       { type: 'sub', icon: FolderSimple, label: t.tasks.pickContext, items: contexts },
       { type: 'separator' },
-      { icon: Copy, label: t.tasks.copyLink, onSelect: () => void navigator.clipboard.writeText(`${location.origin}/tasks/${task.id}`).then(() => toast.show(t.common.copied)) },
+      // Browsers keep the clipboard to pages with HTTPS and to this computer itself.
+      !!navigator.clipboard && { icon: Copy, label: t.tasks.copyLink, onSelect: () => void navigator.clipboard.writeText(`${location.origin}/tasks/${task.id}`).then(() => toast.show(t.common.copied)) },
       {
         icon: CopySimple, label: t.tasks.duplicate,
         onSelect: () => {
@@ -62,5 +63,5 @@ export function useTaskMenu(task: Task, { onDeleted }: { onDeleted?: () => void 
       open && { icon: MinusCircle, label: t.tasks.drop, onSelect: () => drop.mutate({ id: task.id, forGood: true }) },
       { icon: Trash, label: t.common.delete, danger: true, onSelect: () => { remove.mutate([task.id]); onDeleted?.() } },
     ]
-  }, [task, t, today, courses, projects, update, drop, remove, create, toggle, focus, onDeleted])
+  }, [task, t, today, courses, projects, update, drop, remove, create, toggle, focus, focusable, onDeleted])
 }

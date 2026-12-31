@@ -20,6 +20,16 @@ gets a certificate. Then create your account at once: until the first one exists
 
 ORBIT itself listens on this machine only. That matters, because ports that Docker publishes are not covered by `ufw`.
 
+## Locked out
+
+Somebody who uses two-step sign-in and has lost both the phone and the recovery codes gets in again after
+
+```
+docker compose exec orbit python -m orbit.unlock you@example.com
+```
+
+It switches the second step off, the password stays.
+
 ## Backups
 
 A backup is a folder with the database, the uploaded files with the keys, and `.env`. It holds everything, so keep it private, and keep a

@@ -55,7 +55,7 @@ export default function WelcomeBack() {
                 const choice = choices[task.id] ?? { action: 'keep' as Action, due: null }
                 const set = (patch: Partial<Decision>) => setChoices({ ...choices, [task.id]: { ...choice, ...patch } })
                 return (
-                  <div key={task.id} data-hue={contextOf(task)?.hue} className="flex min-h-14 items-center gap-3 border-b border-line py-2 last:border-0 max-sm:flex-wrap">
+                  <div key={task.id} data-task={task.id} data-hue={contextOf(task)?.hue} className="flex min-h-14 items-center gap-3 border-b border-line py-2 last:border-0 max-sm:flex-wrap">
                     <span className="size-2 shrink-0 self-start mt-1.75 rounded-full bg-(--hue,var(--ink-4))" />
                     <div className="min-w-0 flex-1 max-sm:basis-[80%]">
                       <button type="button" onClick={() => show(task.id)} className={cx('line-clamp-2 text-left transition-colors', choice.action !== 'keep' && 'text-ink-3')}>{task.title}</button>

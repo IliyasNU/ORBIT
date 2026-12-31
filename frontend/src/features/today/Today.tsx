@@ -12,7 +12,8 @@ import { Page, PageTitle, Section } from '@/app/Page'
 import { refresh } from '@/app/query'
 import { savePrefs, useContextOf, useMe, usePrefs } from '@/app/session'
 import { NotificationBell } from '@/features/notifications/Bell'
-import { splitTitle } from '@/features/plan/model'
+import { ItemMenu } from '@/features/plan/ItemMenu'
+import { buildItems, eventItem, eventKey, splitTitle } from '@/features/plan/model'
 import { InlineCapture } from '@/features/tasks/Capture'
 import { TaskList } from '@/features/tasks/TaskList'
 import { useOpenTask } from '@/features/tasks/TaskRow'
@@ -57,10 +58,15 @@ function Loading() {
 function Body({ view }: { view: TodayData }) {
   const t = useT()
   const f = useFormat()
+  const nav = useNavigate()
   const prefs = usePrefs()
   const contextOf = useContextOf()
   const { show } = useOpenTask()
   const today = useToday()
+  const items = useMemo(() => {
+    const hue = (x: Parameters<typeof contextOf>[0] & { color?: string | null }) => contextOf(x)?.hue ?? x.color ?? 'slate'
+    return [...buildItems(view.events, view.blocks, null, hue, contextOf), ...view.events.filter((e) => e.all_day).map((e) => eventItem(e, hue))]
+  }, [view.events, view.blocks, contextOf])
   const rows = useMemo(() => entries(view.events, view.blocks), [view.events, view.blocks])
   const allDay = view.events.filter((e) => e.all_day)
   const classes = view.events.filter((e) => e.kind === 'class').length
@@ -73,7 +79,7 @@ function Body({ view }: { view: TodayData }) {
   const dueNext = view.due.filter((x) => x.due_date !== view.day)
 
   return (
-    <>
+    <ItemMenu items={items} onOpen={(i) => nav(`/plan?date=${isoDay(i.start)}&event=${i.event?.id ?? ''}`)}>
       <p className="mt-0.5 min-h-5 text-ink-2">{facts.join(' · ')}</p>
       <div className="mt-5">
         <DayArc
@@ -89,7 +95,7 @@ function Body({ view }: { view: TodayData }) {
       {/* The width of the page decides, not that of the window: the assistant may stand next to it. */}
       <div className="@container mt-6"><div className="grid gap-x-12 @[660px]:grid-cols-[minmax(0,1fr)_292px]">
         <div className="@container min-w-0">
-          <Section title={t.today.schedule} className="mt-0!" action={allDay.length > 0 && <span className="truncate text-sm text-ink-2">{allDay.map((e) => e.title).join(', ')}</span>}>
+          <Section title={t.today.schedule} className="mt-0!" action={allDay.length > 0 && <span className="truncate text-sm text-ink-2">{allDay.map((e, i) => <span key={e.id + e.occurrence} data-item={eventKey(e)}>{i > 0 && ', '}{e.title}</span>)}</span>}>
             {rows.length ? <Agenda rows={rows} /> : (
               <div className="py-2"><p className="font-medium">{t.today.freeDay}</p><p className="text-ink-2">{t.today.freeDayText}</p></div>
             )}
@@ -109,7 +115,7 @@ function Body({ view }: { view: TodayData }) {
           {view.done.length > 0 && <DoneToday tasks={view.done} />}
         </div>
       </div></div>
-    </>
+    </ItemMenu>
   )
 }
 
@@ -133,7 +139,7 @@ function Tomorrow({ after }: { after: ReturnType<typeof entries> }) {
           const context = contextOf(item)
           const [title, detail] = e.type === 'event' ? splitTitle(item.title, context) : [item.title]
           return (
-            <li key={`${e.type}${item.id}${+e.start}`} data-hue={context?.hue ?? item.color ?? 'slate'} className="flex min-h-9 items-center gap-3">
+            <li key={`${e.type}${item.id}${+e.start}`} data-task={item.task_id ?? undefined} data-hue={context?.hue ?? item.color ?? 'slate'} className="flex min-h-9 items-center gap-3">
               <span className="w-23 shrink-0 text-sm text-ink-3 tabular-nums">{f.time(e.start)}</span>
               <span className={cx('h-5 w-0.75 shrink-0 rounded-full', e.type === 'event' ? 'bg-hue' : 'shadow-[inset_0_0_0_1px_var(--hue)]')} />
               <span className="min-w-0 truncate text-ink-2">{title}</span>
@@ -208,7 +214,7 @@ function Decide({ tasks }: { tasks: Task[] }) {
     <Section title={t.today.decide(tasks.length)} action={tasks.length > 3 && <Button size="sm" variant="ghost" onClick={() => bulk.mutate({ ids: tasks.map((x) => x.id), patch: { due_date: isoDay(today) } })}>{`${t.today.reschedule}: ${t.dates.today.toLowerCase()}`}</Button>}>
       <p className="-mt-1 mb-1 text-sm text-ink-3">{t.today.decideText}</p>
       {tasks.map((x) => (
-        <div key={x.id} data-hue={contextOf(x)?.hue} className="group/row -mx-2 flex min-h-11 items-center gap-x-3 gap-y-1 rounded-lg px-2 hover:bg-hover @max-[520px]:flex-wrap @max-[520px]:py-2">
+        <div key={x.id} data-task={x.id} data-hue={contextOf(x)?.hue} className="group/row -mx-2 flex min-h-11 items-center gap-x-3 gap-y-1 rounded-lg px-2 hover:bg-hover @max-[520px]:flex-wrap @max-[520px]:py-2">
           <button type="button" onClick={() => show(x.id)} className="tap flex min-w-0 flex-1 items-center gap-2 text-left @max-[520px]:basis-full">
             <span className="size-1.5 shrink-0 rounded-full bg-(--hue,var(--ink-4))" /><span className="truncate">{x.title}</span><span className="shrink-0 text-sm text-ink-3">{f.relativeDay(x.due_date!).toLowerCase()}</span>
           </button>

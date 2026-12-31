@@ -145,7 +145,7 @@ function DoneRow({ task, context }: { task: Task; context?: Context }) {
   const toggle = useToggleTask()
   const { open, show } = useOpenTask()
   return (
-    <div className={cx('-mx-2 flex min-h-9 items-center gap-3 rounded-lg px-2 transition-colors hover:bg-hover touch:min-h-11', open === task.id && 'bg-active')}>
+    <div data-task={task.id} className={cx('-mx-2 flex min-h-9 items-center gap-3 rounded-lg px-2 transition-colors hover:bg-hover touch:min-h-11', open === task.id && 'bg-active')}>
       <TaskCheck done={task.status === 'done'} label={task.title} onChange={(d) => toggle(task, d)} />
       <button type="button" onClick={() => show(task.id)} className="min-w-0 flex-1 self-stretch truncate rounded-md text-left">{task.title}</button>
       {context && <span className="flex max-w-28 shrink-0 items-center gap-1.5 text-sm text-ink-3 @2xl:hidden"><span className="size-1.5 shrink-0 rounded-full bg-hue" /><span className="truncate">{context.short}</span></span>}
@@ -206,7 +206,7 @@ function Carried({ tasks, optional }: { tasks: Task[]; optional: boolean }) {
         {!rows.length && <motion.p key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-1.5 text-ink-3">{r.nothingCarried}</motion.p>}
         {rows.map((x) => (
           <motion.div key={x.id} {...row} className="overflow-y-clip">
-            <div data-hue={contextOf(x)?.hue} className="-mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-hover max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-2">
+            <div data-task={x.id} data-hue={contextOf(x)?.hue} className="-mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-hover max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-2">
               <button type="button" onClick={() => show(x.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left max-sm:basis-full">
                 <span className="mx-1.25 size-2 shrink-0 rounded-full bg-(--hue,var(--ink-4))" /><span className="line-clamp-2 min-w-0" title={x.title}>{x.title}</span><span className="shrink-0 text-sm text-ink-3 tabular-nums">{f.dayShort(x.due_date!)}</span>
               </button>

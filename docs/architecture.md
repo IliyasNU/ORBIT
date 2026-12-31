@@ -93,6 +93,10 @@ its connection back after a minute in the background, and after any gap loads ev
 
 ## Security
 
+A second step of signing in is optional (`accounts/two_factor.py`): codes of an authenticator app or recovery codes, each of which works
+once. The secret is encrypted, of the recovery codes only hashes are kept, and it is on only after the app has shown a first code.
+Signing in answers `code_needed` when the password was right, and the same request is sent again with `code`.
+
 Sessions are opaque tokens in an HttpOnly, SameSite=Lax cookie, stored hashed; passwords use Argon2. Writes are accepted
 only from the same origin. A strict CSP forbids inline scripts. Uploads are typed by content, served as downloads or
 from a small allow-list in a sandbox. Addresses given by users (calendars, AI endpoints, push) may not lead into the

@@ -9,6 +9,7 @@ import { prefetchWeek } from '@/api/planner'
 import { useNotifications } from '@/features/notifications/Bell'
 import { CaptureDialog } from '@/features/tasks/Capture'
 import { FocusPill } from '@/features/today/FocusPill'
+import { TaskArea } from '@/features/tasks/TaskArea'
 import { TaskPanel } from '@/features/tasks/TaskPanel'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
@@ -81,9 +82,11 @@ export function Shell() {
         </AnimatePresence>
       )}
       <div className={cx('relative flex min-w-0 flex-1', compact && 'pb-[calc(56px+env(safe-area-inset-bottom))]')}>
-        <Outlet />
-        <Offline />
-        <FocusPill />
+        <TaskArea>
+          <Outlet />
+          <Offline />
+          <FocusPill />
+        </TaskArea>
       </div>
       {taskId ? <TaskPanel key={taskId} id={taskId} /> : assistant && <Suspense><AssistantPanel /></Suspense>}
       {compact && <Tabs />}

@@ -10,10 +10,10 @@ from sqlalchemy import delete, select
 
 from orbit.core.config import settings
 from orbit.core.deps import COOKIE, Auth, Db, Me
-from orbit.core.errors import NotFound, OrbitError
+from orbit.core.errors import Conflict, NotFound, OrbitError
 from orbit.core.security import RateLimiter, encrypt, hash_password, new_token, verify_password
 
-from . import service
+from . import service, two_factor
 from .models import LoginSession, User
 from .preferences import Preferences
 
@@ -21,6 +21,8 @@ router = APIRouter(prefix="/api", tags=["accounts"])
 _by_ip = RateLimiter(limit=30, window_s=300)
 # Counted for the account and the address together, so that a stranger who guesses cannot lock out the owner.
 _by_email = RateLimiter(limit=8, window_s=300)
+# Six digits can be guessed from many addresses at once, so these are counted for the account. Only who knows the password gets here.
+_by_code = RateLimiter(limit=10, window_s=900)
 
 
 # Self-hosted instances often use local domains, which strict validators reject.
@@ -35,6 +37,8 @@ class SetupState(BaseModel):
 class Credentials(BaseModel):
     email: Email
     password: str = Field(min_length=1, max_length=200)
+    # The second step, for accounts that ask for it: the answer to the error `code_needed`.
+    code: str | None = Field(None, max_length=40)
 
 
 class Registration(BaseModel):
@@ -51,6 +55,8 @@ class UserOut(BaseModel):
     name: str
     preferences: Preferences
     has_llm_key: bool
+    two_factor: bool
+    recovery_codes_left: int
     away_since: datetime | None
     created_at: datetime
 
@@ -64,6 +70,27 @@ class ProfilePatch(BaseModel):
 class PasswordChange(BaseModel):
     current: str
     new: str = Field(min_length=8, max_length=200)
+
+
+class PasswordCheck(BaseModel):
+    password: str = Field(max_length=200)
+
+
+class TwoFactorSecret(BaseModel):
+    secret: str
+    uri: str
+
+
+class TwoFactorCode(BaseModel):
+    code: str = Field(max_length=40)
+
+
+class TwoFactorEnd(PasswordCheck, TwoFactorCode):
+    pass
+
+
+class RecoveryCodes(BaseModel):
+    codes: list[str]
 
 
 class SessionOut(BaseModel):
@@ -81,6 +108,8 @@ def user_out(user: User) -> UserOut:
         name=user.name,
         preferences=service.prefs(user),
         has_llm_key=bool(user.llm_api_key_enc),
+        two_factor=user.totp_since is not None,
+        recovery_codes_left=len(user.recovery_codes),
         away_since=user.away_since,
         created_at=user.created_at,
     )
@@ -133,6 +162,13 @@ def login(body: Credentials, request: Request, response: Response, db: Db) -> Us
     _by_ip.check(f"login:{_ip(request)}")
     _by_email.check(key)
     user = service.authenticate(db, body.email, body.password)
+    if user.totp_since:
+        if not body.code:
+            raise OrbitError("code_needed", status=401)
+        _by_code.check(str(user.id))
+        if not two_factor.check(db, user, body.code):
+            raise OrbitError("bad_code", status=401)
+        _by_code.reset(str(user.id))
     _by_email.reset(key)
     token = service.start_session(db, user, request.headers.get("user-agent", ""))
     db.commit()
@@ -179,11 +215,47 @@ def patch_preferences(body: dict[str, Any], user: Me, db: Db) -> Preferences:
 @router.post("/me/password", status_code=204)
 def change_password(body: PasswordChange, auth: Auth, db: Db) -> None:
     user, session = auth
-    _by_email.check(f"pw:{user.id}")
-    if not verify_password(body.current, user.password_hash):
-        raise OrbitError("bad_credentials", status=400)
+    _confirm_password(user, body.current)
     user.password_hash = hash_password(body.new)
     db.execute(delete(LoginSession).where(LoginSession.user_id == user.id, LoginSession.id != session.id))
+    db.commit()
+
+
+def _confirm_password(user: User, password: str) -> None:
+    _by_email.check(f"pw:{user.id}")
+    if not verify_password(password, user.password_hash):
+        raise OrbitError("bad_credentials", status=400)
+
+
+@router.post("/me/two-factor")
+def begin_two_factor(body: PasswordCheck, user: Me, db: Db) -> TwoFactorSecret:
+    """A secret for the authenticator app. Nothing changes until `confirm` gets a code from it."""
+    _confirm_password(user, body.password)
+    if user.totp_since:
+        raise Conflict("two_factor_on")
+    secret, uri = two_factor.begin(user)
+    db.commit()
+    return TwoFactorSecret(secret=secret, uri=uri)
+
+
+@router.post("/me/two-factor/confirm")
+def confirm_two_factor(body: TwoFactorCode, user: Me, db: Db) -> RecoveryCodes:
+    _by_code.check(str(user.id))
+    codes = two_factor.confirm(db, user, body.code)
+    if codes is None:
+        raise OrbitError("bad_code", status=400)
+    db.commit()
+    return RecoveryCodes(codes=codes)
+
+
+@router.post("/me/two-factor/off", status_code=204)
+def end_two_factor(body: TwoFactorEnd, user: Me, db: Db) -> None:
+    """Takes the password and a code, so that a window left open is not enough."""
+    _confirm_password(user, body.password)
+    _by_code.check(str(user.id))
+    if user.totp_since and not two_factor.check(db, user, body.code):
+        raise OrbitError("bad_code", status=400)
+    two_factor.switch_off(user)
     db.commit()
 
 
@@ -239,9 +311,7 @@ class AccountDeletion(BaseModel):
 
 @router.post("/me/delete", status_code=204)
 def delete_account(body: AccountDeletion, user: Me, response: Response, db: Db) -> None:
-    _by_email.check(f"pw:{user.id}")
-    if not verify_password(body.password, user.password_hash):
-        raise OrbitError("bad_credentials", status=400)
+    _confirm_password(user, body.password)
     from orbit.modules.files.service import purge_user_files
 
     purge_user_files(db, user.id)

@@ -82,7 +82,7 @@ function Work({ task }: { task: Task }) {
   const { show } = useOpenTask()
   const update = useUpdateTask()
   return (
-    <li className="flex min-h-8 items-center gap-2 pl-3 text-ink-2">
+    <li data-task={task.id} className="flex min-h-8 items-center gap-2 pl-3 text-ink-2">
       <button type="button" onClick={() => show(task.id)} className="min-w-0 flex-1 truncate text-left hover:text-ink" title={task.title}>{task.title}</button>
       <Score task={task} onSave={(p) => update.mutate({ id: task.id, ...p })} />
     </li>

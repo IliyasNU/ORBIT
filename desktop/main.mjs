@@ -260,7 +260,7 @@ async function show(address, page) {
 
 let made = '' // an account made by an attempt that failed later; the next attempt signs in to it
 
-async function connect({ address, create, email, password, bring }) {
+async function connect({ address, create, email, password, code, bring }) {
   if (place().server) throw new Refusal('conflict')
   const there = new Place(session.defaultSession, origin(address), agent(true))
   await there.look()
@@ -268,7 +268,7 @@ async function connect({ address, create, email, password, bring }) {
   // Packed before signing in: cookies do not tell two servers on this computer apart.
   const archive = bring ? await here().pack() : null
   try {
-    if (create && made !== `${there.base} ${email}`) { await there.register(email, password, name, preferences.locale); made = `${there.base} ${email}` } else await there.signIn(email, password)
+    if (create && made !== `${there.base} ${email}`) { await there.register(email, password, name, preferences.locale); made = `${there.base} ${email}` } else await there.signIn(email, password, code)
     // Nobody has used an account without the first setup, so it takes over the settings of this computer as well.
     if (archive) await there.unpack(archive, (await there.me()).preferences.onboarded ? 'merge' : 'replace')
   } catch (error) {

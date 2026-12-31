@@ -28,16 +28,22 @@ export function splitTitle(title: string, course: Named | undefined): [string, s
 
 type HueOf = (x: { course_id?: string | null; project_id?: string | null; color?: string | null }, fallback: string) => string
 
+export const eventKey = (e: EventItem) => `e${e.id}${e.occurrence}`
+export const blockKey = (b: Block) => `b${b.id}`
+
+export function eventItem(event: EventItem, hueOf: HueOf, courseOf: (x: EventItem) => Named | undefined = () => undefined): Item {
+  const [title, detail] = splitTitle(event.title, courseOf(event))
+  return { key: eventKey(event), type: 'event', title, detail, start: new Date(event.start_at), end: new Date(event.end_at), hue: hueOf(event, 'slate'), movable: !event.readonly && !event.task_id, event }
+}
+
 export function buildItems(events: EventItem[], blocks: Block[], proposal: Proposal | null | undefined, hueOf: HueOf, courseOf: (x: EventItem) => Named | undefined = () => undefined): Item[] {
-  const out: Item[] = events.filter((e) => !e.all_day).map((event) => ({
-    key: `e${event.id}${event.occurrence}`, type: 'event', title: splitTitle(event.title, courseOf(event))[0], detail: splitTitle(event.title, courseOf(event))[1], start: new Date(event.start_at), end: new Date(event.end_at), hue: hueOf(event, 'slate'), movable: !event.readonly && !event.task_id, event,
-  }))
+  const out: Item[] = events.filter((e) => !e.all_day).map((event) => eventItem(event, hueOf, courseOf))
   const now = new Date()
   // While a proposal is open, it replaces the movable part of the plan inside its period.
   const replaced = (b: Block) => !!proposal && b.status === 'planned' && !b.pinned && new Date(b.start_at) > now && b.start_at.slice(0, 10) >= proposal.start_date
   for (const block of blocks) {
     if (block.status === 'missed' || replaced(block)) continue
-    out.push({ key: `b${block.id}`, type: 'block', title: block.title, start: new Date(block.start_at), end: new Date(block.end_at), hue: hueOf(block, block.color ?? 'slate'), movable: block.status === 'planned', block })
+    out.push({ key: blockKey(block), type: 'block', title: block.title, start: new Date(block.start_at), end: new Date(block.end_at), hue: hueOf(block, block.color ?? 'slate'), movable: block.status === 'planned', block })
   }
   for (const draft of proposal?.blocks ?? []) {
     out.push({ key: `d${draft.key}`, type: 'draft', title: draft.title, start: new Date(draft.start_at), end: new Date(draft.end_at), hue: hueOf(draft, draft.color ?? 'slate'), movable: true, draft })

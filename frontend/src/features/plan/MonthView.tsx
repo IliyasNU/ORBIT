@@ -7,6 +7,7 @@ import { isoDay, useFormat } from '@/lib/format'
 import { useToday } from '@/lib/now'
 import { useCompact } from '@/ui'
 import { weeksOf } from './layout'
+import { eventKey } from './model'
 
 const FIT = 4
 
@@ -29,8 +30,8 @@ export function MonthView({ first, month, events, tasks, onDay, onTask }: { firs
           const key = isoDay(d)
           const rows = [
             ...events.filter((e) => !(e.recurring && e.kind === 'class') && isoDay(new Date(e.start_at)) <= key && isoDay(new Date(+new Date(e.end_at) - 1)) >= key)
-              .map((e) => ({ id: e.id + e.occurrence, title: e.title, hue: contextOf(e)?.hue ?? e.color ?? 'slate', time: e.all_day ? '' : f.time(e.start_at), task: e.task_id, event: e.id as string | undefined, solid: true })),
-            ...tasks.filter((x) => x.due_date === key && !events.some((e) => e.task_id === x.id)).map((x) => ({ id: x.id, title: x.title, hue: contextOf(x)?.hue ?? 'slate', time: x.due_time?.slice(0, 5) ?? '', task: x.id as string | null | undefined, event: undefined, solid: false })),
+              .map((e) => ({ key: eventKey(e) as string | undefined, id: e.id + e.occurrence, title: e.title, hue: contextOf(e)?.hue ?? e.color ?? 'slate', time: e.all_day ? '' : f.time(e.start_at), task: e.task_id, event: e.id as string | undefined, solid: true })),
+            ...tasks.filter((x) => x.due_date === key && !events.some((e) => e.task_id === x.id)).map((x) => ({ key: undefined, id: x.id, title: x.title, hue: contextOf(x)?.hue ?? 'slate', time: x.due_time?.slice(0, 5) ?? '', task: x.id as string | null | undefined, event: undefined, solid: false })),
           ]
           const inside = isSameMonth(d, month)
           return (
@@ -42,7 +43,7 @@ export function MonthView({ first, month, events, tasks, onDay, onTask }: { firs
                 <>
                   {rows.slice(0, rows.length > FIT ? FIT - 1 : FIT).map((r) => (
                     <button
-                      key={r.id} type="button" data-hue={r.hue} title={r.title} onClick={(e) => { e.stopPropagation(); if (r.task) onTask(r.task); else onDay(d, r.event) }}
+                      key={r.id} type="button" data-hue={r.hue} data-item={r.key} data-task={r.key ? undefined : r.task} title={r.title} onClick={(e) => { e.stopPropagation(); if (r.task) onTask(r.task); else onDay(d, r.event) }}
                       className={cx('mb-0.5 flex h-5 w-full min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-left text-xs', r.solid ? 'bg-hue-soft text-hue-ink' : 'text-ink-2 hover:text-ink')}
                     >
                       {!r.solid && <span className="size-1.5 shrink-0 rounded-full bg-hue" />}

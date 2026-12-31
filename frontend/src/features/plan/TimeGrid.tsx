@@ -11,7 +11,7 @@ import { atMinute, clamp, HOUR, layout, PX, snap } from './layout'
 import type { Item } from './model'
 
 type Drag = { key: string; mode: 'move' | 'resize' | 'create' | 'drop'; day: number; from: number; to: number; title: string; hue: string; moved: boolean; item?: Item; task?: Task }
-export type GridHandle = { startTaskDrag: (task: Task, hue: string, e: React.PointerEvent) => void }
+export type GridHandle = { startTaskDrag: (task: Task, hue: string, e: React.PointerEvent) => void; slotAt: (x: number, y: number) => Slot }
 export type Slot = { start: Date; end: Date }
 
 const GUTTER = 52
@@ -42,7 +42,8 @@ export function TimeGrid({
 
   /** One pointer gesture for moving, resizing, creating and dropping. Touch needs a short hold so that scrolling still works. */
   const begin = (e: React.PointerEvent, make: (at: { day: number; min: number }) => Omit<Drag, 'moved'>, update: (d: Drag, at: { day: number; min: number }) => Drag, done: (d: Drag) => void) => {
-    if (e.button !== 0) return
+    // On a Mac, a click with Ctrl is the one that opens the menu.
+    if (e.button !== 0 || e.ctrlKey) return
     const start = { x: e.clientX, y: e.clientY }
     const touch = e.pointerType !== 'mouse'
     let active = false
@@ -135,6 +136,11 @@ export function TimeGrid({
       (d) => onCreate({ start: atMinute(first, d.day, d.from), end: atMinute(first, d.day, d.to) }, el))
   }
   useImperativeHandle(ref, () => ({
+    slotAt(x, y) {
+      const at = locate(x, y)
+      const from = clamp(snap(at.min - 7), 0, 1380)
+      return { start: atMinute(first, at.day, from), end: atMinute(first, at.day, from + 60) }
+    },
     startTaskDrag(task, hue, e) {
       const size = clamp(task.expected_min - task.spent_min - (task.planned_min ?? 0), 30, 90)
       begin(e,
@@ -185,7 +191,7 @@ export function TimeGrid({
             ))}
             {today >= 0 && today < days && <span className="absolute right-2.5 -translate-y-1/2 text-xs font-medium text-sun-ink tabular-nums" style={{ top: nowMin * PX }}>{f.time(now)}</span>}
           </div>
-          <div ref={plane} className="relative min-w-0 flex-1" onPointerDown={createAt}>
+          <div ref={plane} data-ground className="relative min-w-0 flex-1" onPointerDown={createAt}>
             <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: `repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px ${HOUR}px)` }} />
             {Array.from({ length: days }, (_, i) => i > 0 && <div key={i} className="pointer-events-none absolute inset-y-0 w-px bg-line" style={{ left: `${i * cell}%` }} />)}
 

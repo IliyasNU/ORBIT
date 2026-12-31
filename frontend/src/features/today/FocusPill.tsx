@@ -38,7 +38,7 @@ export function FocusPill() {
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring}
           className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 max-md:bottom-[calc(68px+env(safe-area-inset-bottom))]"
         >
-          <div data-hue={contextOf(task)?.hue} className="pointer-events-auto flex h-12 max-w-full items-center gap-3 rounded-full bg-raised pl-4.5 pr-1.5 shadow-pop">
+          <div data-task={task.id} data-hue={contextOf(task)?.hue} className="pointer-events-auto flex h-12 max-w-full items-center gap-3 rounded-full bg-raised pl-4.5 pr-1.5 shadow-pop">
             <span className="size-2 shrink-0 animate-[pulse-soft_2.4s_ease-in-out_infinite] rounded-full bg-sun" />
             <Elapsed since={entry.started_at} limit={focus.block ? (+new Date(focus.block.end_at) - +new Date(focus.block.start_at)) / 60000 : task.expected_min - task.spent_min} />
             <button type="button" onClick={() => show(task.id)} className="min-w-0 max-w-70 truncate rounded-md px-1 text-left text-ink-2 hover:text-ink">{task.title}</button>

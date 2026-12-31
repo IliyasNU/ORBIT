@@ -6,7 +6,7 @@ import { useToggleTask } from '@/api/tasks'
 import type { Block, EventItem } from '@/api/types'
 import { useContextOf } from '@/app/session'
 import { useRunning } from './FocusPill'
-import { splitTitle } from '@/features/plan/model'
+import { blockKey, eventKey, splitTitle } from '@/features/plan/model'
 import { useOpenTask } from '@/features/tasks/TaskRow'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
@@ -85,7 +85,7 @@ function AgendaRow({ entry: e, now, next }: { entry: Entry; now: Date; next: boo
 
   return (
     <div
-      data-hue={hue} onClick={() => (taskId ? show(taskId) : nav(`/plan?date=${isoDay(e.start)}${e.type === 'event' ? `&event=${e.event.id}` : ''}`))}
+      data-item={e.type === 'event' ? eventKey(e.event) : blockKey(e.block)} data-hue={hue} onClick={() => (taskId ? show(taskId) : nav(`/plan?date=${isoDay(e.start)}${e.type === 'event' ? `&event=${e.event.id}` : ''}`))}
       className={cx('group/row relative -mx-2 flex min-h-13 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-hover', over && e.type === 'event' && 'text-ink-3')}
     >
       <span className={cx('w-23 shrink-0 text-sm tabular-nums', current ? 'font-medium text-sun-ink' : 'text-ink-3')}>{f.range(e.start, e.end)}</span>

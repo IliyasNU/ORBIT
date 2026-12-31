@@ -15,6 +15,9 @@ export default function Auth() {
   const { data: setup } = useQuery({ queryKey: ['setup'], queryFn: () => data(http.GET('/api/setup')) })
   const [mode, setMode] = useState<'in' | 'up' | null>(null)
   const [form, setForm] = useState({ email: '', password: '', name: '' })
+  // The account asks for its second step: the password was right, a code is missing.
+  const [step, setStep] = useState<'app' | 'recovery' | null>(null)
+  const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const up = (mode ?? (setup?.first_run ? 'up' : 'in')) === 'up'
@@ -28,14 +31,39 @@ export default function Auth() {
     try {
       const { email, password, name } = form
       if (up) await data(http.POST('/api/auth/register', { body: { email, password, name, locale, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }))
-      else await data(http.POST('/api/auth/login', { body: { email, password } }))
+      else await data(http.POST('/api/auth/login', { body: { email, password, code: step && code } }))
       queryClient.setQueryData(keys.open, await openApp())
       nav(up ? '/welcome' : '/', { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? errorText(err) : t.errors.unknown)
+      if (err instanceof ApiError && err.code === 'code_needed') { setStep('app'); setError(null) }
+      else setError(err instanceof ApiError ? errorText(err) : t.errors.unknown)
     } finally {
       setBusy(false)
     }
+  }
+
+  if (step) {
+    const label = step === 'app' ? t.auth.code : t.auth.recovery
+    const go = (to: 'app' | 'recovery' | null) => { setStep(to); setCode(''); setError(null) }
+    return (
+      <div className="grid min-h-dvh place-items-center bg-canvas px-6 [--logo-gap:var(--canvas)]">
+        <form onSubmit={submit} className="page-in w-full max-w-80">
+          <Logo size={34} />
+          <h1 className="mt-6 text-title">{t.auth.codeTitle}</h1>
+          <p className="mt-1 text-ink-2">{step === 'app' ? t.auth.codeText : t.auth.recoveryText}</p>
+          <div className="mt-7 flex flex-col gap-4">
+            <Field label={label} error={error}>
+              <Input key={step} autoFocus required autoComplete="one-time-code" inputMode={step === 'app' ? 'numeric' : 'text'} autoCapitalize="none" spellCheck={false} aria-label={label} aria-invalid={!!error} className="h-10" value={code} onChange={(e) => { setCode(e.target.value); setError(null) }} />
+            </Field>
+            <Button type="submit" variant="primary" size="lg" busy={busy}>{t.auth.signIn}</Button>
+          </div>
+          <div className="mt-5 flex items-center justify-between text-sm text-ink-3">
+            <button type="button" className="hover:text-ink" onClick={() => go(null)}>{t.common.back}</button>
+            <button type="button" className="hover:text-ink" onClick={() => go(step === 'app' ? 'recovery' : 'app')}>{step === 'app' ? t.auth.useRecovery : t.auth.useApp}</button>
+          </div>
+        </form>
+      </div>
+    )
   }
 
   return (

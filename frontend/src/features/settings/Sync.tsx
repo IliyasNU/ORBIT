@@ -71,20 +71,24 @@ function ConnectDialog({ program, brought, onClose }: { program: Program; brough
   const [create, setCreate] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
   const [bring, setBring] = useState(true)
   const say = (error: Error | null) => error && ((t.errors as Record<string, string>)[error.message] ?? t.errors.unknown)
   const look = useMutation({
     meta: { quiet: true }, mutationFn: () => done(program.look(address)),
     onSuccess: (found) => { setServer(found); setCreate(found.first_run); setBring(found.address !== brought) },
   })
-  const connect = useMutation({ meta: { quiet: true }, mutationFn: () => done(program.connect({ address: server!.address, create, email: email.trim(), password, bring })) })
+  const connect = useMutation({ meta: { quiet: true }, mutationFn: () => done(program.connect({ address: server!.address, create, email: email.trim(), password, ...(code && { code }), bring })), onError: (e) => { if (e.message === 'code_needed') setAsked(true) } })
+  // The account has a second step: its code is asked for once the password was right.
+  const [asked, setAsked] = useState(false)
+  const coded = asked && !create
   const busy = look.isPending || connect.isPending || connect.isSuccess
-  const ready = server ? /^\S+@\S+$/.test(email.trim()) && password.length >= (create ? 8 : 1) : !!address.trim()
+  const ready = server ? /^\S+@\S+$/.test(email.trim()) && password.length >= (create ? 8 : 1) && (!coded || code.trim().length >= 6) : !!address.trim()
   const submit = (e: FormEvent) => { e.preventDefault(); if (ready && !busy) (server ? connect : look).mutate() }
   return (
     <Dialog
       open size="sm" title={server ? (create ? t.auth.signUp : t.auth.signIn) : s.connect} description={server ? server.address.replace(/^https:\/\//, '') : s.connectText} onOpenChange={(o) => !o && !busy && onClose()}
-      footer={<><Button variant="ghost" disabled={busy} onClick={server ? () => { setServer(null); connect.reset() } : onClose}>{server ? t.common.back : t.common.cancel}</Button><Button variant="primary" type="submit" form="connect" busy={busy} disabled={!ready}>{server ? s.connect : t.common.next}</Button></>}
+      footer={<><Button variant="ghost" disabled={busy} onClick={server ? () => { setServer(null); setAsked(false); setCode(''); connect.reset() } : onClose}>{server ? t.common.back : t.common.cancel}</Button><Button variant="primary" type="submit" form="connect" busy={busy} disabled={!ready}>{server ? s.connect : t.common.next}</Button></>}
     >
       <form id="connect" className="flex flex-col gap-4" onSubmit={submit}>
         {!server ? (
@@ -93,7 +97,8 @@ function ConnectDialog({ program, brought, onClose }: { program: Program; brough
           <>
             {create && server.first_run && <p className="text-ink-2">{t.auth.firstRunText}</p>}
             <Field label={t.auth.email}><Input autoFocus type="email" autoComplete="email" aria-label={t.auth.email} value={email} onChange={(e) => { setEmail(e.target.value); connect.reset() }} /></Field>
-            <Field label={t.auth.password} hint={create ? t.auth.passwordHint : undefined} error={say(connect.error)}><Input type="password" autoComplete={create ? 'new-password' : 'current-password'} aria-label={t.auth.password} value={password} onChange={(e) => { setPassword(e.target.value); connect.reset() }} /></Field>
+            <Field label={t.auth.password} hint={create ? t.auth.passwordHint : undefined} error={coded ? null : say(connect.error)}><Input type="password" autoComplete={create ? 'new-password' : 'current-password'} aria-label={t.auth.password} value={password} onChange={(e) => { setPassword(e.target.value); connect.reset() }} /></Field>
+            {coded && <Field label={t.auth.anyCode} error={connect.error?.message === 'code_needed' ? null : say(connect.error)}><Input autoFocus autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} aria-label={t.auth.anyCode} value={code} onChange={(e) => { setCode(e.target.value); connect.reset() }} /></Field>}
             <Field label={s.data} hint={bring ? (create ? s.bringNew : s.bringHint) : s.leaveHint}><Segmented label={s.data} value={bring ? 'bring' : 'leave'} onChange={(v) => setBring(v === 'bring')} options={[{ value: 'bring', label: s.bring }, { value: 'leave', label: s.leave }]} /></Field>
             {server.signup && !server.first_run && <button type="button" className="self-start text-sm text-ink-3 hover:text-ink" onClick={() => { setCreate(!create); connect.reset() }}>{create ? t.auth.toSignIn : t.auth.toSignUp}</button>}
           </>

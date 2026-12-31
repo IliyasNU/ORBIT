@@ -87,7 +87,7 @@ export function DayArc({ items, day, wake, sleep, onPick }: { items: ArcItem[]; 
             const past = toMin(i.end) <= at
             return (
               <Tooltip key={i.id} side="top" label={<span><span className="font-medium">{i.title}</span><span className="ml-2 opacity-70 tabular-nums">{f.range(i.start, i.end)}</span></span>}>
-                <g data-hue={i.hue ?? 'slate'} onClick={() => onPick?.(i.id)} className={cx('transition-opacity', past && 'opacity-35 hover:opacity-70')}>
+                <g data-item={`${i.kind === 'event' ? 'e' : 'b'}${i.id}`} data-hue={i.hue ?? 'slate'} onClick={() => onPick?.(i.id)} className={cx('transition-opacity', past && 'opacity-35 hover:opacity-70')}>
                   <path d={d} fill="none" stroke="transparent" strokeWidth={26} strokeLinecap="round" />
                   <path d={d} fill="none" stroke="var(--canvas)" strokeWidth={12} strokeLinecap="round" />
                   <path d={d} fill="none" stroke="var(--hue)" strokeWidth={9} strokeLinecap="round" />

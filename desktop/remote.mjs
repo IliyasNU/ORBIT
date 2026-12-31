@@ -39,7 +39,7 @@ export class Place {
     return { address: this.base, first_run, signup }
   }
   async me() { return (await this.call('/api/me')).json() }
-  signIn(email, password) { return this.call('/api/auth/login', { json: { email, password } }) }
+  signIn(email, password, code) { return this.call('/api/auth/login', { json: { email, password, code } }) }
   register(email, password, name, locale) { return this.call('/api/auth/register', { json: { email, password, name, locale, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }) }
   signOut() { return this.call('/api/auth/logout', { method: 'POST' }).catch(() => {}) }
 

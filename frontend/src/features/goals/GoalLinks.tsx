@@ -29,7 +29,7 @@ export function GoalLinks({ goal }: { goal: Goal }) {
         {links.map((x) => {
           const body: ReactNode = <span className="min-w-0 flex-1 truncate">{x.title}</span>
           return (
-            <li key={x.id} data-hue={x.color ?? undefined} className="group/b relative -mx-2 flex min-h-8 items-center gap-2.5 rounded-md px-2 hover:bg-hover touch:min-h-11">
+            <li key={x.id} data-task={x.type === 'task' ? x.id : undefined} data-hue={x.color ?? undefined} className="group/b relative -mx-2 flex min-h-8 items-center gap-2.5 rounded-md px-2 hover:bg-hover touch:min-h-11">
               {x.type === 'task' ? <TaskCheck size={16} done={x.detail_done > 0} label={x.title} onChange={(d) => toggle(x, d)} /> : <OrbitRing size={16} value={x.progress ?? null} />}
               {x.type === 'task'
                 ? <button type="button" onClick={() => show(x.id)} className="flex min-w-0 flex-1 self-stretch items-center text-left hover:underline">{body}</button>

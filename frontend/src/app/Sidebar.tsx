@@ -1,19 +1,16 @@
 import {
-  CalendarDots, CaretRight, ChartLineUp, CheckCircle, GearSix, GraduationCap, Heart, type Icon, Kanban, MagnifyingGlass, MapTrifold, Moon, Plus, SidebarSimple,
+  CalendarDots, CaretDown, CaretRight, ChartLineUp, CheckCircle, GearSix, GraduationCap, Heart, type Icon, Kanban, MagnifyingGlass, MapTrifold, Moon, Plus, SidebarSimple,
   SignOut, Sparkle, SunHorizon, Target, UploadSimple,
 } from '@phosphor-icons/react'
 import { type ReactNode, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
-import { data, http } from '@/api/client'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { isLocal } from '@/lib/desktop'
-import { network } from '@/lib/network'
 import { Glyph, IconButton, Kbd, Logo, Menu, type MenuEntry, OrbitRing } from '@/ui'
 import { PageTree } from '@/features/pages/PageTree'
 import { NotificationBell } from '@/features/notifications/Bell'
-import { queryClient } from './query'
-import { savePrefs, useCourses, useMe, usePrefs, useProjects } from './session'
+import { savePrefs, signOut, useCourses, useMe, usePrefs, useProjects } from './session'
 import { ui } from './ui-state'
 
 const itemStyle =
@@ -169,13 +166,14 @@ function AccountMenu() {
     { icon: GearSix, label: t.nav.settings, onSelect: () => nav('/settings') },
     { label: t.nav.help, icon: Target, shortcut: '?', onSelect: () => ui().set({ shortcuts: true }) },
     !isLocal && { type: 'separator' },
-    !isLocal && { icon: SignOut, label: t.nav.signOut, onSelect: () => void data(http.POST('/api/auth/logout')).then(() => { network.forget(); queryClient.clear(); location.assign('/login') }) },
+    !isLocal && { icon: SignOut, label: t.nav.signOut, onSelect: () => void signOut() },
   ]
   return (
     <Menu items={items} align="start">
       <button type="button" className="flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 hover:bg-hover aria-expanded:bg-active">
         <Logo size={20} />
         <span className="truncate text-section">{me?.name?.split(' ')[0] || 'ORBIT'}</span>
+        <CaretDown size={11} weight="bold" className="shrink-0 text-ink-4" />
       </button>
     </Menu>
   )

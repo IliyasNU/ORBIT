@@ -4,6 +4,8 @@ import { data, http } from '@/api/client'
 import { keys } from '@/api/keys'
 import type { Area, Course, OpenOut, Preferences, Project, Term, User } from '@/api/types'
 import { useLocaleStore } from '@/i18n'
+import { network } from '@/lib/network'
+import { toast } from '@/ui/Feedback'
 import { queryClient, refresh } from './query'
 import { applyTheme } from './theme'
 
@@ -21,6 +23,10 @@ export async function openApp(): Promise<OpenOut> {
   show(out.user.preferences)
   return out
 }
+
+/** Ends the session on the server and takes everything of the account off this device. */
+export const signOut = () =>
+  data(http.POST('/api/auth/logout')).then(() => { network.forget(); queryClient.clear(); location.assign('/login') }, toast.error)
 
 /** The account was changed on another device: its settings, the language and the look are taken over here. */
 export async function followMe() {

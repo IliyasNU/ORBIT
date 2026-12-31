@@ -6,7 +6,7 @@ export const isLocal = isDesktop && !navigator.userAgent.includes('ORBIT-Desktop
 
 export type Server = { address: string; first_run: boolean; signup: boolean }
 export type Answer<T = object> = (T & { error?: undefined }) | { error: string }
-export type Connect = { address: string; create: boolean; email: string; password: string; bring: boolean }
+export type Connect = { address: string; create: boolean; email: string; password: string; code?: string; bring: boolean }
 
 /** What the program does for its interface (desktop/bridge.cjs). Missing in a browser and in programs before 1.1. */
 export type Program = {

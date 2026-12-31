@@ -8,6 +8,13 @@ export const settings: Pick<Dictionary, 'settings'> = {
       name: 'Name', email: 'Email', language: 'Language', theme: 'Theme', timezone: 'Time zone', weekStart: 'Week starts on', monday: 'Monday', sunday: 'Sunday', password: 'Password', changePassword: 'Change password', current: 'Current password', next: 'New password', passwordChanged: 'Password changed, other devices were signed out',
       sessions: 'Signed in on', thisDevice: 'this device', endSession: 'End', lastUsed: (d) => `last used ${d}`,
     },
+    twoFactor: {
+      title: 'Two-step sign-in', hint: 'Asks for a code from your phone besides the password', left: (x) => (x ? `On. ${n(x, 'recovery code')} left` : 'On. No recovery codes left: turn it off and on again to get new ones'), turnOn: 'Turn on', turnOff: 'Turn off', isOff: 'The password alone is enough now', wrongPassword: 'Wrong password',
+      about: 'When you sign in, ORBIT will ask for a code from an authenticator app: Google Authenticator, Microsoft Authenticator, 1Password or another one. First confirm that it is you.',
+      scan: 'Add ORBIT to the app', scanText: 'Scan the picture with the authenticator app and enter the code it shows.', manual: 'Or type the key by hand',
+      codes: 'Recovery codes', codesText: 'Two-step sign-in is on. If your phone gets lost, one of these codes lets you in. Save them now: they will not be shown again.', codesSaved: 'I have saved them', download: 'Download as a file',
+      turnOffTitle: 'Turn off two-step sign-in', turnOffText: 'The password alone will be enough to sign in.',
+    },
     rhythm: {
       day: 'Day', wake: 'Wake up', sleep: 'Sleep', windows: 'When it is good to work', windowsHint: 'Drag along a line to add time. Planning never leaves these limits.', copy: 'Use Monday for all weekdays', free: 'day off', total: (a, b) => `Up to ${b} of focused work a week, within ${a} of windows`,
       focus: 'Focused work per day', focusHint: 'ORBIT never plans more, even if there is time', block: 'Comfortable stretch', blockHint: 'Large tasks are split into parts of this length', peak: 'Best time to think', peaks: { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', any: 'Any time' }, removeWindow: 'Remove this stretch',

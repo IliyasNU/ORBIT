@@ -20,7 +20,8 @@ import { Button, IconButton, Menu, Popover, Segmented, toast, useCompact } from 
 import { useOpenTask } from '../tasks/TaskRow'
 import { EventDialog } from './EventDialog'
 import { ItemCard } from './ItemCard'
-import { buildItems, type Item } from './model'
+import { ItemMenu } from './ItemMenu'
+import { buildItems, eventItem, eventKey, type Item } from './model'
 import { MonthView } from './MonthView'
 import { ProposalPanel } from './ProposalPanel'
 import { type Scope, ScopeDialog } from './Scope'
@@ -82,6 +83,7 @@ export default function Plan() {
 
   const hueOf = useCallback((x: { course_id?: string | null; project_id?: string | null; color?: string | null }, fallback: string) => contextOf(x)?.hue ?? x.color ?? fallback, [contextOf])
   const items = useMemo(() => buildItems(events, blocks, draft, hueOf, contextOf), [events, blocks, draft, hueOf, contextOf])
+  const withMenu = useMemo(() => [...items, ...events.filter((e) => e.all_day).map((e) => eventItem(e, hueOf))], [items, events, hueOf])
   const loads = useMemo(() => new Map((draft?.days ?? []).map((d) => [d.day, { focus: d.focus, capacity: d.capacity }])), [draft])
   const dayLoads = useMemo(() => {
     if (draft) return loads
@@ -170,6 +172,11 @@ export default function Plan() {
         {wantedProposal && !draft && <Applied id={wantedProposal} onClose={closeApplied} />}
         {paged && <div className="flex h-10 shrink-0 items-center justify-between pl-4 pr-2"><BarTitle>{f.month(date)}</BarTitle><Pager t={t} short onStep={step} onToday={() => go({ date: today })} /></div>}
         {compact && view === 'day' && <DayStrip date={date} onPick={(d) => go({ date: d })} />}
+        <ItemMenu
+          items={withMenu} proposalId={draft?.id} hold={view === 'month'}
+          onOpen={(item) => { const el = document.querySelector<HTMLElement>(`[data-item="${CSS.escape(item.key)}"]`); if (el) setPicked({ item, el }) }}
+          ground={(x, y) => [{ icon: Plus, label: t.plan.newEvent, onSelect: () => { if (grid.current) setDialog({ slot: grid.current.slotAt(x, y) }) } }]}
+        >
         <div ref={box} className="flex min-h-0 flex-1">
           {view === 'term' ? <TermView onWeek={(d) => go({ view: compact ? 'day' : 'week', date: d })} /> : view === 'month' ? (
             <MonthView first={first} month={date} events={events} tasks={tasks} onDay={(d, event) => go({ view: 'day', date: d, event })} onTask={show} />
@@ -182,6 +189,7 @@ export default function Plan() {
           )}
           {side && !draft && !small && (view === 'week' || view === 'day') && <Waiting tasks={waiting} onClose={() => setSide(false)} onDrag={(task, hue, e) => grid.current?.startTaskDrag(task, hue, e)} />}
         </div>
+        </ItemMenu>
       </Page>
       {draft && !openTask && view !== 'term' && <ProposalPanel proposal={draft} />}
       <Popover
@@ -292,9 +300,9 @@ function AllDay({ day, events, tasks, onTask }: { day: string; events: EventItem
   const rows = open ? due : due.slice(0, due.length > 3 ? 2 : 3)
   return (
     <>
-      {all.map((e) => <div key={e.id + e.occurrence} data-hue={contextOf(e)?.hue ?? e.color ?? 'slate'} title={e.title} className="truncate rounded-sm bg-hue-soft px-1.5 py-0.5 text-xs text-hue-ink">{e.title}</div>)}
+      {all.map((e) => <div key={e.id + e.occurrence} data-item={eventKey(e)} data-hue={contextOf(e)?.hue ?? e.color ?? 'slate'} title={e.title} className="truncate rounded-sm bg-hue-soft px-1.5 py-0.5 text-xs text-hue-ink">{e.title}</div>)}
       {rows.map((x) => (
-        <button key={x.id} type="button" data-hue={contextOf(x)?.hue ?? 'slate'} onClick={() => onTask(x.id)} title={`${t.tasks.due}: ${x.title}`} className="flex h-5 w-full min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-left text-xs text-ink-2 hover:bg-hover hover:text-ink">
+        <button key={x.id} type="button" data-task={x.id} data-hue={contextOf(x)?.hue ?? 'slate'} onClick={() => onTask(x.id)} title={`${t.tasks.due}: ${x.title}`} className="flex h-5 w-full min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-left text-xs text-ink-2 hover:bg-hover hover:text-ink">
           <span className="size-1.75 shrink-0 rounded-full border-[1.5px] border-hue" /><span className="truncate">{x.title}</span>{x.due_time && <span className="ml-auto shrink-0 text-ink-3 tabular-nums">{x.due_time.slice(0, 5)}</span>}
         </button>
       ))}

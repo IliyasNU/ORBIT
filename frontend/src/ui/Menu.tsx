@@ -1,6 +1,6 @@
 import { CaretRight, Check, type Icon } from '@phosphor-icons/react'
 import { ContextMenu as C, DropdownMenu as D } from 'radix-ui'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { cx } from '@/lib/cx'
 import { Kbd } from './Kbd'
 
@@ -86,12 +86,15 @@ export function Menu({
   )
 }
 
-export function ContextMenu({ items, children, disabled }: { items: MenuEntry[]; children: ReactNode; disabled?: boolean }) {
+export function ContextMenu({ items, children, disabled, onOpenChange }: { items: MenuEntry[]; children: ReactNode; disabled?: boolean; onOpenChange?: (o: boolean) => void }) {
+  // What it belonged to may be gone while the menu still fades out. It leaves as it was, not as an empty frame.
+  const last = useRef(items)
+  if (!disabled) last.current = items
   return (
-    <C.Root modal={false}>
+    <C.Root modal={false} onOpenChange={onOpenChange}>
       <C.Trigger asChild disabled={disabled}>{children}</C.Trigger>
       <C.Portal>
-        <C.Content collisionPadding={8} className={surface} onClick={(e) => e.stopPropagation()}>{render(C, items)}</C.Content>
+        <C.Content collisionPadding={8} className={surface} onClick={(e) => e.stopPropagation()}>{render(C, last.current)}</C.Content>
       </C.Portal>
     </C.Root>
   )
