@@ -3,6 +3,7 @@ import { en as n } from '../plural'
 
 export const plan: Pick<Dictionary, 'plan'> = {
   plan: {
+    prepare: (title) => `Preparation: ${title}`, monthShows: 'Deadlines, exams and one-off events. Weekly classes and time for tasks are in the week and the day.',
     title: 'Plan', views: { week: 'Week', day: 'Day', month: 'Month', term: 'Term' }, prev: 'Back', next: 'Forward', build: 'Build a plan', rebuild: 'Rebuild', repair: 'Adjust plan', building: 'Fitting tasks in',
     unplannedTitle: 'Waiting for a slot', unplannedHint: 'Drag a task onto the schedule', unplannedEmpty: 'Everything coming up is already planned', newEvent: 'New event', newBlock: 'Block', overlaps: (what, more) => `Overlaps: ${what}${more > 0 ? ` and ${more} more` : ''}`, allDay: 'All day', focusLoad: (a, b) => `${a} of ${b}`,
     pinned: 'Pinned by hand', pin: 'Pin', unpin: 'Allow moving', removeBlock: 'Remove from plan', blockRemoved: 'Block removed', openTask: 'Open task', whyHere: 'Why here',

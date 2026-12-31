@@ -60,7 +60,7 @@ export function MonthGrid({
               className={cx(
                 'relative grid h-8 place-items-center rounded-md text-sm tabular-nums transition-colors touch:h-10',
                 on ? 'bg-ink font-medium text-inverse' : inside ? 'bg-active' : 'hover:bg-hover',
-                !on && !isSameMonth(d, month) && 'text-ink-4', !on && now && 'font-semibold text-sun-ink',
+                !on && !isSameMonth(d, month) && 'text-ink-3', !on && now && 'font-semibold text-sun-ink',
               )}
             >
               {d.getDate()}

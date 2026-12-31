@@ -60,11 +60,17 @@ try {
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(1000)
   ok('it never asks for a password', page.url() === `${base}/`, page.url())
+  const zoom = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor())
+  await app.evaluate(({ BrowserWindow }, modifier) => BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: 'keyDown', keyCode: '=', modifiers: [modifier] }), process.platform === 'darwin' ? 'meta' : 'control')
+  await page.waitForTimeout(500)
+  const larger = await zoom()
+  ok('the page can be made larger', larger > 1, larger)
   const tasks = (await api(page, 'GET', '/api/tasks?status=all')).body.length
   await app.close()
 
   ;({ app, page, took } = await start())
   ok('the second start opens at once, without signing in', !/welcome|login/.test(page.url()), `${took} ms ${page.url()}`)
+  ok('the size is kept', Math.abs((await zoom()) - larger) < 0.01, await zoom())
   ok('everything is still there', (await api(page, 'GET', '/api/tasks?status=all')).body.length === tasks && tasks > 100, `${tasks} tasks`)
   const pid = Number(readFileSync(join(home, 'program.pid'), 'utf8'))
   process.kill(pid, 'SIGKILL') // the program dies, its database goes on

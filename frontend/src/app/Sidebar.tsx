@@ -109,7 +109,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         {m?.study !== false && (
           <NavGroup id="study" to="/courses" icon={GraduationCap} label={t.nav.courses} empty={!courses.length} add={{ label: t.nav.newCourse, onClick: () => go('/courses?new=1') }}>
             {courses.map((c) => (
-              <NavLink key={c.id} to={`/courses/${c.id}`} className={child} title={c.title}>
+              <NavLink key={c.id} to={`/courses/${c.id}`} className={child} data-full={c.title}>
                 <span data-hue={c.color} className="mx-1 size-2 shrink-0 rounded-full bg-hue" />
                 <span className="truncate">{c.short_name || c.title}</span>
               </NavLink>
@@ -119,7 +119,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         {m?.projects !== false && (
           <NavGroup id="projects" to="/projects" icon={Kanban} label={t.nav.projects} empty={!unfinished.length} add={{ label: t.nav.newProject, onClick: () => go('/projects?new=1') }}>
             {unfinished.map((p) => (
-              <NavLink key={p.id} to={`/projects/${p.id}`} className={child} title={p.title}>
+              <NavLink key={p.id} to={`/projects/${p.id}`} className={child}>
                 <span data-hue={p.color} className="contents"><Glyph name={p.icon} fallback={Kanban} size={16} className="text-hue" /></span>
                 <span className="truncate">{p.title}</span>
               </NavLink>
@@ -129,7 +129,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         {m?.roadmaps !== false && (
           <NavGroup id="roadmaps" to="/roadmaps" icon={MapTrifold} label={t.nav.roadmaps} empty={!roadmaps.length} add={{ label: t.nav.newRoadmap, onClick: () => go('/roadmaps?new=1') }}>
             {roadmaps.map((p) => (
-              <NavLink key={p.id} to={`/roadmaps/${p.id}`} className={child} title={p.title}>
+              <NavLink key={p.id} to={`/roadmaps/${p.id}`} className={child}>
                 <span data-hue={p.color} className="contents"><OrbitRing size={16} value={p.minutes_total ? p.minutes_done / p.minutes_total : 0} /></span>
                 <span className="truncate">{p.title}</span>
               </NavLink>

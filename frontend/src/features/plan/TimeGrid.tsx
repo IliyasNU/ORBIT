@@ -256,7 +256,7 @@ function ItemView({
   const lines = Math.max(1, Math.floor((height - (tight ? 4 : 7)) / 16))
   return (
     <div
-      ref={ref} data-hue={item.hue} data-item={item.key} role="button" tabIndex={0} aria-label={[item.title, `${label}${place && !compact ? ` · ${place}` : ''}`].join(' ')} style={style}
+      ref={ref} data-hue={item.hue} data-item={item.key} role="button" tabIndex={0} data-full={[item.title, [label, place].filter(Boolean).join(' · ')].join('\n')} aria-label={[item.title, `${label}${place && !compact ? ` · ${place}` : ''}`].join(' ')} style={style}
       onPointerDown={onPointerDown} onClick={() => onPick(ref.current!)}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(ref.current!) } }}
       className={cx(
@@ -265,11 +265,11 @@ function ItemView({
         item.type === 'event' && 'bg-hue-soft pl-2.75 text-hue-ink hover:shadow-[inset_0_0_0_1px_var(--hue-line)]',
         item.type === 'block' && 'bg-canvas pl-2 text-ink shadow-[inset_0_0_0_1px_var(--hue-line)] hover:shadow-[inset_0_0_0_1px_var(--hue)]',
         item.type === 'draft' && 'border-[1.5px] border-dashed border-(--hue) bg-canvas pl-1.5 text-ink hover:bg-hue-soft',
-        selected && 'shadow-[inset_0_0_0_1.5px_var(--hue)]!', !dragging && (past || done) && 'opacity-55 hover:opacity-100', skipped && 'opacity-40',
+        selected && 'shadow-[inset_0_0_0_1.5px_var(--hue)]!', !dragging && (past || done || skipped) && (item.type === 'event' ? 'bg-hue-soft/55 text-ink-3' : 'text-ink-3'),
         compact ? 'flex items-center gap-1.5 pr-1' : tight ? 'pr-1.5 pt-0.5' : 'pr-1.5 pt-1',
       )}
     >
-      {item.type === 'event' && <span className="absolute inset-y-0.75 left-0.75 w-0.75 rounded-full bg-hue" />}
+      {item.type === 'event' && <span className={cx('absolute inset-y-0.75 left-0.75 w-0.75 rounded-full bg-hue', past && 'opacity-45')} />}
       <div className={cx(compact ? 'contents' : 'overflow-hidden')} style={compact ? undefined : { maxHeight: lines * 16 }}>
       <span className={cx('font-medium', compact || lines === 1 ? 'block truncate' : lines > 3 ? 'line-clamp-3' : 'line-clamp-2', !compact && '@max-[44px]:block @max-[44px]:truncate', skipped && 'line-through')}>
         {done && <Check size={11} weight="bold" className="mr-1 inline align-[-1px]" />}

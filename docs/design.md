@@ -33,14 +33,15 @@ Golos Text (variable, self-hosted), one family for everything; its Cyrillic is n
 
 | Role | Size / line | Weight | Class |
 |---|---|---|---|
-| Page title | 22 / 28 | 600, −0.02em | `text-title` |
-| Section | 15 / 22 | 600, −0.01em | `text-section` |
-| Body, lists | 14 / 20 | 400 | `text-base` |
-| Secondary | 13 / 18 | 400 | `text-sm` |
-| Meta, labels | 12 / 16 | 450 | `text-xs` |
+| Page title | 23 / 28 | 600, −0.02em | `text-title` |
+| Section | 16 / 22 | 600, −0.01em | `text-section` |
+| Body, lists | 15 / 22 | 400 | `text-base` |
+| Secondary | 14 / 20 | 400 | `text-sm` |
+| Meta, labels | 13 / 16 | 450 | `text-xs` |
 
 Never uppercase labels, never larger than the page title except the focus timer. Numbers in columns and times use
-`tabular-nums`. Use `·` between facts, `–` for ranges, and no exclamation marks.
+`tabular-nums`. Nothing is set smaller than 12 px. A name that is cut shows in full under the pointer or the focus by itself (`FullText`);
+give `data-full` where the screen shows a shorter name, and no `title` that repeats the text. Use `·` between facts, `–` for ranges, and no exclamation marks.
 
 ## Space
 
@@ -52,7 +53,8 @@ Radii: 6 controls, 8 blocks and rows, 12 popovers and dialogs.
 
 `canvas` content plane · `sunken` sidebar and wells · `raised` popovers, dialogs, cards · `hover`, `active` washes ·
 `line`, `line-strong` hairlines · `ink`, `ink-2`, `ink-3`, `ink-4` text from primary to placeholder · `sun`, `sun-ink`
-(text), `sun-soft` (wash) · `danger`, `danger-soft`. `ink-3` still passes 4.5:1; `ink-4` is only for icons and placeholders.
+(text), `sun-soft` (wash) · `danger`, `danger-soft`. `ink-3` keeps 5.5:1 on every ground; `ink-4` is only for icons and placeholders, never for words. What is past or
+done turns to `ink-3` over a lighter fill; words are never faded with `opacity`.
 
 Hues for courses and projects, in this fixed order: `blue orange teal amber pink green violet red cyan slate`. The first eight are
 validated for colour vision deficiencies as neighbours in both themes; charts always stack and list series in this order. Set `data-hue="blue"` on an

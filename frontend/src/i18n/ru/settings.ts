@@ -4,7 +4,7 @@ export const settings = {
   settings: {
     title: 'Настройки', sections: { profile: 'Профиль', planning: 'Ритм и план', notifications: 'Уведомления', workspace: 'Сферы и разделы', calendars: 'Календари', assistant: 'Ассистент', data: 'Данные' },
     profile: {
-      name: 'Имя', email: 'Почта', language: 'Язык', theme: 'Тема', timezone: 'Часовой пояс', weekStart: 'Неделя начинается', monday: 'С понедельника', sunday: 'С воскресенья', password: 'Пароль', changePassword: 'Изменить пароль', current: 'Текущий пароль', next: 'Новый пароль', passwordChanged: 'Пароль изменён, остальные устройства отключены',
+      name: 'Имя', email: 'Почта', language: 'Язык', size: 'Размер', sizeHint: 'Крупнее, мельче и обычный', theme: 'Тема', timezone: 'Часовой пояс', weekStart: 'Неделя начинается', monday: 'С понедельника', sunday: 'С воскресенья', password: 'Пароль', changePassword: 'Изменить пароль', current: 'Текущий пароль', next: 'Новый пароль', passwordChanged: 'Пароль изменён, остальные устройства отключены',
       sessions: 'Где выполнен вход', thisDevice: 'это устройство', endSession: 'Завершить', lastUsed: (d: string) => `последний вход ${d}`,
     },
     rhythm: {

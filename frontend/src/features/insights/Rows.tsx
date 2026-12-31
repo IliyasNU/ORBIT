@@ -88,7 +88,7 @@ export function Ratios({ rows }: { rows: Accuracy[] }) {
       ))}
       <div className={cx('mt-1.5 grid gap-x-5 text-xs text-ink-3', columns)} aria-hidden>
         <span className="relative mx-1.5 flex justify-between whitespace-nowrap @min-[740px]:col-start-2"><span>{a.axis(2 ** reach)[0]}</span><span className="absolute left-1/2 -translate-x-1/2">{a.exactly}</span><span>{a.axis(2 ** reach)[1]}</span></span>
-        <span className="w-32 @max-[740px]:hidden" />
+        <span className="w-36 @max-[740px]:hidden" />
       </div>
     </div>
   )

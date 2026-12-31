@@ -308,7 +308,7 @@ export function Timeline({ project, milestones, all, tasks, filter }: ViewProps)
                             {m ? (
                               <>
                                 <button
-                                  type="button" title={m.title} className="min-w-0 truncate font-medium"
+                                  type="button" className="min-w-0 truncate font-medium"
                                   onClick={() => { if (at !== null) scroller.current!.scrollTo({ left: (at - first) * live.current - scroller.current!.clientWidth * 0.5, behavior: 'smooth' }) }}
                                 >{m.title}</button>
                                 <span className="shrink-0 text-sm text-ink-3 tabular-nums">{mine.length > 0 && t.projects.progress(done, mine.length)}{at !== null && `${mine.length ? ' · ' : ''}${f.dayShort(isoOf(at))}`}</span>

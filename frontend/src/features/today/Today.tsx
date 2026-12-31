@@ -12,7 +12,7 @@ import { Page, PageTitle, Section } from '@/app/Page'
 import { refresh } from '@/app/query'
 import { savePrefs, useContextOf, useMe, usePrefs } from '@/app/session'
 import { NotificationBell } from '@/features/notifications/Bell'
-import { splitTitle } from '@/features/plan/model'
+import { plannedTitle, splitTitle } from '@/features/plan/model'
 import { InlineCapture } from '@/features/tasks/Capture'
 import { TaskList } from '@/features/tasks/TaskList'
 import { useOpenTask } from '@/features/tasks/TaskRow'
@@ -80,7 +80,7 @@ function Body({ view }: { view: TodayData }) {
           day={today} wake={prefs.planning.wake} sleep={prefs.planning.sleep}
           onPick={(id) => { const b = view.blocks.find((x) => x.id === id); if (b?.task_id) show(b.task_id) }}
           items={rows.map((r) => ({
-            id: r.type === 'event' ? r.event.id + r.event.occurrence : r.block.id, title: r.type === 'event' ? r.event.title : r.block.title, start: r.start, end: r.end, kind: r.type,
+            id: r.type === 'event' ? r.event.id + r.event.occurrence : r.block.id, title: r.type === 'event' ? r.event.title : plannedTitle(r.block, t.plan.prepare), start: r.start, end: r.end, kind: r.type,
             hue: contextOf(r.type === 'event' ? r.event : r.block)?.hue ?? (r.type === 'event' ? r.event.color : r.block.color) ?? undefined, done: r.type === 'block' && r.block.status === 'done',
           }))}
         />
@@ -131,7 +131,7 @@ function Tomorrow({ after }: { after: ReturnType<typeof entries> }) {
         {rows.slice(0, 4).map((e) => {
           const item = e.type === 'event' ? e.event : e.block
           const context = contextOf(item)
-          const [title, detail] = e.type === 'event' ? splitTitle(item.title, context) : [item.title]
+          const [title, detail] = e.type === 'event' ? splitTitle(item.title, context) : [plannedTitle(e.block, t.plan.prepare)]
           return (
             <li key={`${e.type}${item.id}${+e.start}`} data-hue={context?.hue ?? item.color ?? 'slate'} className="flex min-h-9 items-center gap-3">
               <span className="w-23 shrink-0 text-sm text-ink-3 tabular-nums">{f.time(e.start)}</span>

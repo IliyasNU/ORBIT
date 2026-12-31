@@ -1,7 +1,7 @@
 {
   "name": "orbit-desktop",
   "productName": "ORBIT",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "ORBIT as a program for one computer",
   "author": "ORBIT",
   "private": true,

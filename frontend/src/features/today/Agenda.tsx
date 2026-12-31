@@ -6,7 +6,7 @@ import { useToggleTask } from '@/api/tasks'
 import type { Block, EventItem } from '@/api/types'
 import { useContextOf } from '@/app/session'
 import { useRunning } from './FocusPill'
-import { splitTitle } from '@/features/plan/model'
+import { plannedTitle, splitTitle } from '@/features/plan/model'
 import { useOpenTask } from '@/features/tasks/TaskRow'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
@@ -71,7 +71,7 @@ function AgendaRow({ entry: e, now, next }: { entry: Entry; now: Date; next: boo
   const toggle = useToggleTask()
   const item = e.type === 'event' ? e.event : e.block
   const context = contextOf(item)
-  const [title, detail] = e.type === 'event' ? splitTitle(item.title, context) : [item.title]
+  const [title, detail] = e.type === 'event' ? splitTitle(item.title, context) : [plannedTitle(e.block, t.plan.prepare)]
   const hue = context?.hue ?? item.color ?? 'slate'
   const current = e.start <= now && e.end > now
   const over = e.end <= now

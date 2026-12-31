@@ -122,7 +122,7 @@ function LoadChart({ weeks, series, picked, onPick }: { weeks: Week[]; series: S
         {width > 0 && (
           <svg width={width} height={H + 26} role="group" aria-label={t.plan.term.title} className="block overflow-visible">
             {Array.from({ length: max / unit + 1 }, (_, i) => i * unit).map((m) => (
-              <g key={m}><line x1={AXIS} x2={width} y1={y(m)} y2={y(m)} stroke={m ? 'var(--line)' : 'var(--line-strong)'} /><text x={AXIS - 8} y={y(m) + 4} textAnchor="end" className="fill-ink-3 text-[11px] tabular-nums">{m / 60}</text></g>
+              <g key={m}><line x1={AXIS} x2={width} y1={y(m)} y2={y(m)} stroke={m ? 'var(--line)' : 'var(--line-strong)'} /><text x={AXIS - 8} y={y(m) + 4} textAnchor="end" className="fill-ink-3 text-[12px] tabular-nums">{m / 60}</text></g>
             ))}
             {weeks.map((w, i) => {
               const x = AXIS + i * step + (step - bar) / 2
@@ -131,7 +131,8 @@ function LoadChart({ weeks, series, picked, onPick }: { weeks: Week[]; series: S
               let at = 0
               const parts = series.filter((s) => (w.by_group[s.id] ?? 0) > 0)
               const month = i === 0 || !isSameMonth(start, toDate(weeks[i - 1]!.week))
-              const label = now ? t.plan.term.today : month ? f.monthShort(start) : ''
+              // In a narrow chart the name of the month gives way to "now" beside it.
+              const label = now ? t.plan.term.today : month && !(step < 44 && i === 1) ? f.monthShort(start) : ''
               return (
                 <g key={w.week} role="button" tabIndex={0} aria-label={`${label} ${f.span(start, addDays(start, 6))}: ${f.hours(w.demand)} / ${f.hours(w.capacity)}`.trim()} onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => onPick(w)} onKeyDown={(e) => e.key === 'Enter' && onPick(w)} className="outline-none">
                   <rect x={AXIS + i * step} y={0} width={step} height={H + 24} fill={hover === i || picked === w.week ? 'var(--hover)' : 'transparent'} rx={6} />
@@ -143,12 +144,12 @@ function LoadChart({ weeks, series, picked, onPick }: { weeks: Week[]; series: S
                     const r = k === parts.length - 1 ? Math.min(4, h) : 0
                     return <path key={s.id} data-hue={s.hue} fill={s.norm ? 'var(--hue-soft)' : 'var(--hue)'} stroke={s.norm ? 'var(--hue-line)' : undefined} d={`M${x} ${y1 + h}V${y1 + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${y1 + h}Z`} />
                   })}
-                  {label && <text x={AXIS + i * step + step / 2} y={H + 18} textAnchor="middle" className={cx('text-[11px]', now ? 'fill-sun-ink font-medium' : 'fill-ink-3')}>{label}</text>}
+                  {label && <text x={AXIS + i * step + step / 2} y={H + 18} textAnchor="middle" className={cx('text-[12px]', now ? 'fill-sun-ink font-medium' : 'fill-ink-3')}>{label}</text>}
                 </g>
               )
             })}
             <path d={line} fill="none" stroke="var(--ink-3)" strokeWidth={1.5} strokeDasharray="6 4" className="pointer-events-none" />
-            {full > 0 && <text x={AXIS + (widest + 1) * step} y={y(full) - 6} textAnchor="end" className="pointer-events-none fill-ink-2 text-[11px]">{t.plan.term.capacity} {f.hours(full)}</text>}
+            {full > 0 && <text x={AXIS + (widest + 1) * step} y={y(full) - 6} textAnchor="end" className="pointer-events-none fill-ink-2 text-[12px]">{t.plan.term.capacity} {f.hours(full)}</text>}
           </svg>
         )}
         {shown && hover !== null && (

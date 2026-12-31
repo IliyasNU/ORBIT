@@ -14,7 +14,7 @@ import { useHotkeys } from '@/lib/hotkeys'
 import { useMediaQuery } from '@/lib/media'
 import { leave, spring } from '@/lib/motion'
 import { useToday } from '@/lib/now'
-import { DatePicker, DurationField, IconButton, Menu, type MenuEntry, TaskCheck, useCompact } from '@/ui'
+import { DatePicker, DurationField, IconButton, Menu, type MenuEntry, TaskCheck, Tooltip, useCompact } from '@/ui'
 import { dueLabel } from '../tasks/due'
 import { useOpenTask } from '../tasks/TaskRow'
 import { AddRow } from './AddTask'
@@ -28,7 +28,7 @@ import { stepOf, StepMenu } from './StepMenu'
 
 type Meta = { width: number; right?: boolean; extra?: boolean; down?: boolean }
 const FIELDS = {
-  status: { width: 132 }, milestone: { width: 172 }, due: { width: 132 }, priority: { width: 116, down: true }, estimate: { width: 104, right: true }, spent: { width: 108, right: true },
+  status: { width: 116 }, milestone: { width: 188 }, due: { width: 132 }, priority: { width: 112, down: true }, estimate: { width: 104, right: true }, spent: { width: 108, right: true },
   start: { width: 120, extra: true }, course: { width: 180, extra: true }, goal: { width: 180, extra: true },
 } satisfies Record<string, Meta>
 type Field = keyof typeof FIELDS
@@ -40,6 +40,10 @@ const meta = (k: Field): Meta => FIELDS[k]
 function read<T>(key: string, fallback: T): T {
   try { return (JSON.parse(localStorage.getItem(key) ?? 'null') as T | null) ?? fallback } catch { return fallback }
 }
+
+/** Without an estimate of one's own the plan counts with the usual time of such work. The column says so, or nobody could tell what its sum is made of. */
+const usual = (x: Task) => !x.estimate_min && x.status !== 'dropped' && !!x.expected_min
+const about = (minutes: string) => `≈\u00a0${minutes}`
 
 export function TableView({ project, milestones, all, tasks }: ViewProps) {
   const t = useT()
@@ -87,7 +91,7 @@ export function TableView({ project, milestones, all, tasks }: ViewProps) {
         case 'milestone': { const i = milestones.findIndex((m) => m.id === x.milestone_id); return i < 0 ? null : i }
         case 'due': return x.due_date && `${x.due_date} ${x.due_time ?? '99'}`
         case 'priority': return x.priority || null
-        case 'estimate': return x.estimate_min
+        case 'estimate': return x.estimate_min ?? (usual(x) ? x.expected_min : null)
         case 'spent': return x.spent_min || null
         case 'start': return x.start_date
         case 'course': return names.course.get(x.course_id ?? '') ?? null
@@ -193,7 +197,8 @@ export function TableView({ project, milestones, all, tasks }: ViewProps) {
 
   const label = (k: Key) => t.projects.table[k]
   const everything = picked.length > 0 && picked.length === rows.length
-  const sum = (k: 'expected_min' | 'spent_min') => { const n = rows.reduce((s, x) => s + (x.status === 'dropped' ? 0 : (x[k] ?? 0)), 0); return n ? f.hours(n) : '' }
+  const sum = (k: 'expected_min' | 'spent_min') => { const n = rows.reduce((s, x) => s + (x.status === 'dropped' ? 0 : (x[k] ?? 0)), 0); return n ? f.duration(n) : '' }
+  const guessed = rows.filter(usual).length
   const [name, tail] = compact ? [212, 48] : [300, 44]
   const cols = { '--cols': `minmax(${name}px, 1fr) ${shown.map((k) => `${FIELDS[k].width}px`).join(' ')} ${tail}px` } as CSSProperties
   const head = (k: Key) => {
@@ -234,7 +239,7 @@ export function TableView({ project, milestones, all, tasks }: ViewProps) {
                   column={columnOf(x, project.columns)?.name ?? ''} milestone={names.milestone.get(x.milestone_id ?? '') ?? ''} course={names.course.get(x.course_id ?? '') ?? ''} goal={names.goal.get(x.goal_id ?? '') ?? ''} onCheck={check}
                   field={editing?.id !== x.id ? null : editing.key === 'title' ? (
                     <NameField value={x.title} label={t.common.title} onDone={(title) => { if (title) update.mutate({ id: x.id, title }); finish() }} className="w-full" />
-                  ) : editing.key === 'estimate' ? <Estimate value={x.estimate_min} onDone={(estimate_min) => { if (estimate_min !== x.estimate_min) change(x.id, { estimate_min }); finish() }} /> : null}
+                  ) : editing.key === 'estimate' ? <Estimate value={x.estimate_min} hint={t.tasks.estimateAuto(f.duration(x.expected_min))} onDone={(estimate_min) => { if (estimate_min !== x.estimate_min) change(x.id, { estimate_min }); finish() }} /> : null}
                 />
               ))}
               <div data-end data-in="rows" />
@@ -254,7 +259,7 @@ export function TableView({ project, milestones, all, tasks }: ViewProps) {
           {rows.length > 0 && (
             <div role="row" className="sticky bottom-0 z-20 grid h-9 border-t border-line bg-canvas text-sm text-ink-3 tabular-nums [grid-template-columns:var(--cols)]">
               <div role="gridcell" className="sticky left-0 flex items-center bg-canvas pl-4 md:pl-5">{t.projects.count[project.kind](rows.length)}</div>
-              {shown.map((k) => <div key={k} role="gridcell" className={cx('flex items-center px-1.5', meta(k).right && 'justify-end')}>{k === 'estimate' ? sum('expected_min') : k === 'spent' ? sum('spent_min') : ''}</div>)}
+              {shown.map((k) => <div key={k} role="gridcell" className={cx('flex items-center px-1.5', meta(k).right && 'justify-end')}>{k === 'estimate' ? <Tooltip side="top" label={guessed ? t.projects.table.sumUsual(guessed) : t.projects.table.sum}><span tabIndex={0} className="rounded-sm">{guessed ? about(sum('expected_min')) : sum('expected_min')}</span></Tooltip> : k === 'spent' ? sum('spent_min') : ''}</div>)}
               <span />
             </div>
           )}
@@ -292,7 +297,7 @@ function Box({ on, some, label, className, onClick }: { on: boolean; some?: bool
   )
 }
 
-function Estimate({ value, onDone }: { value: number | null; onDone: (v: number | null) => void }) {
+function Estimate({ value, hint, onDone }: { value: number | null; hint: string; onDone: (v: number | null) => void }) {
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const next = useRef(value)
@@ -300,7 +305,7 @@ function Estimate({ value, onDone }: { value: number | null; onDone: (v: number 
   // The field commits on its own blur first; only then the final value is known.
   return (
     <div ref={box} data-nodrag onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { next.current = value; onDone(value) } }} onBlur={() => setTimeout(() => onDone(next.current), 0)}>
-      <DurationField value={value} onChange={(v) => { next.current = v }} label={t.projects.table.estimate} placeholder={t.tasks.estimateHint} className="h-7! w-full px-1.5! text-right text-sm!" />
+      <DurationField value={value} onChange={(v) => { next.current = v }} label={t.projects.table.estimate} placeholder={hint} className="h-7! w-full px-1.5! text-right text-sm!" />
     </div>
   )
 }
@@ -315,7 +320,7 @@ const Line = memo(function Line({ task: x, shown, first, on, choosing, open, wai
   const closed = !isOpen(x)
   const text: Record<Field, string> = {
     status: x.status === 'dropped' ? t.statuses.dropped : column, milestone, course, goal, due: dueLabel(x, f, today) ?? '', start: x.start_date ? f.dayShort(x.start_date) : '',
-    priority: x.priority ? t.priorities[x.priority]! : '', estimate: x.estimate_min ? f.duration(x.estimate_min) : '', spent: x.spent_min ? f.duration(x.spent_min) : '',
+    priority: x.priority ? t.priorities[x.priority]! : '', estimate: x.estimate_min ? f.duration(x.estimate_min) : usual(x) ? about(f.duration(x.expected_min)) : '', spent: x.spent_min ? f.duration(x.spent_min) : '',
   }
   const now = !closed && !!x.due_date && differenceInCalendarDays(toDate(x.due_date), today) === 0
   return (
@@ -328,7 +333,7 @@ const Line = memo(function Line({ task: x, shown, first, on, choosing, open, wai
         <span role="gridcell" className="flex" style={waiting ? ({ '--hue': 'var(--ink-4)' } as CSSProperties) : undefined}><TaskCheck done={x.status === 'done'} dropped={x.status === 'dropped'} doing={x.status === 'doing'} label={x.title} onChange={(d) => onCheck(x, d)} /></span>
         {editing === 'title' ? <div className="min-w-0 flex-1 pr-3">{field}</div> : (
           <div role="gridcell" data-cell="title" tabIndex={first ? 0 : -1} className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pr-2 outline-offset-[-2px]">
-            <span title={x.title} className={cx('min-w-0 truncate', closed ? 'text-ink-3' : waiting && 'text-ink-2', x.status === 'dropped' && 'line-through')}>{x.title}</span>
+            <span className={cx('min-w-0 truncate', closed ? 'text-ink-3' : waiting && 'text-ink-2', x.status === 'dropped' && 'line-through')}>{x.title}</span>
             <span className="flex-1" />
             <button type="button" data-rename data-nodrag tabIndex={-1} aria-label={t.common.rename} title={t.common.rename} className="grid size-6 shrink-0 place-items-center rounded-md text-ink-3 opacity-0 hover:bg-hover hover:text-ink group-hover/row:opacity-100 touch:hidden"><PencilSimple size={14} /></button>
           </div>
@@ -341,11 +346,11 @@ const Line = memo(function Line({ task: x, shown, first, on, choosing, open, wai
               role="gridcell" data-cell={k} tabIndex={-1} aria-label={`${t.projects.table[k]}: ${text[k] || '—'}`}
               className={cx(
                 'flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-sm tabular-nums outline-offset-[-2px] transition-colors touch:h-10', meta(k).right && 'justify-end', k !== 'spent' && 'hover:bg-hover', editing === k && 'bg-active',
-                k === 'due' && now ? 'text-sun-ink' : closed || k === 'spent' ? 'text-ink-3' : 'text-ink-2',
+                k === 'due' && now ? 'text-sun-ink' : closed || k === 'spent' || (k === 'estimate' && usual(x)) ? 'text-ink-3' : 'text-ink-2',
               )}
             >
               {k === 'priority' && x.priority > 1 && <Flag size={13} weight={x.priority === 3 ? 'fill' : 'regular'} className="shrink-0" />}
-              <span title={k === 'milestone' || k === 'course' || k === 'goal' ? text[k] : undefined} className="truncate">{text[k]}</span>
+              <span title={k === 'estimate' && usual(x) ? t.projects.table.usual : undefined} className={cx('truncate', k === 'estimate' && x.status === 'dropped' && 'line-through')}>{text[k]}</span>
             </div>
           )}
         </div>

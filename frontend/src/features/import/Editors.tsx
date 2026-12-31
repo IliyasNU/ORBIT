@@ -92,7 +92,7 @@ function Syllabus({ draft: d, onChange }: Edit<SyllabusDraft>) {
             const part = components.find((c) => c.key === x.component_key)
             const edit = (patch: Partial<typeof x>) => set({ items: replace(items, k, patch) })
             return (
-              <div key={x.key} className={cx('flex items-start gap-3 border-t border-line py-1.5 first:border-0', !x.include && 'opacity-45')}>
+              <div key={x.key} className={cx('flex items-start gap-3 border-t border-line py-1.5 first:border-0', !x.include && 'opacity-65')}>
                 <span className="flex h-8 items-center"><Include on={x.include ?? true} label={x.title} onChange={(include) => edit({ include })} /></span>
                 <div className="min-w-0 flex-1">
                   <QuietInput value={x.title} label={t.common.title} onSave={(title) => title && edit({ title })} className="-ml-2 text-ellipsis" />
@@ -127,7 +127,7 @@ function Syllabus({ draft: d, onChange }: Edit<SyllabusDraft>) {
       {classes.length > 0 && (
         <Part title={i.classes} count={classes.length}>
           {classes.map((x, k) => (
-            <div key={x.key} className={cx('flex min-h-8 items-center gap-3', !x.include && 'opacity-45')}>
+            <div key={x.key} className={cx('flex min-h-8 items-center gap-3', !x.include && 'opacity-65')}>
               <Include on={x.include ?? true} label={i.classes} onChange={(include) => set({ classes: replace(classes, k, { include }) })} />
               <span className="w-20 shrink-0">{(x.weekdays ?? []).map((w) => f.weekdayShort(new Date(2024, 0, w))).join(', ')}</span><span className="tabular-nums">{x.start.slice(0, 5)}–{x.end.slice(0, 5)}</span><span className="truncate text-ink-3">{x.location}</span>
             </div>
@@ -160,7 +160,7 @@ function Timetable({ draft: d, onChange }: Edit<TimetableDraft>) {
       {[...days, { key: 'once', title: t.dates.date, rows: single }].filter((g) => g.rows.length).map((g) => (
         <Part key={g.key} title={g.title.charAt(0).toUpperCase() + g.title.slice(1)}>
           {g.rows.sort((a, b) => a.x.start.localeCompare(b.x.start)).map(({ x, k }) => (
-            <div key={x.key} className={cx('flex min-h-9 items-center gap-3 border-t border-line first:border-0 max-sm:flex-wrap max-sm:py-1', !x.include && 'opacity-45')}>
+            <div key={x.key} className={cx('flex min-h-9 items-center gap-3 border-t border-line first:border-0 max-sm:flex-wrap max-sm:py-1', !x.include && 'opacity-65')}>
               <Include on={x.include ?? true} label={x.title} onChange={(include) => edit(k, { include })} />
               <span className="w-24 shrink-0 text-sm text-ink-3 tabular-nums">{x.start.slice(0, 5)}–{x.end.slice(0, 5)}</span>
               <div className="flex min-w-0 flex-1 items-center gap-2"><QuietInput value={x.title} label={t.common.title} onSave={(title) => title && edit(k, { title })} className="-ml-2" /></div>
@@ -191,7 +191,7 @@ function Outline({ draft: d, onChange }: Edit<OutlineDraft>) {
           {(s.steps ?? []).map((x, n) => {
             const edit = (patch: Partial<typeof x>) => editStage(k, { steps: replace(s.steps!, n, patch) })
             return (
-              <div key={x.key} className={cx('flex min-h-9 items-center gap-3 border-t border-line first:border-0', !x.include && 'opacity-45')}>
+              <div key={x.key} className={cx('flex min-h-9 items-center gap-3 border-t border-line first:border-0', !x.include && 'opacity-65')}>
                 <Include on={x.include ?? true} label={x.title} onChange={(include) => edit({ include })} />
                 <div className="min-w-0 flex-1"><QuietInput value={x.title} label={t.common.title} onSave={(title) => title && edit({ title })} className="-ml-2" /></div>
                 {x.done && <span className="shrink-0 text-sm text-ink-3">{t.imports.doneAlready}</span>}

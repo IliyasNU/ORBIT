@@ -8,6 +8,7 @@ import { keys } from '@/api/keys'
 import { useFocusActions } from '@/api/planner'
 import { useContextOf } from '@/app/session'
 import { useOpenTask } from '@/features/tasks/TaskRow'
+import { plannedTitle } from '@/features/plan/model'
 import { useT } from '@/i18n'
 import { spring } from '@/lib/motion'
 import { useNow } from '@/lib/now'
@@ -41,7 +42,7 @@ export function FocusPill() {
           <div data-hue={contextOf(task)?.hue} className="pointer-events-auto flex h-12 max-w-full items-center gap-3 rounded-full bg-raised pl-4.5 pr-1.5 shadow-pop">
             <span className="size-2 shrink-0 animate-[pulse-soft_2.4s_ease-in-out_infinite] rounded-full bg-sun" />
             <Elapsed since={entry.started_at} limit={focus.block ? (+new Date(focus.block.end_at) - +new Date(focus.block.start_at)) / 60000 : task.expected_min - task.spent_min} />
-            <button type="button" onClick={() => show(task.id)} className="min-w-0 max-w-70 truncate rounded-md px-1 text-left text-ink-2 hover:text-ink">{task.title}</button>
+            <button type="button" onClick={() => show(task.id)} className="min-w-0 max-w-70 truncate rounded-md px-1 text-left text-ink-2 hover:text-ink">{plannedTitle(task, t.plan.prepare)}</button>
             <Menu
               side="top"
               items={[

@@ -126,7 +126,7 @@ function Summary({ value, onSave }: { value: string; onSave: (v: string) => void
   const [draft, setDraft] = useState(value)
   const [editing, setEditing] = useState(false)
   const done = () => { setEditing(false); if (draft.trim() !== value) onSave(draft.trim()) }
-  if (!editing) return <button type="button" title={value || undefined} onClick={() => setEditing(true)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) setEditing(true) }} className={cx('block w-full max-w-240 cursor-text truncate text-left', value ? 'text-ink-2' : 'text-ink-4 hover:text-ink-3')}>{value || t.projects.summaryHint}</button>
+  if (!editing) return <button type="button" onClick={() => setEditing(true)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) setEditing(true) }} className={cx('block w-full max-w-240 cursor-text truncate text-left', value ? 'text-ink-2' : 'text-ink-4 hover:text-ink-3')}>{value || t.projects.summaryHint}</button>
   return (
     <textarea
       autoFocus rows={1} value={draft} aria-label={t.projects.summaryHint} placeholder={t.projects.summaryHint} onFocus={(e) => e.target.setSelectionRange(draft.length, draft.length)} onChange={(e) => setDraft(e.target.value)} onBlur={done}

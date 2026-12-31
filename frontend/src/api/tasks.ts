@@ -1,4 +1,5 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { refresh, queryClient } from '@/app/query'
 import { t } from '@/i18n'
 import { fmt } from '@/lib/format'
@@ -11,6 +12,16 @@ export const useOpenTasks = () =>
   useQuery({ queryKey: keys.tasks('open'), queryFn: () => data(http.GET('/api/tasks', { params: { query: { status: 'open' } } })) })
 export const useDoneTasks = (enabled = true) =>
   useQuery({ queryKey: keys.tasks('done'), enabled, queryFn: () => data(http.GET('/api/tasks', { params: { query: { status: 'done', limit: 200 } } })) })
+
+/** Everything due in these days, also what is finished: a deadline that has been met does not vanish from the calendar. */
+export function useDeadlines(from: string, to: string): Task[] {
+  const { data: open } = useOpenTasks()
+  const { data: done } = useQuery({
+    queryKey: [...keys.tasks('done'), from, to], placeholderData: keepPreviousData,
+    queryFn: () => data(http.GET('/api/tasks', { params: { query: { status: 'done', due_from: from, due_to: to } } })),
+  })
+  return useMemo(() => { const known = new Set(open?.map((x) => x.id)); return [...(open ?? []), ...(done ?? []).filter((x) => !known.has(x.id))] }, [open, done])
+}
 
 export function useTask(id: string | null) {
   return useQuery({

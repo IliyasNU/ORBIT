@@ -78,7 +78,7 @@ export function WeekColumns({ columns, label, limitName, onPick }: { columns: Co
           <svg width={width} height={H + 42} role="group" aria-label={label} className="block overflow-visible">
             <g transform="translate(0 16)">
               {Array.from({ length: max / unit + 1 }, (_, i) => i * unit).map((m) => (
-                <g key={m}><line x1={AXIS} x2={width} y1={y(m)} y2={y(m)} stroke={m ? 'var(--line)' : 'var(--line-strong)'} /><text x={AXIS - 8} y={y(m) + 4} textAnchor="end" className="fill-ink-3 text-[11px] tabular-nums">{m === max ? f.hours(m) : m / 60}</text></g>
+                <g key={m}><line x1={AXIS} x2={width} y1={y(m)} y2={y(m)} stroke={m ? 'var(--line)' : 'var(--line-strong)'} /><text x={AXIS - 8} y={y(m) + 4} textAnchor="end" className="fill-ink-3 text-[12px] tabular-nums">{m === max ? f.hours(m) : m / 60}</text></g>
               ))}
               {columns.map((c, i) => {
                 const x = AXIS + i * step + (step - bar) / 2
@@ -93,12 +93,12 @@ export function WeekColumns({ columns, label, limitName, onPick }: { columns: Co
                     <rect x={AXIS + i * step} y={-16} width={step} height={H + 42} rx={6} fill={hover === i ? 'var(--hover)' : 'transparent'} />
                     {c.bar > 0 && <path d={shape(x, 0, c.bar, c.bar >= (c.track ?? 0))} fill={c.strong ? 'var(--ink)' : 'var(--ink-4)'} />}
                     {!!c.track && c.track > c.bar && <path d={shape(x, c.bar, c.track, true)} fill={TRACK} />}
-                    {(now || (step > 60 ? i % every === 0 : month)) && <text x={AXIS + i * step + step / 2} y={H + 18} textAnchor="middle" className={cx('text-[11px]', now ? 'fill-sun-ink font-medium' : 'fill-ink-3')}>{now ? t.insights.now : step > 60 ? f.dayShort(start).replace(/ \d{4}$/, '') : f.monthShort(start)}</text>}
+                    {(now || (step > 60 ? i % every === 0 : month)) && <text x={AXIS + i * step + step / 2} y={H + 18} textAnchor="middle" className={cx('text-[12px]', now ? 'fill-sun-ink font-medium' : 'fill-ink-3')}>{now ? t.insights.now : step > 60 ? f.dayShort(start).replace(/ \d{4}$/, '') : f.monthShort(start)}</text>}
                   </g>
                 )
               })}
               {limited && <path d={line} fill="none" stroke="var(--ink-3)" strokeWidth={1.5} strokeDasharray="6 4" className="pointer-events-none" />}
-              {limited && limitName && most > 0 && <text x={AXIS + (at + 1) * step} y={y(most) - 6} textAnchor="end" className="pointer-events-none fill-ink-2 text-[11px]">{limitName} {f.hours(most)}</text>}
+              {limited && limitName && most > 0 && <text x={AXIS + (at + 1) * step} y={y(most) - 6} textAnchor="end" className="pointer-events-none fill-ink-2 text-[12px]">{limitName} {f.hours(most)}</text>}
             </g>
           </svg>
         )}
@@ -143,7 +143,7 @@ export function PunchCard({ hours, first, band, label }: { hours: number[][]; fi
             {band && band[0] < to && <rect x={left + (Math.max(from, band[0]) - from) * step} y={0} width={(Math.min(to, band[1]) - Math.max(from, band[0])) * step} height={line * 7} rx={8} fill="var(--sun-soft)" />}
             {order.map((d, r) => (
               <g key={d}>
-                <text x={0} y={line * (r + 0.5) + 4} className="fill-ink-3 text-[11px]">{f.weekdayShort(new Date(2024, 0, d + 1)).slice(0, 2)}</text>
+                <text x={0} y={line * (r + 0.5) + 4} className="fill-ink-3 text-[12px]">{f.weekdayShort(new Date(2024, 0, d + 1)).slice(0, 2)}</text>
                 {Array.from({ length: count }, (_, i) => from + i).map((h) => {
                   const m = hours[d]![h]!
                   const on = cell?.[0] === r && cell[1] === h
@@ -157,7 +157,7 @@ export function PunchCard({ hours, first, band, label }: { hours: number[][]; fi
                 })}
               </g>
             ))}
-            {Array.from({ length: count + 1 }, (_, i) => from + i).filter((h) => h % 3 === 0).map((h) => <text key={h} x={left + (h - from) * step} y={line * 7 + 18} textAnchor="middle" className="fill-ink-3 text-[11px] tabular-nums">{h}</text>)}
+            {Array.from({ length: count + 1 }, (_, i) => from + i).filter((h) => h % 3 === 0).map((h) => <text key={h} x={left + (h - from) * step} y={line * 7 + 18} textAnchor="middle" className="fill-ink-3 text-[12px] tabular-nums">{h}</text>)}
           </svg>
         )}
       </div>

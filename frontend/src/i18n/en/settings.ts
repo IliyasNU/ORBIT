@@ -5,7 +5,7 @@ export const settings: Pick<Dictionary, 'settings'> = {
   settings: {
     title: 'Settings', sections: { profile: 'Profile', planning: 'Rhythm & plan', notifications: 'Notifications', workspace: 'Areas & sections', calendars: 'Calendars', assistant: 'Assistant', data: 'Data' },
     profile: {
-      name: 'Name', email: 'Email', language: 'Language', theme: 'Theme', timezone: 'Time zone', weekStart: 'Week starts on', monday: 'Monday', sunday: 'Sunday', password: 'Password', changePassword: 'Change password', current: 'Current password', next: 'New password', passwordChanged: 'Password changed, other devices were signed out',
+      name: 'Name', email: 'Email', language: 'Language', size: 'Size', sizeHint: 'Larger, smaller and normal', theme: 'Theme', timezone: 'Time zone', weekStart: 'Week starts on', monday: 'Monday', sunday: 'Sunday', password: 'Password', changePassword: 'Change password', current: 'Current password', next: 'New password', passwordChanged: 'Password changed, other devices were signed out',
       sessions: 'Signed in on', thisDevice: 'this device', endSession: 'End', lastUsed: (d) => `last used ${d}`,
     },
     rhythm: {

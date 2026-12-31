@@ -36,7 +36,7 @@ export function Suggest({ items, selectedIndex, onItemClick, loadingState }: Sug
           >
             <span className="grid size-4.5 shrink-0 place-items-center text-ink-3">{item.icon}</span>
             <span className="min-w-0 flex-1 truncate">{item.title}</span>
-            {item.hint && <span className="max-w-28 shrink-0 truncate text-sm text-ink-4">{item.hint}</span>}
+            {item.hint && <span className="max-w-28 shrink-0 truncate text-sm text-ink-3">{item.hint}</span>}
           </div>
         </div>
       ))}

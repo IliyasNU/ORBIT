@@ -74,7 +74,7 @@ export function DayArc({ items, day, wake, sleep, onPick }: { items: ArcItem[]; 
           {ticks.map((m) => {
             const p = point(m, -17)
             const label = `${Math.floor((m % 1440) / 60)}`
-            return <text key={m} x={p.x} y={p.y + 4} textAnchor="middle" className="fill-ink-3 text-[11px] tabular-nums">{label}</text>
+            return <text key={m} x={p.x} y={p.y + 4} textAnchor="middle" className="fill-ink-3 text-[12px] tabular-nums">{label}</text>
           })}
           {items.map((i) => {
             const a = Math.max(from, toMin(i.start))

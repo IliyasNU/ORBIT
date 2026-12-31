@@ -130,7 +130,7 @@ function Group({ context, tasks }: { context?: Context; tasks: Task[] }) {
     <div data-hue={context?.hue ?? 'slate'} className={beside}>
       <h3 className="flex h-9 min-w-0 items-center gap-2 text-sm text-ink-2 @max-2xl:sr-only">
         <span className="size-2 shrink-0 rounded-full bg-hue" />
-        {context ? <Link to={context.link} title={context.title} className="line-clamp-2 leading-4.5 hover:text-ink">{context.title}</Link> : t.review.other}
+        {context ? <Link to={context.link} className="line-clamp-2 leading-4.5 hover:text-ink">{context.title}</Link> : t.review.other}
       </h3>
       <div className="min-w-0">
         <AnimatePresence initial={false}>{shown.map((x) => <motion.div key={x.id} {...row} className="overflow-y-clip"><DoneRow task={x} context={context} /></motion.div>)}</AnimatePresence>
@@ -208,7 +208,7 @@ function Carried({ tasks, optional }: { tasks: Task[]; optional: boolean }) {
           <motion.div key={x.id} {...row} className="overflow-y-clip">
             <div data-hue={contextOf(x)?.hue} className="-mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-hover max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-2">
               <button type="button" onClick={() => show(x.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left max-sm:basis-full">
-                <span className="mx-1.25 size-2 shrink-0 rounded-full bg-(--hue,var(--ink-4))" /><span className="line-clamp-2 min-w-0" title={x.title}>{x.title}</span><span className="shrink-0 text-sm text-ink-3 tabular-nums">{f.dayShort(x.due_date!)}</span>
+                <span className="mx-1.25 size-2 shrink-0 rounded-full bg-(--hue,var(--ink-4))" /><span className="line-clamp-2 min-w-0">{x.title}</span><span className="shrink-0 text-sm text-ink-3 tabular-nums">{f.dayShort(x.due_date!)}</span>
               </button>
               <div className="-mr-2 flex gap-1 max-sm:pl-7">
                 <Button size="sm" onClick={() => complete.mutate(x.id)}>{r.markDone}</Button>

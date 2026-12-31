@@ -87,7 +87,7 @@ export function CalendarView(props: ViewProps) {
     const time = timeOf(r)
     return (
       <button
-        key={r.key} type="button" data-key={r.key} data-hue={hue} title={r.title || t.common.untitled} onPointerDown={(e) => grab(e, r)} onClick={(e) => { e.stopPropagation(); open(opened === r.key ? null : r.key) }}
+        key={r.key} type="button" data-key={r.key} data-hue={hue} onPointerDown={(e) => grab(e, r)} onClick={(e) => { e.stopPropagation(); open(opened === r.key ? null : r.key) }}
         className={cx('mb-0.5 flex h-5.5 w-full min-w-0 touch-manipulation select-none items-center gap-1.5 rounded-sm px-1.5 text-left text-sm outline-offset-[-2px] transition-opacity', hue ? 'bg-hue-soft text-hue-ink' : 'bg-active text-ink', carried?.row.key === r.key && 'opacity-35', opened === r.key && 'shadow-[inset_0_0_0_1.5px_currentColor]', wide && 'h-7! px-2!')}
       >
         {time && <span className="shrink-0 tabular-nums opacity-75">{time}</span>}<span className="truncate">{r.title || t.common.untitled}</span>

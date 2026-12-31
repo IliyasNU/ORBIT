@@ -72,10 +72,10 @@ export function Shell() {
         <AnimatePresence initial={false}>
           {sidebar && (
             <motion.nav
-              key="sidebar" aria-label={t.nav.menu} initial={{ width: 0 }} animate={{ width: 248, transition: enter }} exit={{ width: 0, transition: leave }}
+              key="sidebar" aria-label={t.nav.menu} initial={{ width: 0 }} animate={{ width: 264, transition: enter }} exit={{ width: 0, transition: leave }}
               className="shrink-0 overflow-hidden border-r border-line bg-sunken"
             >
-              <div className="h-full w-62"><Sidebar /></div>
+              <div className="h-full w-66"><Sidebar /></div>
             </motion.nav>
           )}
         </AnimatePresence>
@@ -116,7 +116,7 @@ function Tabs() {
   const { pathname } = useLocation()
   // biome-ignore lint: close the menu whenever the page changes
   useEffect(() => { ui().set({ drawer: false }) }, [pathname])
-  const tab = 'flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] leading-none text-ink-3 aria-[current=page]:text-ink'
+  const tab = 'flex flex-1 flex-col items-center justify-center gap-0.5 text-[12px] leading-none text-ink-3 aria-[current=page]:text-ink'
   return (
     <>
       <nav className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(56px+env(safe-area-inset-bottom))] border-t border-line bg-canvas/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg" aria-label={t.nav.menu}>

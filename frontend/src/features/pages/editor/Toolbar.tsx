@@ -64,7 +64,7 @@ function KindList({ current, onPick }: { current?: string; onPick: (k: (typeof K
     <button key={k.key} type="button" onMouseDown={stay} onClick={() => onPick(k)} className={cx('flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left hover:bg-hover touch:h-11', current === k.key && 'bg-active')}>
       <k.icon size={16} className="shrink-0 text-ink-3" />
       <span className="flex-1 truncate">{t.pages.kinds[k.key]}</span>
-      <span className="text-sm text-ink-4 touch:hidden">{k.typed}</span>
+      <span className="text-sm text-ink-3 touch:hidden">{k.typed}</span>
     </button>
   ))
 }

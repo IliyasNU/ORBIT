@@ -200,8 +200,8 @@ function Stage({ project, milestone: m, tasks, folded, onFold, onGrab, onUp, onD
         {renaming && m ? (
           <NameField value={m.title} label={t.projects.milestoneHint} onDone={(v) => { setRenaming(false); if (v) save.mutate({ id: m.id, title: v }) }} className="w-full text-section" />
         ) : m && !compact ? (
-          <button type="button" title={title} onClick={() => setRenaming(true)} className={cx('min-w-0 cursor-text truncate text-section', complete && 'text-ink-2')}>{title}</button>
-        ) : <span title={title} className={cx('block min-w-0 truncate text-section', complete && 'text-ink-2')}>{title}</span>}
+          <button type="button" onClick={() => setRenaming(true)} className={cx('min-w-0 cursor-text truncate text-section', complete && 'text-ink-2')}>{title}</button>
+        ) : <span className={cx('block min-w-0 truncate text-section', complete && 'text-ink-2')}>{title}</span>}
         {compact ? <div className="text-sm text-ink-3 tabular-nums">{count}{count && m?.due_date && ' · '}{m?.due_date && due}</div> : !renaming && count && <span className="shrink-0 text-sm text-ink-3 tabular-nums">{count}</span>}
       </div>
       {!compact && due}

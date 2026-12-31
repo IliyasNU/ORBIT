@@ -99,7 +99,7 @@ function Palette() {
               {hits.map((h) => (
                 <Command.Item key={h.type + h.id} value={h.type + h.id} onSelect={go(h.link)} className={item}>
                   <span data-hue={h.color ?? undefined} className="contents">{h.icon ? <Glyph name={h.icon} size={17} className="text-ink-3" /> : <TypeIcon hit={h} />}</span>
-                  <span className="min-w-0 flex-1"><span className={cx('block truncate', h.done && 'opacity-60')}>{h.title ? <Matched text={h.title} at={h.title_matches} /> : t.common.untitled}</span>{h.snippet && !h.title_matches.length && <span className="block truncate text-sm text-ink-3">{h.snippet.text}</span>}</span>
+                  <span className="min-w-0 flex-1"><span className={cx('block truncate', h.done && 'text-ink-3')}>{h.title ? <Matched text={h.title} at={h.title_matches} /> : t.common.untitled}</span>{h.snippet && !h.title_matches.length && <span className="block truncate text-sm text-ink-3">{h.snippet.text}</span>}</span>
                   {h.subtitle && <span className="max-w-50 shrink-0 truncate text-sm text-ink-3">{h.subtitle}</span>}
                 </Command.Item>
               ))}

@@ -232,7 +232,7 @@ def _blocks(db: Session, user: User, prefs: Preferences, now: datetime) -> Itera
         yield Draft(
             kind="block",
             key=f"block:{b.id}:{b.start_at.astimezone(clock.zone('UTC')):%Y%m%dT%H%M}",
-            title=b.title,
+            title=text.pick("Подготовка: ", "Preparation: ") + b.title if b.kind in FIXED_KINDS else b.title,
             body=f"{text.pick('По плану', 'Planned')}: {text.span(start, end)}",
             link=links.TODAY,
             at=start,

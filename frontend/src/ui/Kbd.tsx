@@ -5,6 +5,7 @@ export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(
 /** `mod+k` → ⌘K on Apple devices, Ctrl K elsewhere. */
 export function Kbd({ keys, inverse, className }: { keys: string; inverse?: boolean; className?: string }) {
   const parts = keys.split('+').map((k) => {
+    if (k === 'plus') return '+'
     if (k === 'mod') return isMac ? '⌘' : 'Ctrl'
     if (k === 'shift') return '⇧'
     if (k === 'enter') return '↵'

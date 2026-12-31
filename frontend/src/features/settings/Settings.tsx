@@ -18,7 +18,7 @@ import { network } from '@/lib/network'
 import { useFormat } from '@/lib/format'
 import { disablePush, enablePush, pushState } from '@/lib/push'
 import {
-  Button, Combo, Confirm, Dialog, Field, Glyph, IconButton, IconPicker, Input, Segmented, Select, Switch, TimeField, toast, useCompact,
+  Button, Combo, Confirm, Dialog, Field, Glyph, IconButton, IconPicker, Input, Kbd, Segmented, Select, Switch, TimeField, toast, useCompact,
 } from '@/ui'
 import { QuietInput } from '../tasks/TaskPanel'
 import { Rhythm } from './Rhythm'
@@ -84,6 +84,7 @@ function Profile() {
         {!isDesktop && <Field inline label={p.email}><span className="px-2 text-ink-2">{me.email}</span></Field>}
         <Field inline label={p.language}><Segmented size="sm" label={p.language} value={prefs.locale} onChange={(locale) => save({ locale })} options={[{ value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }]} /></Field>
         <Field inline label={p.theme}><Segmented size="sm" label={p.theme} value={prefs.theme} onChange={(theme) => save({ theme })} options={(['system', 'light', 'dark'] as const).map((v) => ({ value: v, label: t.nav[v] }))} /></Field>
+        <Field inline label={p.size} hint={p.sizeHint} className="touch:hidden"><span className="flex gap-1.5 px-2 text-ink-2"><Kbd keys="mod+plus" /><Kbd keys="mod+−" /><Kbd keys="mod+0" /></span></Field>
         <Field inline label={p.timezone}><Combo align="end" items={zones} value={prefs.timezone} onPick={(timezone) => save({ timezone })} trigger={<Button variant="ghost" className="font-normal text-ink!">{prefs.timezone.replace(/_/g, ' ')}</Button>} /></Field>
         <Field inline label={p.weekStart}><Segmented size="sm" label={p.weekStart} value={String(prefs.week_start)} onChange={(v) => save({ week_start: Number(v) as 1 | 7 })} options={[{ value: '1', label: p.monday }, { value: '7', label: p.sunday }]} /></Field>
         {!isDesktop && <Field inline label={p.password}><Button size="sm" onClick={() => setChanging(true)}>{p.changePassword}</Button></Field>}

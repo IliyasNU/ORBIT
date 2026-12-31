@@ -2,6 +2,7 @@ import { ru as n } from '../plural'
 
 export const plan = {
   plan: {
+    prepare: (title: string) => `Подготовка: ${title}`, monthShows: 'Здесь сроки, экзамены и отдельные события. Занятия по расписанию и время на задачи видны в неделе и в дне.',
     title: 'План', views: { week: 'Неделя', day: 'День', month: 'Месяц', term: 'Семестр' }, prev: 'Назад', next: 'Вперёд', build: 'Собрать план', rebuild: 'Собрать заново', repair: 'Подправить план', building: 'Раскладываю задачи',
     unplannedTitle: 'Ждут места', unplannedHint: 'Перетащите задачу в расписание', unplannedEmpty: 'Все ближайшие задачи уже в плане', newEvent: 'Новое событие', newBlock: 'Блок', overlaps: (what: string, more: number) => `Пересекается: ${what}${more > 0 ? ` и ещё ${more}` : ''}`, allDay: 'Весь день', focusLoad: (a: string, b: string) => `${a} из ${b}`,
     pinned: 'Закреплён вручную', pin: 'Закрепить', unpin: 'Разрешить двигать', removeBlock: 'Убрать из плана', blockRemoved: 'Блок убран', openTask: 'Открыть задачу', whyHere: 'Почему здесь',

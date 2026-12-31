@@ -1,11 +1,11 @@
-import { CalendarCheck, CaretLeft, CaretRight, ClockCounterClockwise, DotsThree, ListPlus, MagicWand, Plus, X } from '@phosphor-icons/react'
+import { CalendarCheck, CaretLeft, CaretRight, Check, ClockCounterClockwise, DotsThree, ListPlus, MagicWand, Plus, X } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { addDays, addMonths, addWeeks, isSameDay, startOfMonth } from 'date-fns'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { data, http } from '@/api/client'
 import { undoProposal, useBlocks, useCreateBlock, useDraft, useEditDraft, useEvents, useMoveBlock, usePlanStatus, usePropose, useSaveEvent } from '@/api/planner'
-import { useOpenTasks } from '@/api/tasks'
+import { useDeadlines } from '@/api/tasks'
 import type { EventItem, Task } from '@/api/types'
 import { BarTitle, Page } from '@/app/Page'
 import { useContextOf, usePrefs } from '@/app/session'
@@ -60,7 +60,7 @@ export default function Plan() {
   const range = [isoMoment(from), isoMoment(addDays(from, Math.max(7, days)))] as const
   const { data: events = [] } = useEvents(...range)
   const { data: blocks = [] } = useBlocks(...range)
-  const { data: tasks = [] } = useOpenTasks()
+  const tasks = useDeadlines(isoDay(from), isoDay(addDays(from, Math.max(7, days) - 1)))
   const { data: draft } = useDraft()
   const { data: status } = usePlanStatus()
   const waiting = useWaiting()
@@ -78,7 +78,7 @@ export default function Plan() {
   const grid = useRef<GridHandle>(null)
 
   const hueOf = useCallback((x: { course_id?: string | null; project_id?: string | null; color?: string | null }, fallback: string) => contextOf(x)?.hue ?? x.color ?? fallback, [contextOf])
-  const items = useMemo(() => buildItems(events, blocks, draft, hueOf, contextOf), [events, blocks, draft, hueOf, contextOf])
+  const items = useMemo(() => buildItems(events, blocks, draft, hueOf, contextOf, t.plan.prepare), [events, blocks, draft, hueOf, contextOf, t])
   const loads = useMemo(() => new Map((draft?.days ?? []).map((d) => [d.day, { focus: d.focus, capacity: d.capacity }])), [draft])
   const dayLoads = useMemo(() => {
     if (draft) return loads
@@ -133,7 +133,7 @@ export default function Plan() {
   const dropTask = (task: Task, slot: Slot) => createBlock.mutate({ task_id: task.id, title: '', start_at: isoMoment(slot.start), end_at: isoMoment(slot.end) })
 
   const wake = Number(prefs.planning.wake.slice(0, 2)) * 60
-  const title = view === 'day' ? (compact ? f.day(date) : f.full(date)) : view === 'term' ? t.plan.views.term : (compact ? f.monthOnly : f.month)(view === 'week' ? addDays(first, 3) : date)
+  const title = view === 'day' ? (compact ? f.dayShort(date) : f.full(date)) : view === 'term' ? t.plan.views.term : (compact ? f.monthOnly : f.month)(view === 'week' ? addDays(first, 3) : date)
   const actionLabel = status?.has_plan ? t.plan.repair : t.plan.build
   const views = (compact ? ['day', 'month', 'term'] : ['day', 'week', 'month', 'term']) as View[]
   // With a task opened beside it, or in a small window, the bar keeps the month and moves the rest into its menu.
@@ -147,7 +147,7 @@ export default function Plan() {
         actions={
           <>
             {!compact && view !== 'term' && <Pager t={t} short={tight} onStep={step} onToday={() => go({ date: today })} />}
-            <Segmented size="sm" className="mx-1" label={t.plan.title} value={view} onChange={(v) => go({ view: v })} options={views.map((v) => ({ value: v, label: t.plan.views[v] }))} />
+            <Segmented size="sm" className={compact ? 'mx-0.5 [&_button]:px-2 [&_button]:text-xs' : 'mx-1'} label={t.plan.title} value={view} onChange={(v) => go({ view: v })} options={views.map((v) => ({ value: v, label: t.plan.views[v] }))} />
             {!small && !draft && view !== 'term' && view !== 'month' && <IconButton icon={ListPlus} label={t.plan.unplannedTitle} active={side} onClick={() => setSide(!side)} />}
             {!small && <IconButton icon={Plus} label={t.plan.newEvent} shortcut="N" onClick={() => setDialog({})} />}
             {tight && !draft && <IconButton icon={MagicWand} label={actionLabel} active={!!status && status.suggestion !== 'none'} onClick={() => build()} />}
@@ -286,10 +286,10 @@ function AllDay({ day, events, tasks, onTask }: { day: string; events: EventItem
   const rows = open ? due : due.slice(0, due.length > 3 ? 2 : 3)
   return (
     <>
-      {all.map((e) => <div key={e.id + e.occurrence} data-hue={contextOf(e)?.hue ?? e.color ?? 'slate'} title={e.title} className="truncate rounded-sm bg-hue-soft px-1.5 py-0.5 text-xs text-hue-ink">{e.title}</div>)}
+      {all.map((e) => <div key={e.id + e.occurrence} data-hue={contextOf(e)?.hue ?? e.color ?? 'slate'} className="truncate rounded-sm bg-hue-soft px-1.5 py-0.5 text-xs text-hue-ink">{e.title}</div>)}
       {rows.map((x) => (
-        <button key={x.id} type="button" data-hue={contextOf(x)?.hue ?? 'slate'} onClick={() => onTask(x.id)} title={`${t.tasks.due}: ${x.title}`} className="flex h-5 w-full min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-left text-xs text-ink-2 hover:bg-hover hover:text-ink">
-          <span className="size-1.75 shrink-0 rounded-full border-[1.5px] border-hue" /><span className="truncate">{x.title}</span>{x.due_time && <span className="ml-auto shrink-0 text-ink-3 tabular-nums">{x.due_time.slice(0, 5)}</span>}
+        <button key={x.id} type="button" data-hue={contextOf(x)?.hue ?? 'slate'} onClick={() => onTask(x.id)} aria-label={`${t.tasks.due}: ${x.title}${x.status === 'done' ? `, ${t.statuses.done.toLowerCase()}` : ''}`} data-full={[x.title, x.due_time?.slice(0, 5)].filter(Boolean).join('\n')} className={cx('flex h-5 w-full min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-left text-xs hover:bg-hover hover:text-ink', x.status === 'done' ? 'text-ink-3' : 'text-ink-2')}>
+          {x.status === 'done' ? <Check size={10} weight="bold" className="-mx-px shrink-0" /> : <span className="size-1.75 shrink-0 rounded-full border-[1.5px] border-hue" />}<span className="truncate">{x.title}</span>{x.due_time && <span className="ml-auto shrink-0 text-ink-3 tabular-nums">{x.due_time.slice(0, 5)}</span>}
         </button>
       ))}
       {!open && due.length > 3 && <button type="button" onClick={() => setOpen(true)} className="h-5 px-1.5 text-left text-xs text-ink-3 hover:text-ink">+{due.length - 2}</button>}

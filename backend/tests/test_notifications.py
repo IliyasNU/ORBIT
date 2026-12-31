@@ -184,6 +184,14 @@ def test_blocks_are_announced_only_on_request(api):
     assert len(inbox(api, "2027-01-19T08:00")) == 1, "a block during quiet hours is not worth waking anyone"
 
 
+def test_time_for_an_exam_is_announced_as_preparation(api):
+    prefer(api, blocks=True)
+    quiz = api.post_("/api/tasks", {"title": "Quiz 1", "kind": "quiz", "due_date": "2027-01-21", "due_time": "09:00"})
+    api.post_("/api/blocks", {"task_id": quiz["id"], "start_at": f"{MON}T14:00:00+05:00", "end_at": f"{MON}T15:00:00+05:00"})
+    run(f"{MON}T14:01")
+    assert [n["title"] for n in inbox(api, f"{MON}T14:01") if n["kind"] == "block"] == ["Подготовка: Quiz 1"]
+
+
 # --- deadlines and review --------------------------------------------------------------------------
 
 

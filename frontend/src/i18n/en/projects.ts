@@ -40,7 +40,8 @@ export const projects: Pick<Dictionary, 'projects'> = {
     },
     table: {
       title: 'Title', status: 'Status', milestone: 'Stage', due: 'Due', priority: 'Priority', estimate: 'Estimate', spent: 'Spent', course: 'Course', goal: 'Goal', start: 'Not before', columns: 'Columns', selectAll: 'Select all', select: 'Select', selected: (x) => `${x} selected`, clear: 'Clear selection',
-      empty: 'No tasks yet', total: 'Total', sort: (s) => `Sort by ${s}`,
+      empty: 'No tasks yet', total: 'Total', usual: 'No estimate of its own. The usual time for such tasks is taken', sum: 'Sum of the rows',
+      sumUsual: (x) => `Sum of the rows. ${n(x, 'task')} without an estimate of its own counts with the usual time. Enter yours to make the total exact`, sort: (s) => `Sort by ${s}`,
     },
   },
 }

@@ -45,6 +45,7 @@ const bin = (name) => join(postgres, 'bin', win ? `${name}.exe` : name)
 const log = (text) => appendFileSync(join(logs, 'program.log'), `${new Date().toISOString()} ${text}\n`)
 
 let window, server, base, databaseRuns = false, leaving = false
+let remember = () => {} // the place and size of the window
 
 // --- what belongs to this installation
 
@@ -143,7 +144,19 @@ function open() {
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#111216' : '#ffffff', webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false },
   })
   if (size.maximized) window.maximize()
-  window.on('close', () => { try { writeFileSync(file, JSON.stringify({ ...window.getNormalBounds(), maximized: window.isMaximized() })) } catch { /* not important */ } })
+  remember = () => { try { writeFileSync(file, JSON.stringify({ ...window.getNormalBounds(), maximized: window.isMaximized(), zoom })) } catch { /* not important */ } }
+  window.on('close', () => remember())
+  // There is no menu here, so the usual keys for a larger or smaller page are answered by hand. The size is kept.
+  let zoom = size.zoom ?? 0
+  window.webContents.on('did-finish-load', () => window.webContents.setZoomLevel(zoom))
+  window.webContents.on('before-input-event', (e, key) => {
+    if (key.type !== 'keyDown' || key.alt || !(process.platform === 'darwin' ? key.meta : key.control)) return
+    const step = ['=', '+'].includes(key.key) || ['Equal', 'NumpadAdd'].includes(key.code) ? 0.5 : ['-', '_'].includes(key.key) || ['Minus', 'NumpadSubtract'].includes(key.code) ? -0.5 : null
+    if (step === null && !['Digit0', 'Numpad0'].includes(key.code)) return
+    e.preventDefault()
+    zoom = step === null ? 0 : Math.max(-2, Math.min(4, zoom + step))
+    window.webContents.setZoomLevel(zoom)
+  })
   window.on('page-title-updated', (e) => e.preventDefault())
   const outside = (url) => { if (/^(https?|mailto):/.test(url)) void shell.openExternal(url) }
   window.webContents.setWindowOpenHandler(({ url }) => { if (base && url.startsWith(`${base}/`)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } }; outside(url); return { action: 'deny' } })
@@ -235,7 +248,11 @@ if (!await alone()) app.quit()
 else {
   app.on('second-instance', () => { if (window) { if (window.isMinimized()) window.restore(); window.focus() } })
   app.on('window-all-closed', () => app.quit())
-  app.on('before-quit', (e) => { if (server || databaseRuns) { e.preventDefault(); if (!leaving) void stop().then(() => app.exit(0)) } })
+  app.on('before-quit', (e) => {
+    // Leaving through the menu never closes the window by itself.
+    if (window && !window.isDestroyed()) remember()
+    if (server || databaseRuns) { e.preventDefault(); if (!leaving) void stop().then(() => app.exit(0)) }
+  })
   void app.whenReady().then(async () => {
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
     session.defaultSession.setPermissionRequestHandler((_w, what, answer) => answer(what === 'clipboard-sanitized-write' || what === 'fullscreen'))

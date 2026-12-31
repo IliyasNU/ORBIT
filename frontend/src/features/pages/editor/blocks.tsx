@@ -163,8 +163,8 @@ const PageLink = createReactBlockSpec(
           className="page-link -mx-1.5 flex w-fit max-w-[calc(100%+12px)] select-none items-center gap-2 rounded-md px-1.5 py-0.5 transition-colors hover:bg-hover touch:py-1.5"
         >
           {page ? <PageGlyph page={page} size={17} className="text-ink-3" /> : <FileText size={17} className="shrink-0 text-ink-4" />}
-          <span className={cx('truncate', gone ? 'text-ink-4' : 'font-medium shadow-[0_1px_0_var(--line-strong)]')}>{label}</span>
-          {gone && <span className="shrink-0 text-sm text-ink-4">{t.pages.linkGone}</span>}
+          <span className={cx('truncate', gone ? 'text-ink-3' : 'font-medium shadow-[0_1px_0_var(--line-strong)]')}>{label}</span>
+          {gone && <span className="shrink-0 text-sm text-ink-3">{t.pages.linkGone}</span>}
         </a>
       )
     },

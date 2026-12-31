@@ -216,7 +216,7 @@ function TreeRow({ line, tree, active, actions, setOpen, onMove, mark, faded }: 
           )}
         >
           <NavLink
-            to={`/p/${node.id}`} data-node={node.id} draggable={false} title={node.title || undefined} onPointerEnter={() => prefetchPage(node.id)}
+            to={`/p/${node.id}`} data-node={node.id} draggable={false} onPointerEnter={() => prefetchPage(node.id)}
             onKeyDown={(e) => { if (e.key === 'F2') { e.preventDefault(); setRenaming(true) } if (e.key === 'Delete') { e.preventDefault(); void actions.remove(node) } }}
             className="flex min-w-0 flex-1 items-center gap-2 self-stretch pl-2 outline-offset-[-2px]"
           >
