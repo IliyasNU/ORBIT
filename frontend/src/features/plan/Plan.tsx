@@ -14,6 +14,7 @@ import { cx } from '@/lib/cx'
 import { isoDay, isoMoment, startOfWeek, toDate, useFormat } from '@/lib/format'
 import { useHotkeys } from '@/lib/hotkeys'
 import { useToday } from '@/lib/now'
+import { useMediaQuery } from '@/lib/media'
 import { useWidth } from '@/lib/size'
 import { Button, IconButton, Menu, Popover, Segmented, toast, useCompact } from '@/ui'
 import { useOpenTask } from '../tasks/TaskRow'
@@ -33,6 +34,8 @@ export default function Plan() {
   const t = useT()
   const f = useFormat()
   const compact = useCompact()
+  // A small tablet has no room for a sidebar, but it has for a week.
+  const weekly = useMediaQuery('(min-width: 700px)')
   const [box, width] = useWidth()
   const prefs = usePrefs()
   const today = useToday()
@@ -40,7 +43,7 @@ export default function Plan() {
   const { open: openTask, show } = useOpenTask()
   const contextOf = useContextOf()
   const raw = params.get('view') as View | null
-  const view: View = compact && (!raw || raw === 'week') ? 'day' : (raw ?? 'week')
+  const view: View = compact && (!raw || (raw === 'week' && !weekly)) ? 'day' : (raw ?? 'week')
   const date = useMemo(() => (params.get('date') ? toDate(params.get('date')!) : today), [params, today])
   const go = useCallback((patch: { view?: View; date?: Date; event?: string }) => {
     setParams((p) => {
@@ -133,28 +136,30 @@ export default function Plan() {
   const dropTask = (task: Task, slot: Slot) => createBlock.mutate({ task_id: task.id, title: '', start_at: isoMoment(slot.start), end_at: isoMoment(slot.end) })
 
   const wake = Number(prefs.planning.wake.slice(0, 2)) * 60
-  const title = view === 'day' ? (compact ? f.day(date) : f.full(date)) : view === 'term' ? t.plan.views.term : (compact ? f.monthOnly : f.month)(view === 'week' ? addDays(first, 3) : date)
+  const title = view === 'day' ? (compact ? f.dayShort(date) : f.full(date)) : view === 'term' ? t.plan.views.term : (compact ? f.monthOnly : f.month)(view === 'week' ? addDays(first, 3) : date)
   const actionLabel = status?.has_plan ? t.plan.repair : t.plan.build
-  const views = (compact ? ['day', 'month', 'term'] : ['day', 'week', 'month', 'term']) as View[]
+  const views = (['day', 'week', 'month', 'term'] as View[]).filter((v) => v !== 'week' || !compact || weekly)
   // With a task opened beside it, or in a small window, the bar keeps the month and moves the rest into its menu.
-  const tight = !compact && width > 0 && width < 800
+  const tight = !compact && width > 0 && width < 880
   const small = compact || tight
+  // The strip of days leads to other days on a phone; weeks and months get a line of their own for that.
+  const paged = compact && (view === 'week' || view === 'month')
 
   return (
     <>
       <Page
-        flush name={t.plan.title} title={<BarTitle>{title}</BarTitle>}
+        flush name={t.plan.title} title={!paged && <BarTitle>{title}</BarTitle>}
         actions={
           <>
             {!compact && view !== 'term' && <Pager t={t} short={tight} onStep={step} onToday={() => go({ date: today })} />}
-            <Segmented size="sm" className="mx-1" label={t.plan.title} value={view} onChange={(v) => go({ view: v })} options={views.map((v) => ({ value: v, label: t.plan.views[v] }))} />
+            <Segmented size="sm" className={compact ? '-mx-1' : 'mx-1'} label={t.plan.title} value={view} onChange={(v) => go({ view: v })} options={views.map((v) => ({ value: v, label: t.plan.views[v] }))} />
             {!small && !draft && view !== 'term' && view !== 'month' && <IconButton icon={ListPlus} label={t.plan.unplannedTitle} active={side} onClick={() => setSide(!side)} />}
             {!small && <IconButton icon={Plus} label={t.plan.newEvent} shortcut="N" onClick={() => setDialog({})} />}
             {tight && !draft && <IconButton icon={MagicWand} label={actionLabel} active={!!status && status.suggestion !== 'none'} onClick={() => build()} />}
             {!draft && !small && <Button size="sm" variant={status && status.suggestion !== 'none' ? 'primary' : 'secondary'} busy={propose.isPending} onClick={() => build()} className={cx('ml-1 transition-opacity', !status && 'opacity-0')}>{actionLabel}</Button>}
             <Menu items={[
               compact && { icon: MagicWand, label: actionLabel, onSelect: () => build() },
-              tight && view !== 'term' && { icon: CalendarCheck, label: t.dates.today, onSelect: () => go({ date: today }) },
+              (tight || paged) && view !== 'term' && { icon: CalendarCheck, label: t.dates.today, onSelect: () => go({ date: today }) },
               small && { icon: Plus, label: t.plan.newEvent, onSelect: () => setDialog({}) },
               { icon: ClockCounterClockwise, label: t.plan.rebuild, onSelect: () => build(true) },
             ]}
@@ -163,6 +168,7 @@ export default function Plan() {
         }
       >
         {wantedProposal && !draft && <Applied id={wantedProposal} onClose={closeApplied} />}
+        {paged && <div className="flex h-10 shrink-0 items-center justify-between pl-4 pr-2"><BarTitle>{f.month(date)}</BarTitle><Pager t={t} short onStep={step} onToday={() => go({ date: today })} /></div>}
         {compact && view === 'day' && <DayStrip date={date} onPick={(d) => go({ date: d })} />}
         <div ref={box} className="flex min-h-0 flex-1">
           {view === 'term' ? <TermView onWeek={(d) => go({ view: compact ? 'day' : 'week', date: d })} /> : view === 'month' ? (

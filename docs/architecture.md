@@ -79,6 +79,18 @@ their local time across daylight-saving changes.
 **Neutral about the past.** Missed blocks become history when a new plan is applied. After five days of absence the
 welcome-back flow offers a decision for each passed deadline and rebuilds the plan with lighter first days.
 
+**One workspace, not two copies.** The browser and the program share a workspace by using the same server, not by copying changes
+between databases. Two databases that both accept changes would need rules for conflicts in forty tables, and a planner that
+rearranges the day in both would produce them all the time. So the program either works on its own or is a window to a server;
+the data moves as an archive (`portability`) when somebody switches. The price: connected and without a network, the program
+shows what it knew last, as a browser does, and cannot change it.
+
+**News names tables, not content.** `core/changes.py` collects what a session writes and announces it with the commit through
+PostgreSQL's `NOTIFY`: nothing for a rollback, and heard by every server process. `/api/live` passes the names on to the open
+windows of the person, and `lib/live.ts` loads what shows these tables. No second description of the data can get out of step
+with the first, and who may see what is still decided in one place. A window skips its own changes (`X-Orbit-Client`), gives
+its connection back after a minute in the background, and after any gap loads everything it shows.
+
 ## Security
 
 Sessions are opaque tokens in an HttpOnly, SameSite=Lax cookie, stored hashed; passwords use Argon2. Writes are accepted
@@ -89,7 +101,13 @@ deadline for the whole request. AI keys are encrypted at rest and never returned
 tested per module.
 
 What strangers can send is bounded: bodies by size before they are read, repetition rules by what they can expand to, documents
-by the length of their lines and tables, so that the time to read one grows with its size and not faster. A person can keep
+by the length of their lines and tables, so that the time to read one grows with its size and not faster.
+
+The interface may ask the program for four things (`desktop/bridge.cjs`), and only from the page the window shows. Passwords leave
+the computer over HTTPS only. A server cannot destroy the data of the program: before it takes over a workspace, a copy of its own
+goes to `copies/`.
+
+A person can keep
 only a few slow jobs running at once (`Slots`). `tests/test_safety.py` holds a case for each of these.
 
 ## Long lists
@@ -103,7 +121,8 @@ changes only when a name does. Rows are memoised: pass them stable functions.
 `desktop/main.mjs` (Electron) starts PostgreSQL and the server from its own resources, on ports of this machine only, creates the
 one account with a password nobody has to know, and shows the interface. `prepare.mjs` collects the parts, `serve.py` ends the
 server when the program is gone, `smoke.mjs` uses the finished program. The interface hides accounts and passwords there
-(`lib/desktop.ts`). Messages of the bell are shown by the program itself, because there is no push service.
+(`lib/desktop.ts`), unless the program is connected to a server (`remote.mjs`): then it starts neither of the two and shows that
+server, with accounts and passwords. Messages of the bell are shown by the program itself, because there is no push service.
 
 ## Extending
 
@@ -113,6 +132,10 @@ server when the program is gone, `smoke.mjs` uses the finished program. The inte
   models and upgrades a database of the first days with its data.
 - A new table must belong to a user, directly or through a parent: export, restore and account removal find it by that, and
   `tests/test_portability.py` fails until it is covered.
+- An integration (Google Calendar, a messenger, Notion) is a module as well: its table holds the connection of a person, with secrets
+  through `core/security.encrypt`; requests go out through `core/outbound.py`; what it brings becomes ordinary tasks and events, as
+  `calendar/sources.py` does with subscribed calendars. `changes.subscribe` tells it at once when something of a person has changed.
+  It calls in every server process, so the work itself belongs to the background worker, of which only one is active.
 - A new error code needs a text in both dictionaries (`errors` in `i18n/*/common.ts`); `tests/test_codes.py` checks it.
 - A new assistant ability is one tool in `modules/assistant/tools/`, with a preview and undo; AI and command mode share it.
 - A new import format is an extractor in `modules/imports/extract.py`; parsers work on the extracted text and tables.

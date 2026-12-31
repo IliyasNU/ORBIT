@@ -48,6 +48,9 @@ Never uppercase labels, never larger than the page title except the focus timer.
 desktop, 16 px mobile. 32 px between sections, 8–12 px inside groups. List rows are 36 px on desktop, 44 px on mobile.
 Radii: 6 controls, 8 blocks and rows, 12 popovers and dialogs.
 
+Under 820 px the page has tabs at the bottom and the sidebar is a sheet. From 820 to 959 px, a tablet held upright, the sidebar floats
+above the page; the page keeps the full width. Shortcuts are shown only where there is a pointer that hovers.
+
 ## Colour tokens (`src/styles/theme.css`)
 
 `canvas` content plane · `sunken` sidebar and wells · `raised` popovers, dialogs, cards · `hover`, `active` washes ·
@@ -81,5 +84,5 @@ weight at 16–18 px, `bold` for small signs, `fill` for the active navigation i
 
 ## Checklist for a finished screen
 
-Russian and English, light and dark, 1440 / 1024 / 390 px wide, loading, empty, long titles, keyboard, touch, undo,
+Russian and English, light and dark, 1440 / 1024 / 834 / 744 / 390 px wide, loading, empty, long titles, keyboard, touch, undo,
 error from the server, no layout shift, no horizontal scroll on mobile.

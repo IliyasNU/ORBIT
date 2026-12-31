@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useMediaQuery } from '@/lib/media'
 
 type State = {
   sidebar: boolean
@@ -25,3 +26,13 @@ export const useUi = create<State>((set) => ({
   },
 }))
 export const ui = () => useUi.getState()
+
+const NARROW = '(min-width: 820px) and (max-width: 959px)'
+/** On a tablet held upright the sidebar would take a third of the screen. There it floats above the page and goes away after use. */
+export function useSidebar() {
+  const floating = useMediaQuery(NARROW)
+  const shown = useUi((s) => (floating ? s.drawer : s.sidebar))
+  return { floating, shown }
+}
+export const showSidebar = (show: boolean) => ui().set(matchMedia(NARROW).matches ? { drawer: show } : { sidebar: show })
+export const toggleSidebar = () => showSidebar(!(matchMedia(NARROW).matches ? ui().drawer : ui().sidebar))

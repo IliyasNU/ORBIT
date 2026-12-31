@@ -23,7 +23,7 @@ export function Shortcuts() {
               {rows.map(([keys, label]) => (
                 <div key={keys} className="flex min-h-8 items-center justify-between gap-4">
                   <dt>{label}</dt>
-                  <dd className="flex shrink-0 gap-1.5 text-ink-2">{keys.split(' ').map((x) => <Kbd key={x} keys={x} />)}</dd>
+                  <dd className="flex shrink-0 gap-1.5 text-ink-2">{keys.split(' ').map((x) => <Kbd key={x} keys={x} always />)}</dd>
                 </div>
               ))}
             </dl>

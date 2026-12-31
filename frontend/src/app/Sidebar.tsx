@@ -14,7 +14,7 @@ import { PageTree } from '@/features/pages/PageTree'
 import { NotificationBell } from '@/features/notifications/Bell'
 import { queryClient } from './query'
 import { savePrefs, useCourses, useMe, usePrefs, useProjects } from './session'
-import { ui, useUi } from './ui-state'
+import { ui } from './ui-state'
 
 const itemStyle =
   'group/item flex h-8 min-w-0 items-center gap-2.5 rounded-md px-2 text-base text-ink-2 transition-colors hover:bg-hover hover:text-ink touch:h-11'
@@ -180,5 +180,3 @@ function AccountMenu() {
     </Menu>
   )
 }
-
-export const useSidebarShown = () => useUi((s) => s.sidebar)

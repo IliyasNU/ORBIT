@@ -4,7 +4,7 @@ import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
 import { IconButton, useCompact } from '@/ui'
 import { usePrefs } from './session'
-import { useUi } from './ui-state'
+import { showSidebar, useSidebar, useUi } from './ui-state'
 
 /** Frame shared by every screen: a quiet sticky header and a content column that never jumps. */
 export function Page({
@@ -15,7 +15,7 @@ export function Page({
 }) {
   const t = useT()
   const compact = useCompact()
-  const sidebar = useUi((s) => s.sidebar)
+  const { shown, floating } = useSidebar()
   const set = useUi((s) => s.set)
   const assistant = usePrefs().assistant?.enabled !== false
   useEffect(() => { document.title = name ? `${name} · ORBIT` : 'ORBIT' }, [name])
@@ -23,8 +23,8 @@ export function Page({
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col">
       <header className="flex h-13 shrink-0 items-center gap-2 px-4 md:px-5">
-        {!compact && !sidebar && (
-          <IconButton icon={SidebarSimple} label={t.nav.expand} shortcut="[" onClick={() => set({ sidebar: true })} className="-ml-1.5" />
+        {!compact && (floating || !shown) && (
+          <IconButton icon={SidebarSimple} label={t.nav.expand} shortcut="[" onClick={() => showSidebar(true)} className="-ml-1.5" />
         )}
         <div className="flex min-w-0 flex-1 items-center gap-2">{title}</div>
         <div className="flex shrink-0 items-center gap-1">

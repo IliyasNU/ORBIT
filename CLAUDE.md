@@ -12,6 +12,7 @@ architecture and decisions in `docs/architecture.md`.
   - `orbit/nlp` — date and quick-add parsing (ru/en), no external services
   - `orbit/modules/<domain>/` — `models.py`, `router.py`, `service.py`. A package with `router.py` is mounted automatically
 - `frontend/` — Vite, React, TypeScript, Tailwind. Single-page app served by the backend in production
+- `desktop/` — the program for a computer (Electron): the same interface with its own server inside, or connected to one
 - `samples/` — realistic documents used by the demo workspace and by tests
 - `e2e/` — Playwright user journeys
 
@@ -20,7 +21,7 @@ architecture and decisions in `docs/architecture.md`.
 ```bash
 # backend (from backend/)
 uv sync && uv run alembic upgrade head
-uv run uvicorn orbit.main:app --reload --port 8000
+uv run uvicorn orbit.main:app --reload --port 8000 --timeout-graceful-shutdown 1   # open windows hold a connection
 uv run pytest -n 4            # each run creates its own database; set ORBIT_TEST_SUFFIX to run suites in parallel
 uv run ruff check . --fix
 
@@ -50,6 +51,8 @@ npm run check                 # typecheck + lint + unit tests
 - Every row is loaded with `owned(db, Model, id, user.id)`; client-supplied references are checked with `check_ref`.
 - Errors: raise `OrbitError("code", **params)`; the frontend translates codes. Never return prose from the server.
 - Response and request bodies are Pydantic models. Patches use `model_dump(exclude_unset=True)`.
+- Changes are announced with the commit by themselves (`core/changes.py`). A session made outside a request calls `made_by`;
+  a new table gets a line in `SHOWN_IN` (`frontend/src/lib/live.ts`). A `GET` never changes anything, or windows would wake each other.
 - Soft-deleted tables use `live(Model, user.id)`.
 - Router tag + function name form the operation id, so function names must be unique inside a module.
 - Tests go through HTTP with the `api` fixture (`tests/conftest.py`); pure logic is tested directly.

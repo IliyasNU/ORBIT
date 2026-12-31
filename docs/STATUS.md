@@ -2,7 +2,7 @@
 
 Read this first when continuing the work. Update it at every checkpoint.
 
-**Version 1.0 is feature-complete.** Everything below exists, is connected to the rest and is covered by tests.
+**Version 1.1: the program and every browser can share one workspace.** Version 1.0 was feature-complete. Everything below exists, is connected to the rest and is covered by tests.
 
 | Area | Backend (`backend/orbit/modules`) | Interface (`frontend/src/features`) |
 |---|---|---|
@@ -19,6 +19,8 @@ Read this first when continuing the work. Update it at every checkpoint.
 | Assistant: with a model or rule-based | `assistant` | `assistant` |
 | Reminders, notifications, web push | `notifications` | `notifications` |
 | Wishlist and budget | `wishlist` | `wishlist` |
+| Live changes between devices | `live`, `core/changes.py` | `lib/live.ts`, `settings/Sync` |
+| The program on its own or connected to a server | `desktop/main.mjs`, `remote.mjs` | `lib/desktop.ts`, `settings/Sync` |
 | Search, export and restore, trash | `search`, `portability`, `home` | `app/CommandPalette`, `settings` |
 
 ## How it is checked
@@ -27,8 +29,9 @@ Read this first when continuing the work. Update it at every checkpoint.
   events (`test_calendar_random.py`) and of undo (`test_undo_random.py`; `ORBIT_SEEDS=300` tries more); isolation of accounts for
   every address (`test_isolation.py`); migrations against models and on data of the first days; translations of every code
 - `frontend` (`npm run check`): types, lint, pure logic
-- `e2e` (`npm test`): twelve journeys against the container image
-- `desktop/smoke.mjs` uses the packaged program: first start, a PDF, closing, a crash, nothing left running (workflow "Desktop")
+- `e2e` (`npm test`): nineteen journeys against the container image, seven of them with several devices, tablets and without a network
+- `desktop/smoke.mjs` uses the packaged program: first start, a PDF, closing, a crash, nothing left running, connecting
+  to a server and back (workflow "Desktop")
 - CI runs all three (`.github/workflows/ci.yml`)
 - By hand before 1.0: independent reviews of security (19 findings), of the first use (22) and twice of the latest changes (14 and
   12), all fixed; the image upgraded on a server with data; `deploy/` tried from a home computer to a server behind HTTPS, with a
@@ -42,6 +45,8 @@ Read this first when continuing the work. Update it at every checkpoint.
 - Scanned PDFs without a text layer are recognised as such and refused; there is no OCR
 - Equations of Word notes become LaTeX (in pages: text between dollar signs); in tables and in PDFs they stay plain text
 - One process serves everything; several workers are possible (`ORBIT_WORKERS`), the background jobs then run in one of them
+
+- Connected to a server and without a network, the program and the browser show the last known state but cannot change it
 
 ## Ideas for later
 

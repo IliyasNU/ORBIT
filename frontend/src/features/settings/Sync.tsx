@@ -30,7 +30,7 @@ function Connected({ disconnect }: { disconnect?: Program }) {
     <>
       <div className={lines}>
         <Field inline label={s.state} hint={live ? s.liveHint : s.pausedHint}><span role="status" className="flex items-center gap-2 text-ink-2"><span className={cx('size-2 rounded-full', live ? 'bg-ink' : 'shadow-[inset_0_0_0_1.5px_var(--ink-4)]')} />{live ? s.live : s.paused}</span></Field>
-        <Field inline label={s.address} hint={here ? s.addressHere : s.addressHint}>
+        <Field inline label={s.address} hint={here ? s.addressHere : s.addressHint} className="max-sm:flex-wrap max-sm:gap-y-1">
           <span className="flex items-center gap-1"><span className="max-w-60 truncate text-ink-2 max-sm:max-w-40">{location.host}</span>{!!navigator.clipboard && <IconButton icon={Copy} label={t.common.copy} onClick={copy} />}</span>
         </Field>
         {!isDesktop && !isInstalled() && (install || isApple()) && (

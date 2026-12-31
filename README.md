@@ -48,10 +48,18 @@ the container (that is how Docker presents it), or the address of the proxy.
 
 ## As a program
 
-`desktop/` turns ORBIT into a program for one computer, with its own database inside: no Docker, no account, no password. The
+`desktop/` turns ORBIT into a program for a computer, with its own database inside: no Docker, no account, no password. The
 workflow "Desktop" (Actions → Desktop → Run workflow) builds and tries it on Windows and macOS and keeps the installers as
 downloads of its run; they are not signed, so the system asks once whether to open them. Everything is stored in
 `%LOCALAPPDATA%\ORBIT` or `~/Library/Application Support/ORBIT` and stays there when the program is updated or removed.
+
+## On every device
+
+ORBIT in a browser is the whole ORBIT, on a computer, a tablet and a phone, and can be installed there as an app (Settings → Sync).
+The program can join in: Settings → Sync → Connect takes the address of your server and your account, brings the data of the computer
+along if you like, and from then on both show the same workspace. What changes in one place appears in the others at once.
+Disconnecting takes everything back to the computer. This needs ORBIT on a server with HTTPS, see above; a program that is not
+connected keeps working on its own.
 
 ## Develop
 

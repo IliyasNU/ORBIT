@@ -24,7 +24,7 @@ import { queryClient } from './query'
 import { usePrefs } from './session'
 import { Shortcuts } from './Shortcuts'
 import { Sidebar } from './Sidebar'
-import { ui, useUi } from './ui-state'
+import { toggleSidebar, ui, useSidebar, useUi } from './ui-state'
 
 const AssistantPanel = lazy(() => import('@/features/assistant/Panel'))
 
@@ -32,7 +32,7 @@ export function Shell() {
   const t = useT()
   const compact = useCompact()
   const nav = useNavigate()
-  const sidebar = useUi((s) => s.sidebar)
+  const sidebar = useSidebar()
   const assistant = useUi((s) => s.assistant)
   const [params, setParams] = useSearchParams()
   const today = useToday()
@@ -60,7 +60,7 @@ export function Shell() {
     'mod+j': () => ui().set({ assistant: !ui().assistant }),
     q: () => ui().set({ capture: {} }),
     'shift+/': () => ui().set({ shortcuts: true }),
-    '[': () => ui().set({ sidebar: !ui().sidebar }),
+    '[': toggleSidebar,
     'g t': () => nav('/'), 'g p': () => nav('/plan'), 'g a': () => nav('/tasks'), 'g s': () => nav('/courses'), 'g b': () => nav('/projects'), 'g r': () => nav('/roadmaps'),
     'g g': () => nav('/goals'), 'g i': () => nav('/insights'), 'g ,': () => nav('/settings'),
   })
@@ -68,9 +68,9 @@ export function Shell() {
   return (
     <div className="flex h-dvh overflow-hidden bg-canvas">
       <a href="#content" className="sr-only z-90 rounded-md bg-ink px-3 py-2 text-inverse focus:not-sr-only focus:fixed focus:left-2 focus:top-2">{t.nav.skip}</a>
-      {!compact && (
+      {!compact && !sidebar.floating && (
         <AnimatePresence initial={false}>
-          {sidebar && (
+          {sidebar.shown && (
             <motion.nav
               key="sidebar" aria-label={t.nav.menu} initial={{ width: 0 }} animate={{ width: 248, transition: enter }} exit={{ width: 0, transition: leave }}
               className="shrink-0 overflow-hidden border-r border-line bg-sunken"
@@ -87,6 +87,7 @@ export function Shell() {
       </div>
       {taskId ? <TaskPanel key={taskId} id={taskId} /> : assistant && <Suspense><AssistantPanel /></Suspense>}
       {compact && <Tabs />}
+      {(compact || sidebar.floating) && <Drawer sheet={compact} />}
       <CommandPalette />
       <CaptureDialog />
       <Shortcuts />
@@ -111,35 +112,41 @@ function Offline() {
 
 function Tabs() {
   const t = useT()
-  const drawer = useUi((s) => s.drawer)
   const unread = !!useNotifications().data?.unread
-  const { pathname } = useLocation()
-  // biome-ignore lint: close the menu whenever the page changes
-  useEffect(() => { ui().set({ drawer: false }) }, [pathname])
   const tab = 'flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] leading-none text-ink-3 aria-[current=page]:text-ink'
   return (
-    <>
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(56px+env(safe-area-inset-bottom))] border-t border-line bg-canvas/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg" aria-label={t.nav.menu}>
-        {([['/', SunHorizon, t.nav.today], ['/plan', CalendarDots, t.nav.plan]] as const).map(([to, I, label]) => (
-          <NavLink key={to} to={to} end={to === '/'} className={tab}>
-            {({ isActive }) => <><I size={22} weight={isActive ? 'fill' : 'regular'} />{label}</>}
-          </NavLink>
-        ))}
-        <button type="button" aria-label={t.nav.add} onClick={() => ui().set({ capture: {} })} className="flex w-16 items-center justify-center">
-          <span className="grid size-11 place-items-center rounded-full bg-ink text-inverse transition-transform active:scale-94"><Plus size={20} weight="bold" /></span>
-        </button>
-        <NavLink to="/tasks" className={tab}>{({ isActive }) => <><CheckCircle size={22} weight={isActive ? 'fill' : 'regular'} />{t.nav.tasks}</>}</NavLink>
-        <button type="button" className={cx(tab, 'relative')} onClick={() => ui().set({ drawer: true })}><List size={22} />{t.nav.menu}{unread && <span className="absolute left-1/2 top-2 ml-2 size-1.75 rounded-full bg-sun ring-2 ring-canvas" />}</button>
-      </nav>
-      <D.Root open={drawer} onOpenChange={(o) => ui().set({ drawer: o })}>
-        <D.Portal>
-          <D.Overlay className="overlay fixed inset-0 z-50 bg-black/30" />
-          <D.Content aria-describedby={undefined} className="sheet fixed inset-x-0 bottom-0 top-10 z-60 overflow-hidden rounded-t-2xl bg-sunken pb-safe shadow-pop outline-none">
-            <D.Title className="sr-only">{t.nav.menu}</D.Title>
-            <Sidebar onNavigate={() => ui().set({ drawer: false })} />
-          </D.Content>
-        </D.Portal>
-      </D.Root>
-    </>
+    <nav className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(56px+env(safe-area-inset-bottom))] border-t border-line bg-canvas/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg" aria-label={t.nav.menu}>
+      {([['/', SunHorizon, t.nav.today], ['/plan', CalendarDots, t.nav.plan]] as const).map(([to, I, label]) => (
+        <NavLink key={to} to={to} end={to === '/'} className={tab}>
+          {({ isActive }) => <><I size={22} weight={isActive ? 'fill' : 'regular'} />{label}</>}
+        </NavLink>
+      ))}
+      <button type="button" aria-label={t.nav.add} onClick={() => ui().set({ capture: {} })} className="flex w-16 items-center justify-center">
+        <span className="grid size-11 place-items-center rounded-full bg-ink text-inverse transition-transform active:scale-94"><Plus size={20} weight="bold" /></span>
+      </button>
+      <NavLink to="/tasks" className={tab}>{({ isActive }) => <><CheckCircle size={22} weight={isActive ? 'fill' : 'regular'} />{t.nav.tasks}</>}</NavLink>
+      <button type="button" className={cx(tab, 'relative')} onClick={() => ui().set({ drawer: true })}><List size={22} />{t.nav.menu}{unread && <span className="absolute left-1/2 top-2 ml-2 size-1.75 rounded-full bg-sun ring-2 ring-canvas" />}</button>
+    </nav>
+  )
+}
+
+/** The sidebar where there is no room beside the page: a sheet on phones, a panel on the left of an upright tablet. */
+function Drawer({ sheet }: { sheet: boolean }) {
+  const t = useT()
+  const open = useUi((s) => s.drawer)
+  const { pathname } = useLocation()
+  const close = () => ui().set({ drawer: false })
+  // biome-ignore lint: close the menu whenever the page changes
+  useEffect(close, [pathname])
+  return (
+    <D.Root open={open} onOpenChange={(o) => ui().set({ drawer: o })}>
+      <D.Portal>
+        <D.Overlay className="overlay fixed inset-0 z-50 bg-black/30" />
+        <D.Content aria-describedby={undefined} className={cx('fixed bottom-0 z-60 overflow-hidden bg-sunken shadow-pop outline-none', sheet ? 'sheet inset-x-0 top-10 rounded-t-2xl pb-safe' : 'drawer inset-y-0 left-0 w-72')}>
+          <D.Title className="sr-only">{t.nav.menu}</D.Title>
+          <Sidebar onNavigate={close} />
+        </D.Content>
+      </D.Portal>
+    </D.Root>
   )
 }

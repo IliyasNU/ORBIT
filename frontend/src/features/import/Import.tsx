@@ -52,8 +52,10 @@ export default function Import() {
               return (
                 <div key={x.id} className="flex min-h-10 items-center gap-3">
                   <I size={17} className="shrink-0 text-ink-3" />
-                  <span className="min-w-0 flex-1 truncate">{x.name}</span>
-                  <span className="text-sm text-ink-3">{x.status === 'applied' ? createdText([x]) || i.applied : i.undoneState} · {f.relativeDay(x.created_at)}</span>
+                  <span className="min-w-0 flex-1 max-lg:py-1.5 lg:flex lg:items-center lg:gap-3">
+                    <span className="block truncate lg:min-w-0 lg:flex-1">{x.name}</span>
+                    <span className="block text-sm text-ink-3">{x.status === 'applied' ? createdText([x]) || i.applied : i.undoneState} · {f.relativeDay(x.created_at)}</span>
+                  </span>
                   {x.status === 'applied' && <Button size="sm" variant="ghost" onClick={() => void flow.revert([x])}>{t.common.undo}</Button>}
                 </div>
               )
