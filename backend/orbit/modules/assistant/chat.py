@@ -19,6 +19,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from orbit.core.changes import made_by
 from orbit.core.db import engine
 from orbit.core.errors import OrbitError
 from orbit.core.security import Slots
@@ -58,7 +59,7 @@ def is_busy(db: Session, conversation_id: uuid.UUID) -> bool:
     return not free
 
 
-async def stream(user_id: uuid.UUID, conversation_id: uuid.UUID, body: MessageIn) -> AsyncIterator[str]:
+async def stream(user_id: uuid.UUID, conversation_id: uuid.UUID, body: MessageIn, client: str = "") -> AsyncIterator[str]:
     """The answer as server-sent events; runs in the event loop and only waits, so many streams cost no threads."""
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue[BaseModel | None] = asyncio.Queue()
@@ -70,7 +71,7 @@ async def stream(user_id: uuid.UUID, conversation_id: uuid.UUID, body: MessageIn
 
     def work() -> None:
         try:
-            _Turn(user_id, conversation_id, body, emit, gone).run()
+            _Turn(user_id, conversation_id, body, emit, gone, client).run()
         except Exception as exc:
             log.error("assistant turn failed: %s", type(exc).__name__)
             emit(ErrorEvent(code="unknown"))
@@ -94,7 +95,8 @@ async def stream(user_id: uuid.UUID, conversation_id: uuid.UUID, body: MessageIn
 
 
 class _Turn:
-    def __init__(self, user_id: uuid.UUID, conversation_id: uuid.UUID, body: MessageIn, emit: Emit, gone: threading.Event):
+    def __init__(self, user_id: uuid.UUID, conversation_id: uuid.UUID, body: MessageIn, emit: Emit, gone: threading.Event, client: str = ""):
+        self.client = client
         self.user_id, self.conversation_id, self.body, self.emit, self.gone = user_id, conversation_id, body, emit, gone
         self.answer_id = uuid.uuid4()
         self.answered = False  # a row with `answer_id` exists
@@ -116,6 +118,7 @@ class _Turn:
                 return
             try:
                 with Session(bind=conn, expire_on_commit=False) as db:
+                    made_by(db, self.user_id, self.client)
                     self._answer(db)
             finally:
                 conn.rollback()

@@ -1,4 +1,4 @@
-import { ApiError } from '@/api/client'
+import { ApiError, CLIENT } from '@/api/client'
 import type { Schemas } from '@/api/client'
 
 export type Action = Schemas['ActionOut']
@@ -12,7 +12,7 @@ export type StreamEvent =
 /** Reads the answer as it is written. Aborting the signal stops it on the server too. */
 export async function ask(conversation: string, body: object, onEvent: (e: StreamEvent) => void, signal: AbortSignal) {
   const response = await fetch(`/api/assistant/conversations/${conversation}/messages`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Orbit-Client': CLIENT }, body: JSON.stringify(body), signal,
   })
   if (!response.ok || !response.body) {
     const problem = (await response.json().catch(() => null)) as { error?: { code: string } } | null

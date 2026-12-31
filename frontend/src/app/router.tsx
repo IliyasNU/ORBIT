@@ -6,6 +6,7 @@ import type { User } from '@/api/types'
 import Auth from '@/features/auth/Auth'
 import Today from '@/features/today/Today'
 import { useT } from '@/i18n'
+import { useNews } from '@/lib/live'
 import { Button, Empty, errorText, Logo } from '@/ui'
 import { meQuery, useOpen, WithNames } from './session'
 import { Shell } from './Shell'
@@ -35,8 +36,9 @@ function Gate() {
   if (error) return <div className="grid h-dvh place-items-center"><Empty title={error instanceof ApiError && error.code === 'network' ? t.errors.offline : errorText(error)}><Button busy={isFetching} onClick={() => void refetch()}>{t.common.retry}</Button></Empty></div>
   if (!data) return <Splash />
   if (!(live ?? (data.user as User)).preferences.onboarded && pathname !== '/welcome') return <Navigate to="/welcome" replace />
-  return <WithNames><Outlet /></WithNames>
+  return <WithNames><News /><Outlet /></WithNames>
 }
+function News() { useNews(); return null }
 
 const Splash = () => <div className="grid h-dvh place-items-center text-ink-4 [--logo-gap:var(--canvas)]"><Logo size={36} className="animate-[fade_400ms_300ms_backwards]" /></div>
 

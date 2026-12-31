@@ -21,7 +21,7 @@ from sqlalchemy import Connection, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from orbit.core import clock
+from orbit.core import changes, clock
 from orbit.core.db import SessionLocal, engine, one_at_a_time
 from orbit.modules.accounts.models import User
 from orbit.modules.accounts.service import AWAY_AFTER
@@ -89,6 +89,7 @@ def _for_user(db_factory: DbFactory, user_id: uuid.UUID, job: str, work: Callabl
     def run() -> None:
         with db_factory() as db:
             if user := db.get(User, user_id):
+                changes.made_by(db, user_id)
                 work(db, user)
 
     _guarded(f"{job} for user {user_id}", run)
@@ -167,6 +168,7 @@ def _refresh(db_factory: DbFactory, source_id: uuid.UUID) -> None:
     with db_factory() as db:
         source = db.get(CalendarSource, source_id)
         if source and (user := db.get(User, source.user_id)):
+            changes.made_by(db, user.id)
             sources.sync(db, user, source)
             db.commit()
 

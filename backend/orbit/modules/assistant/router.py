@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 
+from orbit.core.changes import author
 from orbit.core.db import owned
 from orbit.core.deps import Db, Me
 from orbit.core.errors import Conflict, OrbitError
@@ -91,7 +92,7 @@ def send_message(conversation_id: uuid.UUID, body: MessageIn, user: Me, db: Db) 
     if chat.is_busy(db, conversation_id):
         raise Conflict("assistant_busy")
     headers = {"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"}
-    return EventStream(chat.stream(user_id, conversation_id, body), headers=headers)
+    return EventStream(chat.stream(user_id, conversation_id, body, author(db)[1]), headers=headers)
 
 
 # --- actions ---------------------------------------------------------------------------------------

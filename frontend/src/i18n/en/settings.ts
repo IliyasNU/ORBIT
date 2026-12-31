@@ -3,7 +3,7 @@ import { en as n } from '../plural'
 
 export const settings: Pick<Dictionary, 'settings'> = {
   settings: {
-    title: 'Settings', sections: { profile: 'Profile', planning: 'Rhythm & plan', notifications: 'Notifications', workspace: 'Areas & sections', calendars: 'Calendars', assistant: 'Assistant', data: 'Data' },
+    title: 'Settings', sections: { sync: 'Sync', profile: 'Profile', planning: 'Rhythm & plan', notifications: 'Notifications', workspace: 'Areas & sections', calendars: 'Calendars', assistant: 'Assistant', data: 'Data' },
     profile: {
       name: 'Name', email: 'Email', language: 'Language', theme: 'Theme', timezone: 'Time zone', weekStart: 'Week starts on', monday: 'Monday', sunday: 'Sunday', password: 'Password', changePassword: 'Change password', current: 'Current password', next: 'New password', passwordChanged: 'Password changed, other devices were signed out',
       sessions: 'Signed in on', thisDevice: 'this device', endSession: 'End', lastUsed: (d) => `last used ${d}`,
@@ -27,6 +27,14 @@ export const settings: Pick<Dictionary, 'settings'> = {
       enabled: 'Turn on the assistant', enabledHint: 'Works without a model too: it understands simple commands', provider: 'Model', providers: { server: 'As set on the server', anthropic: 'Anthropic', openai: 'OpenAI-compatible', none: 'No model' }, providerHints: { server: 'Set by the administrator', anthropic: 'Needs an API key', openai: 'OpenAI, OpenRouter, Ollama, LM Studio and others', none: 'Built-in commands only, nothing leaves the server' },
       model: 'Model name', modelHint: 'Empty: the default', baseUrl: 'API address', key: 'API key', keySaved: 'A key is saved', keyHint: 'Stored encrypted and never shown', removeKey: 'Remove key', connection: 'Connection to the model', test: 'Test', ok: 'Connected', noTools: 'This model can only talk, it cannot change the workspace', approvals: 'Changes', approval: { confirm: 'Always ask', auto_safe: 'Add right away' }, approvalHints: { confirm: 'Every change waits for your consent', auto_safe: 'New things are added at once, the rest asks first. Everything can be undone' },
       imports: 'Help with import', importsHint: 'The model refines what the rules found. The document text is sent to the provider',
+    },
+    sync: {
+      state: 'Sync', live: 'On', paused: 'Waiting for a connection', liveHint: 'Changes show at once on every device where ORBIT is open', pausedHint: 'Everything is brought up to date as soon as the connection is back',
+      address: 'Address of ORBIT', addressHint: 'Open it in a browser on a phone, a tablet or another computer and sign in to the same account. In the ORBIT program: Settings → Sync → Connect.', addressHere: 'This address works on this computer only. To use ORBIT on other devices, it needs a server.',
+      install: 'Install as an app', installHint: 'A window and an icon of its own, without an app store', installApple: 'In Safari tap Share, then Add to Home Screen', installAction: 'Install',
+      local: 'On this computer only', localHint: 'Connect the program to your ORBIT server, and the same workspace opens in a browser on your phone, tablet and any computer', connect: 'Connect', connectText: 'You need the address of your ORBIT server. On other devices it opens in the browser.',
+      data: 'Data of this computer', bring: 'Bring along', leave: 'Leave here', bringNew: 'Everything that is here will appear in the new account', bringHint: 'It is added to what the account already holds', leaveHint: 'It stays in the program and returns when you disconnect from the server',
+      disconnect: 'Disconnect from the server', disconnectHint: 'The program works on its own again, without a server', disconnectAction: 'Disconnect', disconnectText: 'The account on the server stays, with everything in it.', after: 'Continue on this computer with', take: 'All data of the server', old: 'The earlier data', takeHint: 'Replaces what was kept here before. A copy of the earlier data stays in the folder of the program', oldHint: 'What was here before you connected',
     },
     data: {
       export: 'Download everything', exportHint: 'An archive with all data, files and pages in Markdown', exportAction: 'Download archive', csv: 'Tasks as CSV', restore: 'Restore from an archive', restoreHint: 'An ORBIT archive from this or another server', merge: 'Add to what is here', replace: 'Replace everything', restored: 'Archive restored', chooseArchive: 'Choose archive', storage: (a) => `Files take up ${a}`,

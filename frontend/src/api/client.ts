@@ -16,6 +16,9 @@ export class ApiError extends Error {
   }
 }
 
+/** The name of this window. The server sends it along with news, so that a window does not load its own changes again. */
+export const CLIENT = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')
+
 const problems: Middleware = {
   async onResponse({ response }) {
     const saved = response.headers.get('x-orbit-saved')
@@ -42,7 +45,7 @@ const problems: Middleware = {
   },
 }
 
-export const http = createClient<paths>({ baseUrl: '/' })
+export const http = createClient<paths>({ baseUrl: '/', headers: { 'X-Orbit-Client': CLIENT } })
 http.use(problems)
 
 /** Unwraps an openapi-fetch result: errors were already thrown by the middleware. */

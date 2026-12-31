@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { queryClient } from '@/app/query'
 import { preloadScreens, router } from '@/app/router'
+import '@/lib/install'
 import { network } from '@/lib/network'
 import { Toaster, TooltipProvider } from '@/ui'
 

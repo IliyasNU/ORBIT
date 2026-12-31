@@ -17,7 +17,7 @@ import { createdText, useImportFlow } from '@/features/import/useImport'
 import { Rhythm } from '@/features/settings/Rhythm'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
-import { isDesktop } from '@/lib/desktop'
+import { isLocal } from '@/lib/desktop'
 import { Button, Field, type Hue, Input, Logo, OrbitRing, Segmented, toast } from '@/ui'
 
 type Key = 'university' | 'school' | 'bootcamp' | 'projects' | 'career' | 'health' | 'personal' | 'creative'
@@ -76,7 +76,7 @@ export default function Onboarding() {
                 <Segmented label={t.settings.profile.language} value={prefs.locale} onChange={(locale) => void savePrefs({ locale })} options={[{ value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }]} />
                 <Segmented label={t.settings.profile.theme} value={prefs.theme} onChange={(theme) => void savePrefs({ theme })} options={(['system', 'light', 'dark'] as const).map((v) => ({ value: v, label: t.nav[v] }))} />
               </div>
-              {isDesktop && <Field label={t.auth.name} className="mt-7 max-w-70"><Input autoFocus maxLength={120} defaultValue={me?.name} aria-label={t.auth.name} autoComplete="given-name" onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onBlur={(e) => rename(e.target.value.trim())} /></Field>}
+              {isLocal && <Field label={t.auth.name} className="mt-7 max-w-70"><Input autoFocus maxLength={120} defaultValue={me?.name} aria-label={t.auth.name} autoComplete="given-name" onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onBlur={(e) => rename(e.target.value.trim())} /></Field>}
               <h2 className="mt-9 text-section">{o.life}</h2>
               <p className="mt-0.5 text-ink-3">{o.lifeHint}</p>
               <div className="mt-3 grid grid-cols-2 gap-x-6 max-sm:grid-cols-1">

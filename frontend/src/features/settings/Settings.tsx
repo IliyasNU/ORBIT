@@ -1,5 +1,5 @@
 import {
-  ArrowClockwise, Bell, CalendarDots, CaretLeft, CaretRight, Copy, DownloadSimple, HardDrives, type Icon, Plus, Sparkle, Stack, Trash, UploadSimple, User as UserIcon, Waves, X,
+  ArrowClockwise, Bell, CalendarDots, CaretLeft, CaretRight, Copy, Devices, DownloadSimple, HardDrives, type Icon, Plus, Sparkle, Stack, Trash, UploadSimple, User as UserIcon, Waves, X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -13,7 +13,7 @@ import { openApp, savePrefs, useAreas, useMe, usePrefs } from '@/app/session'
 import { keys } from '@/api/keys'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
-import { isDesktop } from '@/lib/desktop'
+import { isDesktop, isLocal, program } from '@/lib/desktop'
 import { network } from '@/lib/network'
 import { useFormat } from '@/lib/format'
 import { disablePush, enablePush, pushState } from '@/lib/push'
@@ -22,10 +22,11 @@ import {
 } from '@/ui'
 import { QuietInput } from '../tasks/TaskPanel'
 import { Rhythm } from './Rhythm'
+import { Sync } from './Sync'
 
-type SectionKey = 'profile' | 'planning' | 'notifications' | 'workspace' | 'calendars' | 'assistant' | 'data'
-const SECTIONS: [SectionKey, Icon][] = [['profile', UserIcon], ['planning', Waves], ['notifications', Bell], ['workspace', Stack], ['calendars', CalendarDots], ['assistant', Sparkle], ['data', HardDrives]]
-const BODY: Record<SectionKey, () => ReactNode> = { profile: Profile, planning: () => <Rhythm />, notifications: Notify, workspace: Workspace, calendars: Calendars, assistant: AssistantSettings, data: DataSettings }
+type SectionKey = 'profile' | 'sync' | 'planning' | 'notifications' | 'workspace' | 'calendars' | 'assistant' | 'data'
+const SECTIONS: [SectionKey, Icon][] = ([['profile', UserIcon], ['planning', Waves], ['notifications', Bell], ['workspace', Stack], ['calendars', CalendarDots], ['assistant', Sparkle], ['sync', Devices], ['data', HardDrives]] satisfies [SectionKey, Icon][]).filter(([k]) => k !== 'sync' || !isLocal || !!program)
+const BODY: Record<SectionKey, () => ReactNode> = { profile: Profile, sync: Sync, planning: () => <Rhythm />, notifications: Notify, workspace: Workspace, calendars: Calendars, assistant: AssistantSettings, data: DataSettings }
 
 const save = (patch: Parameters<typeof savePrefs>[0]) => void savePrefs(patch).catch(toast.error)
 
@@ -81,15 +82,15 @@ function Profile() {
     <>
       <Rows>
         <Field inline label={p.name}><QuietInput value={me.name} label={p.name} placeholder="—" onSave={rename} className="w-60 text-right" /></Field>
-        {!isDesktop && <Field inline label={p.email}><span className="px-2 text-ink-2">{me.email}</span></Field>}
+        {!isLocal && <Field inline label={p.email}><span className="px-2 text-ink-2">{me.email}</span></Field>}
         <Field inline label={p.language}><Segmented size="sm" label={p.language} value={prefs.locale} onChange={(locale) => save({ locale })} options={[{ value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }]} /></Field>
         <Field inline label={p.theme}><Segmented size="sm" label={p.theme} value={prefs.theme} onChange={(theme) => save({ theme })} options={(['system', 'light', 'dark'] as const).map((v) => ({ value: v, label: t.nav[v] }))} /></Field>
         <Field inline label={p.timezone}><Combo align="end" items={zones} value={prefs.timezone} onPick={(timezone) => save({ timezone })} trigger={<Button variant="ghost" className="font-normal text-ink!">{prefs.timezone.replace(/_/g, ' ')}</Button>} /></Field>
         <Field inline label={p.weekStart}><Segmented size="sm" label={p.weekStart} value={String(prefs.week_start)} onChange={(v) => save({ week_start: Number(v) as 1 | 7 })} options={[{ value: '1', label: p.monday }, { value: '7', label: p.sunday }]} /></Field>
-        {!isDesktop && <Field inline label={p.password}><Button size="sm" onClick={() => setChanging(true)}>{p.changePassword}</Button></Field>}
+        {!isLocal && <Field inline label={p.password}><Button size="sm" onClick={() => setChanging(true)}>{p.changePassword}</Button></Field>}
       </Rows>
-      {!isDesktop && <Title>{p.sessions}</Title>}
-      {!isDesktop && sessions.map((s) => (
+      {!isLocal && <Title>{p.sessions}</Title>}
+      {!isLocal && sessions.map((s) => (
         <div key={s.id} className="flex min-h-10 items-center gap-3 border-b border-line last:border-0">
           <span className="min-w-0 flex-1 truncate">{device(s.user_agent)}<span className="ml-2 text-sm text-ink-3">{s.current ? p.thisDevice : p.lastUsed(f.relativeDay(s.last_used_at).toLowerCase())}</span></span>
           {!s.current && <Button size="sm" variant="ghost" onClick={() => end(s.id)}>{p.endSession}</Button>}
@@ -101,7 +102,7 @@ function Profile() {
 }
 
 function device(agent: string): string {
-  const browser = /Edg\//.test(agent) ? 'Edge' : /OPR\//.test(agent) ? 'Opera' : /YaBrowser/.test(agent) ? 'Yandex Browser' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : agent.split('/')[0] || '—'
+  const browser = /ORBIT-Desktop/.test(agent) ? 'ORBIT' : /Edg\//.test(agent) ? 'Edge' : /OPR\//.test(agent) ? 'Opera' : /YaBrowser/.test(agent) ? 'Yandex Browser' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : agent.split('/')[0] || '—'
   const system = /iPhone/.test(agent) ? 'iPhone' : /iPad/.test(agent) ? 'iPad' : /Android/.test(agent) ? 'Android' : /Mac OS/.test(agent) ? 'macOS' : /Windows/.test(agent) ? 'Windows' : /Linux/.test(agent) ? 'Linux' : ''
   return [browser, system].filter(Boolean).join(', ')
 }

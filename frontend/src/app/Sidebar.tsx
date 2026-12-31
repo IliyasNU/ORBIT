@@ -7,7 +7,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router'
 import { data, http } from '@/api/client'
 import { useT } from '@/i18n'
 import { cx } from '@/lib/cx'
-import { isDesktop } from '@/lib/desktop'
+import { isLocal } from '@/lib/desktop'
 import { network } from '@/lib/network'
 import { Glyph, IconButton, Kbd, Logo, Menu, type MenuEntry, OrbitRing } from '@/ui'
 import { PageTree } from '@/features/pages/PageTree'
@@ -164,12 +164,12 @@ function AccountMenu() {
   const nav = useNavigate()
   const theme = prefs.theme
   const items: MenuEntry[] = [
-    !isDesktop && { type: 'label', label: me?.email },
+    !isLocal && { type: 'label', label: me?.email },
     { type: 'sub', icon: Moon, label: t.nav.theme, hint: t.nav[theme], items: (['system', 'light', 'dark'] as const).map((v) => ({ type: 'check', label: t.nav[v], checked: theme === v, onSelect: () => void savePrefs({ theme: v }) })) },
     { icon: GearSix, label: t.nav.settings, onSelect: () => nav('/settings') },
     { label: t.nav.help, icon: Target, shortcut: '?', onSelect: () => ui().set({ shortcuts: true }) },
-    !isDesktop && { type: 'separator' },
-    !isDesktop && { icon: SignOut, label: t.nav.signOut, onSelect: () => void data(http.POST('/api/auth/logout')).then(() => { network.forget(); queryClient.clear(); location.assign('/login') }) },
+    !isLocal && { type: 'separator' },
+    !isLocal && { icon: SignOut, label: t.nav.signOut, onSelect: () => void data(http.POST('/api/auth/logout')).then(() => { network.forget(); queryClient.clear(); location.assign('/login') }) },
   ]
   return (
     <Menu items={items} align="start">

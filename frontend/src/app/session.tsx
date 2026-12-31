@@ -7,6 +7,8 @@ import { useLocaleStore } from '@/i18n'
 import { queryClient, refresh } from './query'
 import { applyTheme } from './theme'
 
+const show = ({ locale, theme }: Pick<Preferences, 'locale' | 'theme'>) => { useLocaleStore.getState().set(locale); applyTheme(theme) }
+
 /** Loads everything the interface needs at start and spreads it into the individual caches. */
 export async function openApp(): Promise<OpenOut> {
   const out = await data(http.POST('/api/open'))
@@ -16,9 +18,13 @@ export async function openApp(): Promise<OpenOut> {
   queryClient.setQueryData(keys.courses, out.courses)
   queryClient.setQueryData(keys.projects, out.projects)
   queryClient.setQueryData(['unread'], out.unread)
-  useLocaleStore.getState().set(out.user.preferences.locale)
-  applyTheme(out.user.preferences.theme)
+  show(out.user.preferences)
   return out
+}
+
+/** The account was changed on another device: its settings, the language and the look are taken over here. */
+export async function followMe() {
+  try { show((await queryClient.fetchQuery({ ...meQuery, staleTime: 0, retry: false })).preferences) } catch { /* offline, or signed out: the client has already said so */ }
 }
 
 export const useOpen = () => useQuery({ queryKey: keys.open, queryFn: openApp, staleTime: Number.POSITIVE_INFINITY, retry: false, refetchOnWindowFocus: false })
